@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snake DQN Visualizer</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c2230;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-secondary: #8b949e;
+    --text-muted: #565f6c;
+    --accent: #4f8ef7;
+    --accent-2: #3fb950;
+    --warn: #f0883e;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 32px 20px 60px;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  header { margin-bottom: 24px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 6px; }
+  .subtitle { font-size: 13px; color: var(--text-secondary); margin: 0; line-height: 1.6; }
+
+  .badge-row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .badge {
+    font-size: 11px; color: var(--text-secondary); background: var(--panel-2);
+    border: 0.5px solid var(--border); border-radius: 999px; padding: 3px 10px;
+  }
+
+  section { margin-top: 28px; }
+  .section-label {
+    display: flex; align-items: center; gap: 8px; font-size: 12px;
+    color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;
+    margin-bottom: 10px;
+  }
+  .section-label .num {
+    width: 18px; height: 18px; border-radius: 50%; background: var(--panel-2);
+    border: 0.5px solid var(--border); display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: var(--text-secondary);
+  }
+
+  .stats-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px; flex-wrap: wrap; gap: 8px;
+  }
+  .stats { display: flex; gap: 16px; font-size: 13px; color: var(--text-secondary); flex-wrap: wrap; }
+  .stats b { color: var(--text); font-weight: 600; }
+  .controls { display: flex; gap: 8px; }
+  button {
+    background: var(--panel-2); color: var(--text);
+    border: 0.5px solid var(--border); border-radius: var(--radius);
+    padding: 7px 14px; font-size: 13px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: scale(0.98); }
+
+  .panel { background: var(--panel); border-radius: var(--radius); padding: 10px; overflow: hidden; border: 0.5px solid var(--border); }
+  canvas { width: 100%; display: block; }
+
+  .row { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; }
+  .row label { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  select {
+    background: var(--panel-2); color: var(--text); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 6px 10px; font-size: 13px;
+  }
+
+  .card { background: var(--panel); border-radius: 12px; padding: 1rem 1.25rem; border: 0.5px solid var(--border); }
+  .card p.title { font-size: 14px; font-weight: 600; margin: 0 0 12px; color: var(--text); }
+  .hp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 20px; }
+  .hp-item .r { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+  .hp-item input { width: 100%; }
+
+  .state-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+  }
+  .state-item {
+    background: var(--panel-2); border-radius: 6px; padding: 10px 12px; border: 0.5px solid var(--border);
+  }
+  .state-item .label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .state-item .value { font-size: 16px; font-weight: 600; margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+  .matrix-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
+  .matrix { display: grid; gap: 4px; }
+  .matrix div {
+    padding: 8px 2px; border-radius: 6px; text-align: center;
+    font-size: 12px; font-variant-numeric: tabular-nums; transition: background-color .3s;
+    overflow: hidden; white-space: nowrap;
+  }
+
+  .legend { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--text-secondary); margin-top:8px; }
+  .legend .swatch { width:14px; height:14px; border-radius:3px; display:inline-block; vertical-align:-2px; margin-right:4px; }
+
+  footer {
+    margin-top: 36px; padding-top: 14px; border-top: 0.5px solid var(--border);
+    font-size: 12px; color: var(--text-muted); line-height: 1.6; text-align: center;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Snake &mdash; DQN training visualizer</h1>
+  <p class="subtitle">A mock reinforcement learning demo: the agent chooses up/down/left/right each tick to reach the food while avoiding walls and its own body. Early on it dies often; over time it learns to path toward food safely.</p>
+  <div class="badge-row">
+    <span class="badge">Discrete action space</span>
+    <span class="badge">Grid world</span>
+    <span class="badge">Mock training</span>
+  </div>
+</header>
+
+<section>
+  <div class="stats-row">
+    <div class="stats">
+      <span>Episode <b id="ep-val">0</b></span>
+      <span>Skill <b id="q-val">0%</b></span>
+      <span>Reward <b id="r-val">0.000</b></span>
+      <span>Epsilon <b id="eps-val">0.300</b></span>
+      <span>Best score <b id="best-val">0</b></span>
+    </div>
+    <div class="controls">
+      <button id="play-btn">Pause</button>
+      <button id="reset-btn">Reset</button>
+      <button id="ff-btn">Fast-forward 500 episodes</button>
+    </div>
+  </div>
+
+  <div style="display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap;">
+    <div style="flex:2; min-width:340px;">
+      <div class="panel">
+        <canvas id="stage" width="640" height="384"></canvas>
+      </div>
+
+      <div class="legend">
+        <span><span class="swatch" style="background:#f0883e;"></span>Food direction vector</span>
+        <span><span class="swatch" style="background:#4f8ef7;"></span>Heading vector</span>
+      </div>
+
+      <div class="row">
+        <label>Training speed</label>
+        <input type="range" id="speed" min="0.5" max="10" step="0.5" value="1">
+        <span id="speed-val" style="font-size:13px; min-width:32px; text-align:right;">1x</span>
+      </div>
+    </div>
+
+    <div style="flex:1; min-width:220px; max-width:280px;">
+      <div class="card">
+        <div class="matrix-header">
+          <p class="title" style="margin:0;">Q-value matrix</p>
+        </div>
+        <div class="matrix-header">
+          <span style="font-size:13px; color:var(--text-secondary);">Size</span>
+          <select id="matrix-size">
+            <option value="3">3 &times; 3</option>
+            <option value="4" selected>4 &times; 4</option>
+            <option value="5">5 &times; 5</option>
+            <option value="6">6 &times; 6</option>
+            <option value="8">8 &times; 8</option>
+          </select>
+        </div>
+        <div id="matrix" class="matrix"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-label"><span class="num">1</span>Current state</div>
+  <div class="state-grid">
+    <div class="state-item"><div class="label">Alive</div><div class="value" id="state-alive">yes</div></div>
+    <div class="state-item"><div class="label">Score (this life)</div><div class="value" id="state-score">0</div></div>
+    <div class="state-item"><div class="label">Distance to food</div><div class="value" id="state-dist">0.000</div></div>
+    <div class="state-item"><div class="label">Heading</div><div class="value" id="state-dir">right</div></div>
+    <div class="state-item"><div class="label">Danger ahead</div><div class="value" id="state-danger">no</div></div>
+    <div class="state-item"><div class="label">Snake length</div><div class="value" id="state-len">3</div></div>
+  </div>
+</section>
+
+<section>
+  <div class="section-label"><span class="num">2</span>Hyperparameters</div>
+  <div class="card">
+    <div class="hp-grid">
+      <div class="hp-item">
+        <div class="r"><span>Learning rate</span><span id="lr-val">0.150</span></div>
+        <input type="range" id="lr" min="0.01" max="0.5" step="0.01" value="0.15">
+      </div>
+      <div class="hp-item">
+        <div class="r"><span>Discount factor (gamma)</span><span id="gamma-val">0.950</span></div>
+        <input type="range" id="gamma" min="0.80" max="0.999" step="0.001" value="0.95">
+      </div>
+      <div class="hp-item">
+        <div class="r"><span>Initial epsilon</span><span id="eps0-val">0.300</span></div>
+        <input type="range" id="eps0" min="0.05" max="1.0" step="0.01" value="0.3">
+      </div>
+      <div class="hp-item">
+        <div class="r"><span>Food reward weight</span><span id="fw-val">1.0</span></div>
+        <input type="range" id="fw" min="0" max="2" step="0.1" value="1.0">
+      </div>
+      <div class="hp-item">
+        <div class="r"><span>Death penalty weight</span><span id="dw-val">1.0</span></div>
+        <input type="range" id="dw" min="0" max="2" step="0.1" value="1.0">
+      </div>
+      <div class="hp-item">
+        <div class="r"><span>Step penalty weight</span><span id="ew-val">0.3</span></div>
+        <input type="range" id="ew" min="0" max="1" step="0.05" value="0.3">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-label"><span class="num">3</span>Reward per episode</div>
+  <p style="font-size:12px; color:var(--text-muted); margin:-4px 0 10px;">Faint line = raw reward per episode. Bold green line = 15-episode moving average. Scale auto-fits the recent range.</p>
+  <div class="panel">
+    <canvas id="chart" width="640" height="130"></canvas>
+  </div>
+</section>
+
+<section>
+  <div class="section-label"><span class="num">4</span>Length &amp; steps per episode</div>
+  <div class="panel" id="len-chart-scroll" style="overflow-x:auto; overflow-y:hidden;">
+    <canvas id="len-chart" height="320" style="width:auto; display:block;"></canvas>
+  </div>
+  <div class="legend" style="flex-wrap:wrap;">
+    <span><span class="swatch" style="background:#3fb950; width:6px;"></span>Length before death (grows upward)</span>
+    <span><span class="swatch" style="background:#8b949e; width:2px;"></span>Blocks walked (dot while alive)</span>
+    <span style="color:#f5a9a3;">&times; wall collision</span>
+    <span style="color:#7fb3e0;">&#10022; self collision</span>
+    <span style="color:var(--text-muted);">┄ dashed = min / mean / max</span>
+    <span><span class="swatch" style="background:#3fb950; width:10px; height:2px;"></span>Food eaten (tick on gray bar)</span>
+  </div>
+</section>
+
+<footer>
+  by SAIG lab from CE-KMITL &middot; Powered by Claude<br>
+  <a href="https://github.com/LLM-CE-KMITL/learning" target="_blank" rel="noopener">github.com/LLM-CE-KMITL/learning</a>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  const stage = document.getElementById('stage');
+  const sctx = stage.getContext('2d');
+  const chart = document.getElementById('chart');
+  const cctx = chart.getContext('2d');
+  const lenChart = document.getElementById('len-chart');
+  const lctx = lenChart.getContext('2d');
+
+  const WHITE = '#e6edf3';
+  const MUTED = '#8b949e';
+  const BORDER = '#30363d';
+  const PANEL2 = '#1c2230';
+  const ACCENT = '#4f8ef7';
+  const WARN = '#f0883e';
+  const GREEN = '#3fb950';
+  const RED = '#e5534b';
+  const BG = '#0d1117';
+
+  const CELL = 32;
+  const COLS = 20, ROWS = 12;
+
+  let running = true;
+  let trainSpeed = 1;
+  let episode = 0;
+  let quality = 0;
+  let epsCurrent = 0.3;
+  let rewardHistory = [];
+  let lengthHistory = [];
+  let stepsHistory = [];
+  let eatenStepsHistory = [];
+  let deathCauseHistory = [];
+  let lastReward = 0;
+  let bestScore = 0;
+
+  let lr = 0.15, gamma = 0.95, eps0 = 0.3, fw = 1.0, dw = 1.0, ew = 0.3;
+
+  let qTable = {};
+  let visitCounts = {};
+  function getQ(key){
+    if(!qTable[key]) qTable[key] = [0,0,0];
+    return qTable[key];
+  }
+  function turnLeft(d){ return {x: d.y, y: -d.x}; }
+  function turnRight(d){ return {x: -d.y, y: d.x}; }
+  const ACTIONS = [turnLeft, d => d, turnRight];
+  function dirName(d){
+    if(d.x===1) return 'right';
+    if(d.x===-1) return 'left';
+    if(d.y===1) return 'down';
+    return 'up';
+  }
+
+  const DIRS = [{x:1,y:0,name:'right'},{x:-1,y:0,name:'left'},{x:0,y:1,name:'down'},{x:0,y:-1,name:'up'}];
+
+  let snake, dir, food, alive, score, tickTimer, episodeReward, stepCount, eatenSteps, lastDeathCause;
+
+  function resetLife(){
+    const cx = Math.floor(COLS/2), cy = Math.floor(ROWS/2);
+    snake = [{x:cx,y:cy},{x:cx-1,y:cy},{x:cx-2,y:cy}];
+    dir = DIRS[0];
+    alive = true;
+    score = 0;
+    tickTimer = 0;
+    episodeReward = 0;
+    stepCount = 0;
+    eatenSteps = [];
+    spawnFood();
+  }
+
+  function spawnFood(){
+    let fx, fy, ok;
+    do {
+      fx = Math.floor(Math.random()*COLS);
+      fy = Math.floor(Math.random()*ROWS);
+      ok = !snake.some(s => s.x===fx && s.y===fy);
+    } while(!ok);
+    food = {x:fx, y:fy};
+  }
+
+  function cellOccupied(x,y,excludeTail){
+    if(x<0||x>=COLS||y<0||y>=ROWS) return true;
+    const body = excludeTail ? snake.slice(0,-1) : snake;
+    return body.some(s => s.x===x && s.y===y);
+  }
+
+  function manhattan(a,b){ return Math.abs(a.x-b.x)+Math.abs(a.y-b.y); }
+
+  function buildState(){
+    const head = snake[0];
+    const straight = dir, left = turnLeft(dir), right = turnRight(dir);
+    const dangerStraight = cellOccupied(head.x+straight.x, head.y+straight.y, true) ? 1 : 0;
+    const dangerLeft = cellOccupied(head.x+left.x, head.y+left.y, true) ? 1 : 0;
+    const dangerRight = cellOccupied(head.x+right.x, head.y+right.y, true) ? 1 : 0;
+    const movLeft = dir.x===-1?1:0, movRight = dir.x===1?1:0;
+    const movUp = dir.y===-1?1:0, movDown = dir.y===1?1:0;
+    const foodLeft = food.x < head.x ? 1 : 0, foodRight = food.x > head.x ? 1 : 0;
+    const foodUp = food.y < head.y ? 1 : 0, foodDown = food.y > head.y ? 1 : 0;
+    return [dangerStraight,dangerLeft,dangerRight,movLeft,movRight,movUp,movDown,foodLeft,foodRight,foodUp,foodDown].join('');
+  }
+
+  function chooseAction(stateKey){
+    if(Math.random() < epsCurrent){
+      return Math.floor(Math.random()*3);
+    }
+    const q = getQ(stateKey);
+    let best = 0;
+    for(let a=1;a<3;a++){ if(q[a] > q[best]) best = a; }
+    return best;
+  }
+
+  function stepGame(){
+    if(!alive) return;
+    const stateKey = buildState();
+    visitCounts[stateKey] = (visitCounts[stateKey]||0) + 1;
+    const action = chooseAction(stateKey);
+    dir = ACTIONS[action](dir);
+
+    const head = snake[0];
+    const nx = head.x+dir.x, ny = head.y+dir.y;
+    stepCount += 1;
+    const distBefore = manhattan(head, food);
+
+    let terminal = false, cause = null;
+    if(nx<0||nx>=COLS||ny<0||ny>=ROWS){ cause = 'wall'; terminal = true; }
+    else if(snake.some(s=>s.x===nx&&s.y===ny)){ cause = 'self'; terminal = true; }
+
+    if(terminal){
+      const reward = -dw*20;
+      episodeReward += reward;
+      const q = getQ(stateKey);
+      q[action] += lr * (reward - q[action]);
+      alive = false;
+      lastDeathCause = cause;
+      finishEpisode();
+      return;
+    }
+
+    snake.unshift({x:nx,y:ny});
+    let reward = -ew*0.03 + 0.02;
+    if(nx===food.x && ny===food.y){
+      score += 1;
+      reward += fw*10;
+      eatenSteps.push(stepCount);
+      spawnFood();
+    } else {
+      snake.pop();
+      const distAfter = manhattan({x:nx,y:ny}, food);
+      reward += (distBefore - distAfter) * 0.3;
+    }
+    episodeReward += reward;
+
+    const nextStateKey = buildState();
+    const q = getQ(stateKey);
+    const nextQ = getQ(nextStateKey);
+    const maxNextQ = Math.max(nextQ[0], nextQ[1], nextQ[2]);
+    q[action] += lr * (reward + gamma*maxNextQ - q[action]);
+
+    if(stepCount > 300){
+      alive = false;
+      lastDeathCause = 'timeout';
+      finishEpisode();
+    }
+  }
+
+  function finishEpisode(){
+    episode += 1;
+    epsCurrent = Math.max(0.02, eps0 * Math.exp(-episode * 0.01));
+    lastReward = episodeReward;
+    rewardHistory.push(lastReward);
+    lengthHistory.push(snake.length);
+    stepsHistory.push(stepCount);
+    eatenStepsHistory.push(eatenSteps);
+    deathCauseHistory.push(lastDeathCause);
+    bestScore = Math.max(bestScore, score);
+    const recentLen = lengthHistory.slice(-30);
+    const avgLen = recentLen.reduce((a,b)=>a+b,0) / recentLen.length;
+    quality = Math.max(0, Math.min(0.95, (avgLen - 3) / 12));
+    document.getElementById('ep-val').textContent = episode;
+    document.getElementById('q-val').textContent = Math.round(quality*100) + '%';
+    document.getElementById('r-val').textContent = lastReward.toFixed(3);
+    document.getElementById('eps-val').textContent = epsCurrent.toFixed(3);
+    document.getElementById('best-val').textContent = bestScore;
+    drawChart();
+    drawLenChart();
+    updateMatrix();
+    if(lenChartScroll){ lenChartScroll.scrollLeft = lenChartScroll.scrollWidth; }
+  }
+
+  const SPACING = 8;
+  const lenChartScroll = document.getElementById('len-chart-scroll');
+
+  function drawLenChart(){
+    const required = Math.max(600, 30 + (episode+2)*SPACING + 20);
+    if(lenChart.width !== required) lenChart.width = required;
+    const w = lenChart.width, h = lenChart.height;
+    lctx.clearRect(0,0,w,h);
+
+    const topMargin = 14, bottomMargin = 20;
+    const usableH = h - topMargin - bottomMargin;
+    const upH = usableH * 0.36;
+    const downH = usableH * 0.64;
+    const baselineY = topMargin + upH;
+
+    lctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    lctx.lineWidth = 1;
+    [topMargin, baselineY, topMargin+usableH].forEach(y => {
+      lctx.beginPath();
+      lctx.moveTo(30,y);
+      lctx.lineTo(w-10,y);
+      lctx.stroke();
+    });
+    lctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    lctx.beginPath();
+    lctx.moveTo(30, baselineY);
+    lctx.lineTo(w-10, baselineY);
+    lctx.stroke();
+
+    const liveLen = alive ? snake.length : lengthHistory[lengthHistory.length-1] || 3;
+    const liveSteps = alive ? stepCount : stepsHistory[stepsHistory.length-1] || 0;
+    const liveEaten = alive ? eatenSteps : eatenStepsHistory[eatenStepsHistory.length-1] || [];
+    const allLen = lengthHistory.concat([liveLen]);
+    const allSteps = stepsHistory.concat([liveSteps]);
+    const allEaten = eatenStepsHistory.concat([liveEaten]);
+    const allCause = deathCauseHistory.concat([lastDeathCause]);
+    if(allLen.length < 1) return;
+
+    const barMaxLen = Math.max(6, Math.max.apply(null, allLen) * 1.15);
+    const barMaxSteps = Math.max(20, Math.max.apply(null, allSteps) * 1.15);
+
+    function stats(arr){
+      if(arr.length < 1) return null;
+      const min = Math.min.apply(null, arr);
+      const max = Math.max.apply(null, arr);
+      const mean = arr.reduce((a,b)=>a+b,0) / arr.length;
+      return {min, mean, max};
+    }
+    const lenStats = stats(lengthHistory.length ? lengthHistory : allLen);
+    const stepsStats = stats(stepsHistory.length ? stepsHistory : allSteps);
+
+    lctx.save();
+    lctx.setLineDash([3,3]);
+    lctx.font = '9px sans-serif';
+    if(lenStats){
+      [['min', lenStats.min, 0.35], ['mean', lenStats.mean, 0.6], ['max', lenStats.max, 0.35]].forEach(([label,val,alpha]) => {
+        const y = baselineY - (val/barMaxLen)*upH;
+        lctx.strokeStyle = 'rgba(63,185,80,' + alpha + ')';
+        lctx.lineWidth = 1;
+        lctx.beginPath();
+        lctx.moveTo(30,y);
+        lctx.lineTo(w-10,y);
+        lctx.stroke();
+      });
+    }
+    if(stepsStats){
+      [['min', stepsStats.min, 0.35], ['mean', stepsStats.mean, 0.6], ['max', stepsStats.max, 0.35]].forEach(([label,val,alpha]) => {
+        const y = baselineY + (val/barMaxSteps)*downH;
+        lctx.strokeStyle = 'rgba(139,148,158,' + alpha + ')';
+        lctx.lineWidth = 1;
+        lctx.beginPath();
+        lctx.moveTo(30,y);
+        lctx.lineTo(w-10,y);
+        lctx.stroke();
+      });
+    }
+    lctx.restore();
+
+    allSteps.forEach((v, i) => {
+      const x = 30 + i*SPACING + SPACING/2;
+      const bh = (v / barMaxSteps) * downH;
+      const yEnd = baselineY + bh;
+      lctx.strokeStyle = MUTED;
+      lctx.lineWidth = 1;
+      lctx.beginPath();
+      lctx.moveTo(x, baselineY);
+      lctx.lineTo(x, yEnd);
+      lctx.stroke();
+      const isLive = (i === allSteps.length - 1) && alive;
+      if(isLive){
+        lctx.fillStyle = MUTED;
+        lctx.beginPath();
+        lctx.arc(x, yEnd, 2, 0, Math.PI*2);
+        lctx.fill();
+      } else if(allCause[i] === 'self'){
+        lctx.strokeStyle = '#7fb3e0';
+        lctx.lineWidth = 1.3;
+        const cs = 3;
+        for(let a=0; a<3; a++){
+          const ang = (Math.PI/3)*a + Math.PI/2;
+          lctx.beginPath();
+          lctx.moveTo(x - Math.cos(ang)*cs, yEnd - Math.sin(ang)*cs);
+          lctx.lineTo(x + Math.cos(ang)*cs, yEnd + Math.sin(ang)*cs);
+          lctx.stroke();
+        }
+      } else {
+        lctx.strokeStyle = '#f5a9a3';
+        lctx.lineWidth = 1.2;
+        const cs = 2.5;
+        lctx.beginPath();
+        lctx.moveTo(x-cs, yEnd-cs); lctx.lineTo(x+cs, yEnd+cs);
+        lctx.moveTo(x-cs, yEnd+cs); lctx.lineTo(x+cs, yEnd-cs);
+        lctx.stroke();
+      }
+
+      const eaten = allEaten[i] || [];
+      lctx.strokeStyle = GREEN;
+      lctx.lineWidth = 1;
+      eaten.forEach(s => {
+        const ty = baselineY + (s / barMaxSteps) * downH;
+        lctx.beginPath();
+        lctx.moveTo(x-1.5, ty);
+        lctx.lineTo(x+1.5, ty);
+        lctx.stroke();
+      });
+    });
+
+    allLen.forEach((v, i) => {
+      const x = 30 + i*SPACING + SPACING/2;
+      const bh = (v / barMaxLen) * upH;
+      lctx.strokeStyle = GREEN;
+      lctx.lineWidth = 3;
+      lctx.beginPath();
+      lctx.moveTo(x, baselineY);
+      lctx.lineTo(x, baselineY - bh);
+      lctx.stroke();
+    });
+
+    lctx.fillStyle = MUTED;
+    lctx.font = '11px sans-serif';
+    lctx.fillText('length (up)', 4, topMargin+10);
+    lctx.fillText('steps (down)', 4, topMargin+usableH-4);
+  }
+
+  function drawArrow(x1,y1,x2,y2,color,width){
+    sctx.strokeStyle = color;
+    sctx.fillStyle = color;
+    sctx.lineWidth = width;
+    sctx.lineCap = 'round';
+    sctx.beginPath();
+    sctx.moveTo(x1,y1);
+    sctx.lineTo(x2,y2);
+    sctx.stroke();
+    const ang = Math.atan2(y2-y1, x2-x1);
+    const headLen = 8;
+    sctx.beginPath();
+    sctx.moveTo(x2, y2);
+    sctx.lineTo(x2 - headLen*Math.cos(ang-0.4), y2 - headLen*Math.sin(ang-0.4));
+    sctx.lineTo(x2 - headLen*Math.cos(ang+0.4), y2 - headLen*Math.sin(ang+0.4));
+    sctx.closePath();
+    sctx.fill();
+  }
+
+  function draw(){
+    const w = stage.width, h = stage.height;
+    sctx.fillStyle = BG;
+    sctx.fillRect(0,0,w,h);
+
+    sctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    sctx.lineWidth = 1;
+    for(let x=0;x<=COLS;x++){
+      sctx.beginPath(); sctx.moveTo(x*CELL,0); sctx.lineTo(x*CELL,ROWS*CELL); sctx.stroke();
+    }
+    for(let y=0;y<=ROWS;y++){
+      sctx.beginPath(); sctx.moveTo(0,y*CELL); sctx.lineTo(COLS*CELL,y*CELL); sctx.stroke();
+    }
+
+    sctx.fillStyle = GREEN;
+    sctx.beginPath();
+    sctx.arc(food.x*CELL+CELL/2, food.y*CELL+CELL/2, CELL*0.32, 0, Math.PI*2);
+    sctx.fill();
+
+    snake.forEach((s,i) => {
+      sctx.fillStyle = i===0 ? WHITE : PANEL2;
+      sctx.strokeStyle = ACCENT;
+      sctx.lineWidth = 1;
+      const pad = 2;
+      sctx.fillRect(s.x*CELL+pad, s.y*CELL+pad, CELL-pad*2, CELL-pad*2);
+      if(i>0){ sctx.strokeRect(s.x*CELL+pad, s.y*CELL+pad, CELL-pad*2, CELL-pad*2); }
+    });
+
+    if(!alive){
+      sctx.fillStyle = 'rgba(229,83,75,0.15)';
+      sctx.fillRect(0,0,w,h);
+    }
+
+    const head = snake[0];
+    const hx = head.x*CELL+CELL/2, hy = head.y*CELL+CELL/2;
+    const hlen = 26;
+    drawArrow(hx, hy, hx+dir.x*hlen, hy+dir.y*hlen, ACCENT, 2.5);
+
+    const fdx = food.x - head.x, fdy = food.y - head.y;
+    const flen = Math.sqrt(fdx*fdx+fdy*fdy) || 1;
+    const vlen = Math.min(40, 10 + flen*1.5);
+    drawArrow(hx, hy, hx + (fdx/flen)*vlen, hy + (fdy/flen)*vlen, WARN, 2);
+
+    document.getElementById('state-alive').textContent = alive ? 'yes' : 'no';
+    document.getElementById('state-score').textContent = score;
+    document.getElementById('state-dist').textContent = manhattan(head, food).toFixed(3);
+    document.getElementById('state-dir').textContent = dirName(dir);
+    const dangerAhead = cellOccupied(head.x+dir.x, head.y+dir.y, true);
+    document.getElementById('state-danger').textContent = dangerAhead ? 'yes' : 'no';
+    document.getElementById('state-len').textContent = snake.length;
+  }
+
+  function drawChart(){
+    const w = chart.width, h = chart.height;
+    cctx.clearRect(0,0,w,h);
+    cctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    cctx.lineWidth = 1;
+    for(let i=0;i<=4;i++){
+      const y = 10 + i*(h-30)/4;
+      cctx.beginPath();
+      cctx.moveTo(30,y);
+      cctx.lineTo(w-10,y);
+      cctx.stroke();
+    }
+    if(rewardHistory.length < 2) return;
+    const plotW = w - 40, plotH = h - 30;
+    const recent = rewardHistory.slice(Math.max(0, rewardHistory.length-80));
+    const dataMax = Math.max.apply(null, recent);
+    const dataMin = Math.min.apply(null, recent);
+    const pad = Math.max(2, (dataMax-dataMin)*0.1);
+    const maxR = dataMax + pad, minR = dataMin - pad;
+
+    cctx.strokeStyle = ACCENT;
+    cctx.lineWidth = 1.5;
+    cctx.globalAlpha = 0.55;
+    cctx.beginPath();
+    recent.forEach((r, i) => {
+      const x = 30 + (i/(Math.max(recent.length-1,1)))*plotW;
+      const norm = (r - minR)/(maxR-minR);
+      const y = 10 + (1-Math.max(0,Math.min(1,norm)))*plotH;
+      if(i===0) cctx.moveTo(x,y); else cctx.lineTo(x,y);
+    });
+    cctx.stroke();
+    cctx.globalAlpha = 1;
+
+    const window = 15;
+    const smoothed = recent.map((_, i) => {
+      const from = Math.max(0, i-window+1);
+      const seg = recent.slice(from, i+1);
+      return seg.reduce((a,b)=>a+b,0) / seg.length;
+    });
+    cctx.strokeStyle = GREEN;
+    cctx.lineWidth = 2.5;
+    cctx.beginPath();
+    smoothed.forEach((r, i) => {
+      const x = 30 + (i/(Math.max(smoothed.length-1,1)))*plotW;
+      const norm = (r - minR)/(maxR-minR);
+      const y = 10 + (1-Math.max(0,Math.min(1,norm)))*plotH;
+      if(i===0) cctx.moveTo(x,y); else cctx.lineTo(x,y);
+    });
+    cctx.stroke();
+
+    cctx.fillStyle = MUTED;
+    cctx.font = '11px sans-serif';
+    cctx.fillText('reward (faint) / moving avg (bold)', 4, 14);
+  }
+
+  const matrixEl = document.getElementById('matrix');
+  let matrixDim = 4;
+  let cells = [];
+
+  function rebuildMatrix(){
+    matrixEl.innerHTML = '';
+    matrixEl.style.gridTemplateColumns = 'repeat(' + matrixDim + ', 1fr)';
+    matrixEl.style.maxWidth = (matrixDim * 68) + 'px';
+    const fontSize = Math.max(7, Math.round(15 - matrixDim * 0.9));
+    const padY = Math.max(3, Math.round(10 - matrixDim));
+    cells = [];
+    for(let i=0;i<matrixDim*matrixDim;i++){
+      const cell = document.createElement('div');
+      cell.style.color = WHITE;
+      cell.style.fontSize = fontSize + 'px';
+      cell.style.padding = padY + 'px 2px';
+      matrixEl.appendChild(cell);
+      cells.push(cell);
+    }
+    updateMatrix();
+  }
+
+  function valueToColor(v){
+    const clamped = Math.max(-1, Math.min(1, v));
+    if(clamped >= 0){
+      const stops = [[13,17,23],[15,80,48],[24,140,74],[46,204,113]];
+      return interp(stops, clamped);
+    } else {
+      const stops = [[13,17,23],[55,55,72],[100,100,135],[168,168,210]];
+      return interp(stops, -clamped);
+    }
+  }
+  function interp(stops, x){
+    const seg = Math.min(stops.length-2, Math.floor(x*(stops.length-1)));
+    const localT = x*(stops.length-1) - seg;
+    const a = stops[seg], b = stops[seg+1];
+    const r = Math.round(a[0] + (b[0]-a[0])*localT);
+    const g = Math.round(a[1] + (b[1]-a[1])*localT);
+    const bl = Math.round(a[2] + (b[2]-a[2])*localT);
+    return {r, g, b: bl};
+  }
+  function rgbToStr(c){ return 'rgb(' + c.r + ',' + c.g + ',' + c.b + ')'; }
+  function luminance(c){ return 0.2126*c.r + 0.7152*c.g + 0.0722*c.b; }
+
+  function updateMatrix(){
+    const keys = Object.keys(visitCounts).sort((a,b) => visitCounts[b]-visitCounts[a]);
+    const need = matrixDim*matrixDim;
+    let maxAbs = 0.001;
+    const vals = [];
+    for(let k=0;k<need;k++){
+      if(k < keys.length){
+        const q = qTable[keys[k]] || [0,0,0];
+        const v = Math.max(q[0],q[1],q[2]);
+        vals.push(v);
+        maxAbs = Math.max(maxAbs, Math.abs(v));
+      } else {
+        vals.push(0);
+      }
+    }
+    for(let idx=0; idx<need; idx++){
+      const cell = cells[idx];
+      if(!cell) continue;
+      const norm = Math.max(-1, Math.min(1, vals[idx]/maxAbs));
+      const rgb = valueToColor(norm);
+      cell.style.backgroundColor = rgbToStr(rgb);
+      cell.style.color = luminance(rgb) > 140 ? '#0d1117' : '#e6edf3';
+      cell.textContent = vals[idx].toFixed(3);
+    }
+  }
+
+  let lastFrame = null;
+  function loop(ts){
+    if(lastFrame === null) lastFrame = ts;
+    const dt = Math.min(0.05, (ts - lastFrame)/1000);
+    lastFrame = ts;
+    if(running){
+      tickTimer += dt*trainSpeed;
+      const tickInterval = 0.12;
+      while(tickTimer > tickInterval){
+        tickTimer -= tickInterval;
+        if(alive){ stepGame(); }
+        else { resetLife(); }
+      }
+    }
+    draw();
+    drawLenChart();
+    requestAnimationFrame(loop);
+  }
+  resetLife();
+  requestAnimationFrame(loop);
+
+  function fastForward(nEpisodes){
+    const target = episode + nEpisodes;
+    let guard = 0;
+    const guardLimit = nEpisodes * 400;
+    while(episode < target && guard < guardLimit){
+      if(!alive) resetLife();
+      stepGame();
+      guard++;
+    }
+    drawChart();
+    drawLenChart();
+    updateMatrix();
+    if(lenChartScroll){ lenChartScroll.scrollLeft = lenChartScroll.scrollWidth; }
+  }
+
+  document.getElementById('ff-btn').addEventListener('click', function(){
+    fastForward(500);
+  });
+
+  document.getElementById('play-btn').addEventListener('click', function(){
+    running = !running;
+    this.textContent = running ? 'Pause' : 'Play';
+  });
+
+  document.getElementById('reset-btn').addEventListener('click', function(){
+    episode = 0; quality = 0; rewardHistory = []; lengthHistory = []; stepsHistory = []; eatenStepsHistory = []; deathCauseHistory = []; lastReward = 0; bestScore = 0;
+    qTable = {}; visitCounts = {}; epsCurrent = eps0;
+    document.getElementById('ep-val').textContent = 0;
+    document.getElementById('q-val').textContent = '0%';
+    document.getElementById('r-val').textContent = '0.000';
+    document.getElementById('eps-val').textContent = eps0.toFixed(3);
+    document.getElementById('best-val').textContent = 0;
+    resetLife();
+    drawChart();
+    drawLenChart();
+    updateMatrix();
+    if(lenChartScroll){ lenChartScroll.scrollLeft = 0; }
+  });
+
+  document.getElementById('speed').addEventListener('input', function(){
+    trainSpeed = parseFloat(this.value);
+    document.getElementById('speed-val').textContent = trainSpeed + 'x';
+  });
+  document.getElementById('lr').addEventListener('input', function(){
+    lr = parseFloat(this.value);
+    document.getElementById('lr-val').textContent = lr.toFixed(3);
+  });
+  document.getElementById('gamma').addEventListener('input', function(){
+    gamma = parseFloat(this.value);
+    document.getElementById('gamma-val').textContent = gamma.toFixed(3);
+  });
+  document.getElementById('eps0').addEventListener('input', function(){
+    eps0 = parseFloat(this.value);
+    document.getElementById('eps0-val').textContent = eps0.toFixed(3);
+  });
+  document.getElementById('fw').addEventListener('input', function(){
+    fw = parseFloat(this.value);
+    document.getElementById('fw-val').textContent = fw.toFixed(1);
+  });
+  document.getElementById('dw').addEventListener('input', function(){
+    dw = parseFloat(this.value);
+    document.getElementById('dw-val').textContent = dw.toFixed(1);
+  });
+  document.getElementById('ew').addEventListener('input', function(){
+    ew = parseFloat(this.value);
+    document.getElementById('ew-val').textContent = ew.toFixed(2);
+  });
+  document.getElementById('matrix-size').addEventListener('change', function(){
+    matrixDim = parseInt(this.value, 10);
+    rebuildMatrix();
+  });
+
+  drawChart();
+  drawLenChart();
+  rebuildMatrix();
+})();
+</script>
+</body>
+</html>
