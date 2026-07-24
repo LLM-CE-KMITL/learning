@@ -33,6 +33,8 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 
 - [**RNN**](https://llm-ce-kmitl.github.io/learning/dl-viz/rnn.html) — See how recurrent networks process sequences
 - [**Seq2Seq**](https://llm-ce-kmitl.github.io/learning/seq2seq-viz/rnn.html) — Explore encoder-decoder sequence modeling
+- [**DQN**](https://llm-ce-kmitl.github.io/learning/dl-viz/dqn.html) — Demonstrate deep reinforcement learning through a game
+
 
 ## Language Models
 
