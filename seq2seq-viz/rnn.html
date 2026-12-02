@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,19 +11,19 @@
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#0B1013;
-    --panel:#121A1F;
-    --panel2:#0E1519;
-    --border:#232D34;
-    --border-soft:#1B2328;
-    --text:#DCE6EA;
-    --muted:#7C8B93;
-    --muted2:#546069;
-    --signal:#4FD1C5;
-    --signal-dim:#2A5F5A;
-    --warn:#FF6B81;
-    --warn-dim:#5F2A33;
-    --amber:#F2B953;
+    --bg:#ffffff;
+    --panel:#f5f5f5;
+    --panel2:#ffffff;
+    --border:#dcdcdc;
+    --border-soft:#ececec;
+    --text:#111111;
+    --muted:#666666;
+    --muted2:#808080;
+    --signal:#E35205;
+    --signal-dim:#f0a073;
+    --warn:#b3261e;
+    --warn-dim:#e6a8a4;
+    --amber:#222222;
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
@@ -82,8 +82,8 @@
   }
   button:hover{border-color:var(--signal); color:var(--signal);}
   button:active{transform:translateY(1px);}
-  button.primary{background:var(--signal); color:#06201D; border-color:var(--signal); font-weight:700;}
-  button.primary:hover{color:#06201D; background:#6EE4D9;}
+  button.primary{background:var(--signal); color:#fff; border-color:var(--signal); font-weight:700;}
+  button.primary:hover{color:#fff; background:#c24604;}
   button.primary:disabled{opacity:.4; cursor:not-allowed;}
   button.danger{border-color:var(--warn-dim); color:var(--warn);}
   button.danger:hover{border-color:var(--warn);}
@@ -108,8 +108,8 @@
   .ex-cell label{font-size:9.5px; color:var(--muted2); font-family:'JetBrains Mono',monospace; letter-spacing:1px;}
   .arrow-mid{color:var(--muted2); font-size:16px; display:flex; flex-direction:column; align-items:center; justify-content:center;}
   .arrow-mid button{ font-size:9px; padding:4px 5px; white-space:nowrap; }
-  canvas.mini{ background:var(--bg); border:2px solid #3A4750; border-radius:2px; cursor:crosshair; }
-  canvas.big{ background:var(--bg); border:2px solid #3A4750; border-radius:3px; cursor:crosshair; display:block; }
+  canvas.mini{ background:var(--bg); border:2px solid #c4c4c4; border-radius:2px; cursor:crosshair; }
+  canvas.big{ background:var(--bg); border:2px solid #c4c4c4; border-radius:3px; cursor:crosshair; display:block; }
   .hint{font-size:10px; color:var(--muted2); margin-top:6px; line-height:1.5;}
   .hint kbd{ background:var(--panel); border:1px solid var(--border); border-radius:2px; padding:0 4px; font-family:'JetBrains Mono',monospace;}
   .coords{
@@ -120,7 +120,7 @@
   .coords .k{color:var(--muted2); letter-spacing:1px;}
   .coords .in-c{color:var(--signal);}
   .coords .out-c{color:var(--amber);}
-  .coords .out2-c{color:#B892FF;}
+  .coords .out2-c{color:#7a7a7a;}
 
   /* ---- training panel ---- */
   .controls-row{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;}
@@ -194,7 +194,7 @@
       <div class="hint">Draw the unfinished shape on INPUT, use <b>⧉ copy →</b> to copy it onto OUTPUT as a starting point, then keep clicking on OUTPUT to finish/extend the shape. <b style="color:var(--muted);">Double-click</b> starts a new disconnected stroke (pen lift), <kbd>Backspace</kbd> undoes the last point.</div>
       <div class="slider-row" style="margin-top:10px;">
         <div class="lab"><span>AUGMENTATION PREVIEW</span><span style="color:var(--muted2); font-size:10px;">original vs. one random augmented copy</span></div>
-        <canvas id="augPreviewCanvas" width="280" height="140" style="width:100%; height:140px; background:var(--bg); border:2px solid #3A4750; border-radius:3px;"></canvas>
+        <canvas id="augPreviewCanvas" width="280" height="140" style="width:100%; height:140px; background:var(--bg); border:2px solid #c4c4c4; border-radius:3px;"></canvas>
       </div>
     </div>
   </div>
@@ -733,7 +733,7 @@ function decodeAttentionSeq(m, he, context){
 /* ============================================================
    3. DRAWING / CANVAS EDITOR UTILITIES
    ============================================================ */
-const COLORS = { input:'#4FD1C5', output:'#F2B953', output2:'#B892FF', grid:'#1B2328', point:'#DCE6EA' };
+const COLORS = { input:'#E35205', output:'#222222', output2:'#8a8a8a', grid:'#ececec', point:'#111111' };
 
 function formatPts(points){
   if(!points || points.length===0) return '[ ]';
@@ -777,7 +777,7 @@ function drawPolylineOnCanvas(canvas, points, scale, color, activeIdx){
     const x=p.x*scale, y=p.y*scale;
     ctx.beginPath();
     ctx.arc(x,y, (activeIdx===i? 5:3), 0, Math.PI*2);
-    ctx.fillStyle = activeIdx===i ? '#fff' : colorAt(i);
+    ctx.fillStyle = activeIdx===i ? '#111' : colorAt(i);
     ctx.fill();
   });
   // arrowhead showing direction of travel, at the final segment (skipped if
@@ -963,9 +963,9 @@ function colorFor(t){ // t in [-1,1] -> css color, diverging teal/rose
   const c = Math.max(-1, Math.min(1, t));
   if(c>=0){
     const g = Math.round(0x4F + (0x00)*c), rC=Math.round(0x12+(0x4F-0x12)*c*0+0), b=0;
-    return `rgba(79,209,197,${0.12+0.8*c})`;
+    return `rgba(227,82,5,${0.12+0.8*c})`;
   } else {
-    return `rgba(255,107,129,${0.12+0.8*(-c)})`;
+    return `rgba(90,90,90,${0.12+0.8*(-c)})`;
   }
 }
 function renderHeatmap(containerId, matrix){
@@ -1014,9 +1014,9 @@ function refreshAugPreview(){
     ctx.stroke();
     pts.forEach(p=>{ ctx.beginPath(); ctx.arc(offsetX+p.x*scale, p.y*scale, 2.2, 0, Math.PI*2); ctx.fillStyle=color; ctx.fill(); });
   };
-  drawAt(ex.output, 5, '#7C8B93');           // original, muted
+  drawAt(ex.output, 5, '#888888');           // original, muted
   drawAt(augOut, LOGICAL*scale+15, COLORS.input); // augmented, bright
-  ctx.fillStyle='#7C8B93'; ctx.font='9px JetBrains Mono, monospace';
+  ctx.fillStyle='#888888'; ctx.font='9px JetBrains Mono, monospace';
   ctx.fillText('original', 6, 12);
   ctx.fillText('augmented', LOGICAL*scale+16, 12);
 }
@@ -1028,7 +1028,7 @@ function renderLossChart(){
   if(lossHistory.length<2) return;
   const window1 = lossHistory.slice(-300), window2 = lossHistory2.slice(-300);
   const maxL = Math.max(...window1, ...window2)*1.05 || 1;
-  ctx.strokeStyle = '#1B2328'; ctx.lineWidth=1;
+  ctx.strokeStyle = '#ececec'; ctx.lineWidth=1;
   for(let i=0;i<=4;i++){ const y=i*Hc/4; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
   const plot=(window, color)=>{
     ctx.strokeStyle = color; ctx.lineWidth=1.6; ctx.beginPath();

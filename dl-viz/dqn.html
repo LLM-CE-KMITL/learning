@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,16 +9,16 @@
 <script src="../assets/site.js"></script>
 <style>
   :root {
-    --bg: #0d1117;
-    --panel: #161b22;
-    --panel-2: #1c2230;
-    --border: #30363d;
-    --text: #e6edf3;
-    --text-secondary: #8b949e;
-    --text-muted: #565f6c;
-    --accent: #4f8ef7;
-    --accent-2: #3fb950;
-    --warn: #f0883e;
+    --bg: #ffffff;
+    --panel: #f5f5f5;
+    --panel-2: #ffffff;
+    --border: #dcdcdc;
+    --text: #111111;
+    --text-secondary: #666666;
+    --text-muted: #777777;
+    --accent: #E35205;
+    --accent-2: #E35205;
+    --warn: #9c3a00;
     --radius: 8px;
   }
   * { box-sizing: border-box; }
@@ -68,7 +68,7 @@
   button:active { transform: scale(0.98); }
 
   .panel { background: var(--panel); border-radius: var(--radius); padding: 10px; overflow: hidden; border: 0.5px solid var(--border); }
-  canvas { width: 100%; display: block; }
+  canvas { width: 100%; display: block; background: #fff; border-radius: 4px; }
 
   .row { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; }
   .row label { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
@@ -143,8 +143,8 @@
       </div>
 
       <div class="legend">
-        <span><span class="swatch" style="background:#f0883e;"></span>Food direction vector</span>
-        <span><span class="swatch" style="background:#4f8ef7;"></span>Heading vector</span>
+        <span><span class="swatch" style="background:#E35205;"></span>Food direction vector</span>
+        <span><span class="swatch" style="background:#111111;"></span>Heading vector</span>
       </div>
 
       <div class="row">
@@ -221,7 +221,7 @@
 
 <section>
   <div class="section-label"><span class="num">3</span>Reward per episode</div>
-  <p style="font-size:12px; color:var(--text-muted); margin:-4px 0 10px;">Faint line = raw reward per episode. Bold green line = 15-episode moving average. Scale auto-fits the recent range.</p>
+  <p style="font-size:12px; color:var(--text-muted); margin:-4px 0 10px;">Faint line = raw reward per episode. Bold orange line = 15-episode moving average. Scale auto-fits the recent range.</p>
   <div class="panel">
     <canvas id="chart" width="640" height="130"></canvas>
   </div>
@@ -233,12 +233,12 @@
     <canvas id="len-chart" height="320" style="width:auto; display:block;"></canvas>
   </div>
   <div class="legend" style="flex-wrap:wrap;">
-    <span><span class="swatch" style="background:#3fb950; width:6px;"></span>Length before death (grows upward)</span>
-    <span><span class="swatch" style="background:#8b949e; width:2px;"></span>Blocks walked (dot while alive)</span>
-    <span style="color:#f5a9a3;">&times; wall collision</span>
-    <span style="color:#7fb3e0;">&#10022; self collision</span>
+    <span><span class="swatch" style="background:#E35205; width:6px;"></span>Length before death (grows upward)</span>
+    <span><span class="swatch" style="background:#666666; width:2px;"></span>Blocks walked (dot while alive)</span>
+    <span style="color:#c0392b;">&times; wall collision</span>
+    <span style="color:#1f5fa8;">&#10022; self collision</span>
     <span style="color:var(--text-muted);">┄ dashed = min / mean / max</span>
-    <span><span class="swatch" style="background:#3fb950; width:10px; height:2px;"></span>Food eaten (tick on gray bar)</span>
+    <span><span class="swatch" style="background:#E35205; width:10px; height:2px;"></span>Food eaten (tick on gray bar)</span>
   </div>
 </section>
 
@@ -254,15 +254,15 @@
   const lenChart = document.getElementById('len-chart');
   const lctx = lenChart.getContext('2d');
 
-  const WHITE = '#e6edf3';
-  const MUTED = '#8b949e';
-  const BORDER = '#30363d';
-  const PANEL2 = '#1c2230';
-  const ACCENT = '#4f8ef7';
-  const WARN = '#f0883e';
-  const GREEN = '#3fb950';
-  const RED = '#e5534b';
-  const BG = '#0d1117';
+  const WHITE = '#111111';   // snake head
+  const MUTED = '#666666';
+  const BORDER = '#dcdcdc';
+  const PANEL2 = '#dcdcdc';  // snake body
+  const ACCENT = '#111111';  // heading vector / body outline
+  const WARN = '#E35205';    // food direction vector
+  const GREEN = '#E35205';   // primary data series / food
+  const RED = '#c0392b';
+  const BG = '#ffffff';
 
   const CELL = 32;
   const COLS = 20, ROWS = 12;
@@ -449,7 +449,7 @@
     const downH = usableH * 0.64;
     const baselineY = topMargin + upH;
 
-    lctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    lctx.strokeStyle = 'rgba(0,0,0,0.08)';
     lctx.lineWidth = 1;
     [topMargin, baselineY, topMargin+usableH].forEach(y => {
       lctx.beginPath();
@@ -457,7 +457,7 @@
       lctx.lineTo(w-10,y);
       lctx.stroke();
     });
-    lctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    lctx.strokeStyle = 'rgba(0,0,0,0.25)';
     lctx.beginPath();
     lctx.moveTo(30, baselineY);
     lctx.lineTo(w-10, baselineY);
@@ -491,7 +491,7 @@
     if(lenStats){
       [['min', lenStats.min, 0.35], ['mean', lenStats.mean, 0.6], ['max', lenStats.max, 0.35]].forEach(([label,val,alpha]) => {
         const y = baselineY - (val/barMaxLen)*upH;
-        lctx.strokeStyle = 'rgba(63,185,80,' + alpha + ')';
+        lctx.strokeStyle = 'rgba(227,82,5,' + alpha + ')';
         lctx.lineWidth = 1;
         lctx.beginPath();
         lctx.moveTo(30,y);
@@ -502,7 +502,7 @@
     if(stepsStats){
       [['min', stepsStats.min, 0.35], ['mean', stepsStats.mean, 0.6], ['max', stepsStats.max, 0.35]].forEach(([label,val,alpha]) => {
         const y = baselineY + (val/barMaxSteps)*downH;
-        lctx.strokeStyle = 'rgba(139,148,158,' + alpha + ')';
+        lctx.strokeStyle = 'rgba(102,102,102,' + alpha + ')';
         lctx.lineWidth = 1;
         lctx.beginPath();
         lctx.moveTo(30,y);
@@ -529,7 +529,7 @@
         lctx.arc(x, yEnd, 2, 0, Math.PI*2);
         lctx.fill();
       } else if(allCause[i] === 'self'){
-        lctx.strokeStyle = '#7fb3e0';
+        lctx.strokeStyle = '#1f5fa8';
         lctx.lineWidth = 1.3;
         const cs = 3;
         for(let a=0; a<3; a++){
@@ -540,7 +540,7 @@
           lctx.stroke();
         }
       } else {
-        lctx.strokeStyle = '#f5a9a3';
+        lctx.strokeStyle = '#c0392b';
         lctx.lineWidth = 1.2;
         const cs = 2.5;
         lctx.beginPath();
@@ -602,7 +602,7 @@
     sctx.fillStyle = BG;
     sctx.fillRect(0,0,w,h);
 
-    sctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    sctx.strokeStyle = 'rgba(0,0,0,0.07)';
     sctx.lineWidth = 1;
     for(let x=0;x<=COLS;x++){
       sctx.beginPath(); sctx.moveTo(x*CELL,0); sctx.lineTo(x*CELL,ROWS*CELL); sctx.stroke();
@@ -618,7 +618,7 @@
 
     snake.forEach((s,i) => {
       sctx.fillStyle = i===0 ? WHITE : PANEL2;
-      sctx.strokeStyle = ACCENT;
+      sctx.strokeStyle = '#666666';
       sctx.lineWidth = 1;
       const pad = 2;
       sctx.fillRect(s.x*CELL+pad, s.y*CELL+pad, CELL-pad*2, CELL-pad*2);
@@ -626,7 +626,7 @@
     });
 
     if(!alive){
-      sctx.fillStyle = 'rgba(229,83,75,0.15)';
+      sctx.fillStyle = 'rgba(192,57,43,0.12)';
       sctx.fillRect(0,0,w,h);
     }
 
@@ -652,7 +652,7 @@
   function drawChart(){
     const w = chart.width, h = chart.height;
     cctx.clearRect(0,0,w,h);
-    cctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    cctx.strokeStyle = 'rgba(0,0,0,0.08)';
     cctx.lineWidth = 1;
     for(let i=0;i<=4;i++){
       const y = 10 + i*(h-30)/4;
@@ -669,7 +669,7 @@
     const pad = Math.max(2, (dataMax-dataMin)*0.1);
     const maxR = dataMax + pad, minR = dataMin - pad;
 
-    cctx.strokeStyle = ACCENT;
+    cctx.strokeStyle = '#666666';
     cctx.lineWidth = 1.5;
     cctx.globalAlpha = 0.55;
     cctx.beginPath();
@@ -717,7 +717,7 @@
     cells = [];
     for(let i=0;i<matrixDim*matrixDim;i++){
       const cell = document.createElement('div');
-      cell.style.color = WHITE;
+      cell.style.color = '#111111';
       cell.style.fontSize = fontSize + 'px';
       cell.style.padding = padY + 'px 2px';
       matrixEl.appendChild(cell);
@@ -729,10 +729,10 @@
   function valueToColor(v){
     const clamped = Math.max(-1, Math.min(1, v));
     if(clamped >= 0){
-      const stops = [[13,17,23],[15,80,48],[24,140,74],[46,204,113]];
+      const stops = [[255,255,255],[251,208,182],[240,140,80],[227,82,5]];
       return interp(stops, clamped);
     } else {
-      const stops = [[13,17,23],[55,55,72],[100,100,135],[168,168,210]];
+      const stops = [[255,255,255],[230,230,230],[190,190,190],[140,140,140]];
       return interp(stops, -clamped);
     }
   }
@@ -769,7 +769,7 @@
       const norm = Math.max(-1, Math.min(1, vals[idx]/maxAbs));
       const rgb = valueToColor(norm);
       cell.style.backgroundColor = rgbToStr(rgb);
-      cell.style.color = luminance(rgb) > 140 ? '#0d1117' : '#e6edf3';
+      cell.style.color = luminance(rgb) > 140 ? '#111111' : '#ffffff';
       cell.textContent = vals[idx].toFixed(3);
     }
   }

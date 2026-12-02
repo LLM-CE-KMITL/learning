@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Pipeline Lab</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{
+    --bg:#ffffff; --panel:#f5f5f5; --panel2:#ffffff; --line:#dcdcdc;
+    --ink:#111111; --ink-dim:#666666; --signal:#E35205; --signal-dim:#f0a073;
+    --warn:#9c3a00; --query:#000000;
+    --mono:'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 20px 20px}
+  h1{font-size:24px;margin:0 0 4px}
+  h1 span{color:var(--signal)}
+  .subtitle{color:var(--ink-dim);font-size:13.5px;margin-bottom:18px;max-width:900px;line-height:1.5}
+  .assume{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+  .assume span{font-family:var(--mono);font-size:11.5px;color:var(--signal);border:1px dashed var(--signal-dim);border-radius:999px;padding:3px 10px}
+
+  .layout{display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .label{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin:0 0 10px}
+  .label .num{display:inline-block;background:var(--signal);color:#fff;border-radius:50%;width:18px;height:18px;text-align:center;line-height:18px;font-weight:700;margin-right:6px}
+  .side{position:sticky;top:12px;display:flex;flex-direction:column;gap:14px}
+  @media(max-width:900px){.side{position:static}}
+
+  .qlist{display:flex;flex-direction:column;gap:6px}
+  .qbtn{all:unset;cursor:pointer;display:block;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);font-size:13.5px;line-height:1.35}
+  .qbtn:hover{border-color:var(--signal-dim)}
+  .qbtn.on{border-color:var(--signal);background:#fdeee5;color:var(--ink)}
+  .qbtn:focus-visible{outline:2px solid var(--signal)}
+
+  .ctrl{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:10px}
+  .ctrl select,.ctrl input[type=range]{accent-color:var(--signal)}
+  .ctrl select{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+  .btns{display:flex;gap:6px;flex-wrap:wrap}
+  .btn{cursor:pointer;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:13px}
+  .btn:hover:not(:disabled){border-color:var(--signal)}
+  .btn.primary{background:var(--signal);color:#fff;border-color:var(--signal);font-weight:600}
+  .btn:disabled{opacity:.4;cursor:default}
+
+  .steps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  .step{font-family:var(--mono);font-size:11.5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink-dim);background:var(--panel)}
+  .step.done{color:var(--signal-dim);border-color:var(--signal-dim)}
+  .step.now{color:#fff;background:var(--signal);border-color:var(--signal);font-weight:700}
+  .hint{font-size:13px;color:var(--ink-dim);margin:0 0 14px;min-height:20px}
+
+  .grid2{display:grid;grid-template-columns:minmax(0,560px) 1fr;gap:16px;margin-bottom:16px}
+  @media(max-width:1100px){.grid2{grid-template-columns:1fr}}
+  svg{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:8px}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12px;color:var(--ink-dim)}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+
+  .rows{display:flex;flex-direction:column;gap:6px;max-height:560px;overflow:auto}
+  .row{display:grid;grid-template-columns:42px 1fr 78px;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);transition:opacity .25s,border-color .25s}
+  .row.dim{opacity:.35}
+  .row.hit{border-color:var(--signal);background:#fdeee5}
+  .row .id{font-family:var(--mono);font-size:12px;font-weight:700;border-radius:6px;padding:3px 0;text-align:center;color:#fff}
+  .row .txt{font-size:12.5px;line-height:1.4}
+  .row .vec{font-family:var(--mono);font-size:10.5px;color:var(--ink-dim);margin-top:3px}
+  .row .sc{font-family:var(--mono);font-size:11.5px;text-align:right}
+  .bar{height:5px;background:#e6e6e6;border-radius:3px;margin-top:4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--signal)}
+
+  pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:12.5px;line-height:1.55;color:#222}
+  pre .k{color:var(--warn)} pre .c{color:var(--signal)}
+  .answer{font-size:15px;line-height:1.65;min-height:60px}
+  .cite{font-family:var(--mono);font-size:11px;background:#fdeee5;color:var(--signal);border:1px solid var(--signal-dim);border-radius:5px;padding:0 5px;margin:0 2px}
+  .cursor{display:inline-block;width:8px;height:15px;background:var(--signal);vertical-align:-2px;animation:blink 1s steps(2) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .empty{color:var(--ink-dim);font-style:italic}
+  .note{font-size:12px;color:var(--ink-dim);margin-top:10px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>RAG <span>Pipeline Lab</span></h1>
+  <div class="subtitle">Retrieval-Augmented Generation, step by step: embed the question, search the vector store, pull the top-k chunks into the prompt, then generate a grounded answer. Everything runs in your browser &mdash; no real API is called.</div>
+  <div class="assume">
+    <span>✓ chunking already done</span>
+    <span>✓ embeddings already computed (2D)</span>
+    <span>✓ answer generation simulated</span>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT: question picker + controls -->
+    <aside class="side">
+      <div class="panel">
+        <div class="label"><span class="num">1</span>Pick a question</div>
+        <div class="qlist" id="qlist"></div>
+      </div>
+      <div class="panel">
+        <div class="label"><span class="num">2</span>Retrieval settings</div>
+        <div class="ctrl"><label for="kSel">Top-k: <b id="kVal">3</b></label><input type="range" id="kSel" min="1" max="6" value="3"></div>
+        <div class="ctrl"><label for="metric">Similarity</label>
+          <select id="metric"><option value="cos">Cosine</option><option value="euc">Euclidean</option></select></div>
+        <div class="btns">
+          <button class="btn" id="back">◀ Back</button>
+          <button class="btn primary" id="next">Next ▶</button>
+          <button class="btn" id="play">Play all</button>
+          <button class="btn" id="reset">Reset</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT: pipeline -->
+    <main>
+      <div class="steps" id="steps"></div>
+      <p class="hint" id="hint"></p>
+
+      <div class="grid2">
+        <div class="panel">
+          <div class="label">Vector space (2D)</div>
+          <svg id="plot" viewBox="0 0 560 560" role="img" aria-label="2D vector space of chunks and query"></svg>
+          <div class="legend" id="legend"></div>
+        </div>
+        <div class="panel">
+          <div class="label">Knowledge base · pre-chunked &amp; pre-embedded</div>
+          <div class="rows" id="rows"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:16px">
+        <div class="label">Augmented prompt sent to the LLM</div>
+        <pre id="prompt"><span class="empty">Reach step 4 to see the prompt.</span></pre>
+      </div>
+      <div class="panel">
+        <div class="label">Generated answer (simulated)</div>
+        <div class="answer" id="answer"><span class="empty">Reach step 5 to see the answer.</span></div>
+      </div>
+      <div class="note">Try top-k = 1 or a different question — the answer only contains what was retrieved.</div>
+    </main>
+  </div>
+</div>
+
+<script>
+(function(){
+// ---------- assumed data: chunks already cut and embedded into 2D ----------
+const TOPICS = {
+  tf:   {name:'Transformer', color:'#E35205'},
+  emb:  {name:'Embeddings',  color:'#111111'},
+  train:{name:'Training',    color:'#666666'},
+  rag:  {name:'RAG',         color:'#9c3a00'},
+  misc: {name:'Other models',color:'#a0a0a0'}
+};
+const CHUNKS = [
+  {id:'c1', t:'tf',   v:[ 2.6, 2.2], text:'A Transformer block combines multi-head self-attention with a feed-forward network, each wrapped in a residual connection and normalization.'},
+  {id:'c2', t:'tf',   v:[ 3.1, 1.6], text:'Self-attention lets every token compare its query with the keys of earlier tokens and mix their values; a causal mask hides future tokens.'},
+  {id:'c3', t:'tf',   v:[ 2.0, 2.9], text:'Positional encoding adds sin/cos values to the embeddings so the model knows the order of tokens.'},
+  {id:'c4', t:'emb',  v:[-2.8, 2.4], text:'Word2Vec CBOW predicts a center word from the average of its context vectors, pulling related words together.'},
+  {id:'c5', t:'emb',  v:[-3.2, 1.5], text:'An embedding maps each token to a vector; words with similar meaning end up close together, measured by cosine similarity.'},
+  {id:'c6', t:'train',v:[-2.4,-2.2], text:'Training minimizes cross-entropy loss with gradient descent: compute the loss, backpropagate gradients, update the weights.'},
+  {id:'c7', t:'train',v:[-3.0,-1.4], text:'The learning rate controls the step size: too high diverges, too low is slow. Mini-batches average gradients over several examples.'},
+  {id:'c8', t:'rag',  v:[ 2.5,-2.3], text:'Retrieval-Augmented Generation (RAG) retrieves relevant chunks from a knowledge base and adds them to the prompt before the LLM generates.'},
+  {id:'c9', t:'rag',  v:[ 3.0,-1.5], text:'Documents are split into chunks, embedded into vectors and stored in a vector database for similarity search.'},
+  {id:'c10',t:'rag',  v:[ 1.9,-2.9], text:'RAG reduces hallucination because the answer is grounded in retrieved text that can be cited.'},
+  {id:'c11',t:'misc', v:[ 0.3, 0.8], text:'An RNN reads a sequence one step at a time and carries a hidden state forward, so it can struggle with long-range dependencies.'},
+  {id:'c12',t:'misc', v:[-0.3,-1.0], text:'A DQN learns Q-values with a neural network so an agent can pick actions that maximize future reward.'}
+];
+
+// Questions (embedded into the same 2D space). "parts" is the simulated LLM's
+// answer, sentence by sentence; a sentence is only written if its chunk was retrieved.
+const QUESTIONS = [
+  {q:'What is RAG and why use it?', v:[2.6,-2.1],
+   intro:'Based on the retrieved context:',
+   parts:[
+     {c:'c8', t:'RAG retrieves relevant chunks from a knowledge base and adds them to the prompt before the model answers.'},
+     {c:'c10',t:'This grounds the answer in citable text, which reduces hallucination.'},
+     {c:'c9', t:'Behind the scenes, documents are chunked, embedded and kept in a vector database for similarity search.'}]},
+  {q:'How is a document prepared for RAG?', v:[3.0,-1.2],
+   intro:'From the knowledge base:',
+   parts:[
+     {c:'c9', t:'The document is split into chunks, each chunk is embedded into a vector, and the vectors are stored in a vector database.'},
+     {c:'c8', t:'At question time the most similar chunks are retrieved and added to the prompt.'}]},
+  {q:'How does self-attention work?', v:[3.0,1.9],
+   intro:'According to the documents:',
+   parts:[
+     {c:'c2', t:'Each token compares its query with the keys of earlier tokens and mixes their values; a causal mask hides future tokens.'},
+     {c:'c1', t:'Attention sits inside a Transformer block together with a feed-forward network, residual connections and normalization.'},
+     {c:'c3', t:'Positional encoding is added so the model knows token order.'}]},
+  {q:'How do words become vectors?', v:[-3.0,2.0],
+   intro:'From the retrieved chunks:',
+   parts:[
+     {c:'c5', t:'An embedding maps each token to a vector, and words with similar meaning land close together (compared with cosine similarity).'},
+     {c:'c4', t:'Word2Vec CBOW learns them by predicting a center word from the average of its context vectors.'}]},
+  {q:'How does a neural network learn?', v:[-2.6,-1.8],
+   intro:'Using the retrieved context:',
+   parts:[
+     {c:'c6', t:'It minimizes cross-entropy loss with gradient descent: compute the loss, backpropagate gradients, update the weights.'},
+     {c:'c7', t:'The learning rate sets the step size, and mini-batches average gradients over several examples.'}]}
+];
+const STEPS = [
+  ['Ready',   'Pick a question on the left, then press Next. Chunks below are already embedded and stored.'],
+  ['1 Embed query','The question is turned into a vector with the same embedding model, so it lives in the same space as the chunks.'],
+  ['2 Search','Similarity between the query and every chunk is computed (lines show the comparisons).'],
+  ['3 Top-k', 'The k most similar chunks are selected as context; the rest are ignored.'],
+  ['4 Augment','Retrieved chunks and the question are stitched into a single prompt.'],
+  ['5 Generate','The LLM answers using only the context (simulated here) and cites its sources.']
+];
+
+// ---------- state ----------
+let qi = 0, step = 0, k = 3, metric = 'cos', playTimer = null, typeTimer = null;
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+function score(a, b){
+  if(metric === 'cos'){
+    const d = a[0]*b[0]+a[1]*b[1], n = Math.hypot(...a)*Math.hypot(...b) || 1e-9;
+    const s = d/n; return {raw:s, norm:(s+1)/2, label:s.toFixed(3)};
+  }
+  const dist = Math.hypot(a[0]-b[0], a[1]-b[1]);
+  return {raw:-dist, norm:1/(1+dist), label:dist.toFixed(2)};
+}
+function ranked(){
+  const q = QUESTIONS[qi].v;
+  return CHUNKS.map(c => ({c, s:score(c.v, q)})).sort((x,y) => y.s.raw - x.s.raw);
+}
+
+// ---------- rendering ----------
+function renderQuestions(){
+  $('qlist').innerHTML = QUESTIONS.map((x,i) =>
+    `<button class="qbtn ${i===qi?'on':''}" data-i="${i}">${esc(x.q)}</button>`).join('');
+  $('qlist').querySelectorAll('button').forEach(b => b.onclick = () => { qi = +b.dataset.i; goto(0); });
+}
+function renderSteps(){
+  $('steps').innerHTML = STEPS.map((s,i) =>
+    `<span class="step ${i<step?'done':''} ${i===step?'now':''}">${s[0]}</span>`).join('');
+  $('hint').textContent = STEPS[step][1];
+  $('back').disabled = step === 0;
+  $('next').disabled = step === STEPS.length-1;
+}
+const SC = 60, CX = 280, CY = 280;
+const px = x => CX + x*SC, py = y => CY - y*SC;
+function renderPlot(){
+  const r = ranked(), q = QUESTIONS[qi].v;
+  const hits = new Set(r.slice(0,k).map(o => o.c.id));
+  let s = '';
+  for(let g=-4; g<=4; g++){
+    s += `<line x1="${px(g)}" y1="${py(-4)}" x2="${px(g)}" y2="${py(4)}" stroke="${g===0?'#c8c8c8':'#ececec'}"/>`;
+    s += `<line x1="${px(-4)}" y1="${py(g)}" x2="${px(4)}" y2="${py(g)}" stroke="${g===0?'#c8c8c8':'#ececec'}"/>`;
+  }
+  if(step >= 2){
+    r.forEach(o => {
+      const hit = step >= 3 && hits.has(o.c.id);
+      const op = step >= 3 ? (hit ? .95 : .12) : (.15 + .6*o.s.norm);
+      s += `<line x1="${px(q[0])}" y1="${py(q[1])}" x2="${px(o.c.v[0])}" y2="${py(o.c.v[1])}" stroke="#E35205" stroke-width="${hit?2.2:1}" stroke-opacity="${op}" ${hit?'':'stroke-dasharray="4 4"'}/>`;
+    });
+  }
+  CHUNKS.forEach(c => {
+    const hit = step >= 3 && hits.has(c.id), dim = step >= 3 && !hit;
+    const col = TOPICS[c.t].color;
+    s += `<g opacity="${dim?.35:1}">`;
+    if(hit) s += `<circle cx="${px(c.v[0])}" cy="${py(c.v[1])}" r="15" fill="none" stroke="#E35205" stroke-width="2"/>`;
+    s += `<circle cx="${px(c.v[0])}" cy="${py(c.v[1])}" r="8" fill="${col}"/>`;
+    s += `<text x="${px(c.v[0])+11}" y="${py(c.v[1])-9}" fill="#222" font-size="12" font-family="monospace">${c.id}</text></g>`;
+  });
+  if(step >= 1){
+    const x = px(q[0]), y = py(q[1]);
+    // soft expanding ripples behind the query so it catches the eye
+    s += `<circle cx="${x}" cy="${y}" r="14" fill="#E35205" fill-opacity=".18"><animate attributeName="r" values="14;46;14" dur="2.4s" repeatCount="indefinite"/><animate attributeName="fill-opacity" values=".35;0;.35" dur="2.4s" repeatCount="indefinite"/></circle>`;
+    s += `<circle cx="${x}" cy="${y}" r="14" fill="none" stroke="#E35205" stroke-width="2"><animate attributeName="r" values="14;38;14" dur="2.4s" begin="1.2s" repeatCount="indefinite"/><animate attributeName="stroke-opacity" values=".7;0;.7" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></circle>`;
+    s += `<circle cx="${x}" cy="${y}" r="20" fill="#E35205"><animate attributeName="fill-opacity" values=".08;.28;.08" dur="1.2s" repeatCount="indefinite"/></circle>`;
+    s += `<path d="M${x},${y-12} L${x+12},${y} L${x},${y+12} L${x-12},${y} Z" fill="#000" stroke="#E35205" stroke-width="2"/>`;
+    s += `<text x="${x+16}" y="${y+5}" fill="#000" font-size="13" font-weight="700" font-family="monospace">Query</text>`;
+  }
+  $('plot').innerHTML = s;
+  $('legend').innerHTML = Object.values(TOPICS).map(t => `<span><i style="background:${t.color}"></i>${t.name}</span>`).join('') +
+    '<span>◆ query</span>';
+}
+function renderRows(){
+  const r = ranked(), hits = new Set(r.slice(0,k).map(o => o.c.id));
+  const list = step >= 2 ? r : CHUNKS.map(c => ({c, s:score(c.v, QUESTIONS[qi].v)}));
+  $('rows').innerHTML = list.map((o, i) => {
+    const hit = step >= 3 && hits.has(o.c.id), dim = step >= 3 && !hit;
+    const sc = step >= 2 ? `<div class="sc">${metric==='cos'?'cos ':'dist '}${o.s.label}<div class="bar"><i style="width:${(o.s.norm*100).toFixed(0)}%"></i></div></div>` : '<div class="sc"></div>';
+    return `<div class="row ${hit?'hit':''} ${dim?'dim':''}">
+      <div class="id" style="background:${TOPICS[o.c.t].color}">${step>=2?'#'+(i+1):o.c.id}</div>
+      <div><div class="txt"><b>${o.c.id}</b> · ${esc(o.c.text)}</div>
+      <div class="vec">v = [${o.c.v[0].toFixed(1)}, ${o.c.v[1].toFixed(1)}]</div></div>${sc}</div>`;
+  }).join('');
+}
+function retrievedIds(){ return ranked().slice(0,k).map(o => o.c.id); }
+function renderPrompt(){
+  if(step < 4){ $('prompt').innerHTML = '<span class="empty">Reach step 4 to see the prompt.</span>'; return; }
+  const ids = retrievedIds();
+  const ctx = ids.map(id => { const c = CHUNKS.find(x => x.id === id); return `<span class="c">[${id}]</span> ${esc(c.text)}`; }).join('\n');
+  $('prompt').innerHTML =
+    `<span class="k">System:</span> Answer using ONLY the context below. Cite chunk ids. If the context is not enough, say so.\n\n` +
+    `<span class="k">Context</span> (top-${k}, ${metric==='cos'?'cosine':'euclidean'}):\n${ctx}\n\n` +
+    `<span class="k">Question:</span> ${esc(QUESTIONS[qi].q)}\n<span class="k">Answer:</span>`;
+}
+function answerTokens(){
+  const ids = new Set(retrievedIds()), Q = QUESTIONS[qi];
+  const used = Q.parts.filter(p => ids.has(p.c));
+  if(!used.length) return [{w:'I could not find relevant information in the retrieved context to answer this question.'}];
+  const toks = Q.intro.split(' ').map(w => ({w}));
+  used.forEach(p => { p.t.split(' ').forEach(w => toks.push({w})); toks.push({cite:p.c}); });
+  return toks;
+}
+function stopTyping(){ clearInterval(typeTimer); typeTimer = null; }
+function renderAnswer(animate){
+  stopTyping();
+  const el = $('answer');
+  if(step < 5){ el.innerHTML = '<span class="empty">Reach step 5 to see the answer.</span>'; return; }
+  const toks = answerTokens();
+  const html = n => toks.slice(0,n).map(t => t.cite ? `<span class="cite">${t.cite}</span>` : esc(t.w)).join(' ');
+  if(!animate){ el.innerHTML = html(toks.length); return; }
+  let n = 0;
+  typeTimer = setInterval(() => {
+    n++; el.innerHTML = html(n) + (n < toks.length ? '<span class="cursor"></span>' : '');
+    if(n >= toks.length) stopTyping();
+  }, 45);
+}
+function render(animateAnswer){
+  renderQuestions(); renderSteps(); renderPlot(); renderRows(); renderPrompt(); renderAnswer(animateAnswer);
+}
+function goto(n, animate){ step = Math.max(0, Math.min(STEPS.length-1, n)); render(animate); }
+
+// ---------- controls ----------
+$('next').onclick  = () => { stopPlay(); goto(step+1, true); };
+$('back').onclick  = () => { stopPlay(); goto(step-1); };
+$('reset').onclick = () => { stopPlay(); goto(0); };
+function stopPlay(){ clearInterval(playTimer); playTimer = null; $('play').textContent = 'Play all'; }
+$('play').onclick = () => {
+  if(playTimer){ stopPlay(); return; }
+  if(step === STEPS.length-1) goto(0);
+  $('play').textContent = 'Pause';
+  playTimer = setInterval(() => {
+    if(step >= STEPS.length-1){ stopPlay(); return; }
+    goto(step+1, true);
+  }, 1500);
+};
+$('kSel').oninput = e => { k = +e.target.value; $('kVal').textContent = k; render(true); };
+$('metric').onchange = e => { metric = e.target.value; render(true); };
+
+render();
+})();
+</script>
+</body>
+</html>

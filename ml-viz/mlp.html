@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <title>MLP Backpropagation Simulator</title>
@@ -8,17 +8,17 @@
 <script src="../assets/site.js"></script>
 <style>
   :root{
-    --bg: #0f1420;
-    --panel: #161d2e;
-    --panel-2: #1c2438;
-    --ink: #e8ecf5;
-    --dim: #8b93a7;
-    --line: #2a3350;
-    --accent: #5ec8a6;      /* forward */
-    --accent-2: #e8925c;    /* backward */
-    --pos: #e0574f;         /* positive weight */
-    --neg: #4a7fd6;         /* negative weight */
-    --yellow: #f2c94c;
+    --bg: #ffffff;
+    --panel: #f5f5f5;
+    --panel-2: #ffffff;
+    --ink: #111111;
+    --dim: #666666;
+    --line: #dcdcdc;
+    --accent: #E35205;      /* forward */
+    --accent-2: #333333;    /* backward */
+    --pos: #E35205;         /* positive weight */
+    --neg: #3d5a80;         /* negative weight */
+    --yellow: #9c3a00;
     --mono: 'JetBrains Mono', 'Consolas', monospace;
     --sans: 'Inter', -apple-system, sans-serif;
   }
@@ -64,12 +64,12 @@
     padding:7px 12px; border-radius:7px; cursor:pointer; font-size:12.5px;
     font-family:var(--sans); transition:background .15s, border-color .15s;
   }
-  button:hover{background:#232c46; border-color:#3a4570;}
+  button:hover{background:#fdeee5; border-color:#E35205;}
   button:active{transform:translateY(1px);}
-  button.primary{background:var(--accent); color:#0b1a15; border-color:var(--accent); font-weight:600;}
-  button.primary:hover{background:#6dd4b3;}
-  button.warn{background:var(--accent-2); color:#2a1508; border-color:var(--accent-2); font-weight:600;}
-  button.warn:hover{background:#f0a273;}
+  button.primary{background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600;}
+  button.primary:hover{background:#c94804;}
+  button.warn{background:var(--accent-2); color:#fff; border-color:var(--accent-2); font-weight:600;}
+  button.warn:hover{background:#000;}
   button:disabled{opacity:.4; cursor:not-allowed;}
 
   .field{display:flex; flex-direction:column; gap:4px; min-width:120px;}
@@ -84,14 +84,14 @@
   }
   input[type=range]::-webkit-slider-thumb{
     -webkit-appearance:none; width:13px; height:13px; border-radius:50%;
-    background:var(--accent); cursor:pointer; border:2px solid #0b1a15;
+    background:var(--accent); cursor:pointer; border:2px solid #fff;
   }
 
   .segmented{display:flex; border:1px solid var(--line); border-radius:7px; overflow:hidden;}
   .segmented button{
     border:none; border-radius:0; background:var(--panel-2); font-size:12px; padding:6px 12px;
   }
-  .segmented button.active{background:var(--accent); color:#0b1a15; font-weight:600;}
+  .segmented button.active{background:var(--accent); color:#fff; font-weight:600;}
   .segmented button + button{border-left:1px solid var(--line);}
 
   .phase-tag{
@@ -105,7 +105,7 @@
   table{width:100%; border-collapse:collapse; font-size:12.5px;}
   th{text-align:left; color:var(--dim); font-weight:500; padding:4px 6px; font-size:11px; text-transform:uppercase; letter-spacing:.05em;}
   td{padding:3px 6px;}
-  tr.active-row{background:rgba(94,200,166,.10);}
+  tr.active-row{background:rgba(227,82,5,.08);}
   tr.active-row td:first-child{border-left:2px solid var(--accent);}
   tr.in-batch td:first-child{box-shadow: inset 3px 0 0 var(--line);}
   input.cell{
@@ -116,13 +116,13 @@
   .table-actions{display:flex; gap:8px; margin-top:10px; align-items:center;}
 
   /* Scatter plot */
-  .scatter-axis{stroke:#2a3350; stroke-width:1;}
-  .scatter-grid{stroke:#1c2438; stroke-width:1;}
+  .scatter-axis{stroke:#a0a0a0; stroke-width:1;}
+  .scatter-grid{stroke:#e6e6e6; stroke-width:1;}
   .scatter-tick{fill:var(--dim); font-size:9px; font-family:var(--mono);}
-  .point-a{fill:var(--accent); stroke:#0b1a15; stroke-width:1.5; cursor:pointer;}
-  .point-b{fill:var(--accent-2); stroke:#2a1508; stroke-width:1.5; cursor:pointer;}
+  .point-a{fill:var(--accent); stroke:#fff; stroke-width:1.5; cursor:pointer;}
+  .point-b{fill:var(--accent-2); stroke:#fff; stroke-width:1.5; cursor:pointer;}
   .point-a:hover, .point-b:hover{opacity:.75;}
-  #modeSegment button[data-mode="addB"].active{background:var(--accent-2); color:#2a1508; border-color:var(--accent-2);}
+  #modeSegment button[data-mode="addB"].active{background:var(--accent-2); color:#fff; border-color:var(--accent-2);}
   #modeSegment button[data-mode="delete"].active{background:#c0392b; color:#fff; border-color:#c0392b;}
 
   /* Network SVG */
@@ -147,7 +147,7 @@
   .mcell.flash{box-shadow: inset 0 0 0 2px var(--yellow);}
   .vec-grid td{
     padding:3px 8px; font-family:var(--mono); font-size:11px; text-align:center;
-    border:1px solid var(--line); background:rgba(94,200,166,.08); color:var(--accent);
+    border:1px solid var(--line); background:#fdeee5; color:var(--accent);
   }
   .cross-symbol{color:var(--dim); font-size:16px; font-family:var(--mono);}
 
@@ -161,8 +161,8 @@
     border:1px solid var(--line);
   }
   .confusion-grid th{color:var(--dim); font-weight:500; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em;}
-  .confusion-grid td.cm-tp, .confusion-grid td.cm-tn{background:rgba(94,200,166,.16); color:var(--accent); font-weight:600;}
-  .confusion-grid td.cm-fp, .confusion-grid td.cm-fn{background:rgba(232,146,92,.14); color:var(--accent-2); font-weight:600;}
+  .confusion-grid td.cm-tp, .confusion-grid td.cm-tn{background:rgba(227,82,5,.14); color:#9c3a00; font-weight:600;}
+  .confusion-grid td.cm-fp, .confusion-grid td.cm-fn{background:rgba(0,0,0,.08); color:var(--accent-2); font-weight:600;}
   .confusion-grid .corner{border:none;}
   .confusion-grid .axis-label{color:var(--dim); font-size:10px; font-weight:400; text-transform:none;}
 
@@ -723,7 +723,7 @@ function fmt(n){ return (Math.round(n*1000)/1000).toFixed(3); }
 function colorForWeight(w){
   const mag = Math.min(Math.abs(w)/1.2, 1);
   const alpha = 0.15 + mag*0.65;
-  return w >= 0 ? `rgba(224,87,79,${alpha})` : `rgba(74,127,214,${alpha})`;
+  return w >= 0 ? `rgba(227,82,5,${alpha})` : `rgba(61,90,128,${alpha})`;
 }
 
 const SCATTER_W = 400, SCATTER_H = 400, SCATTER_PAD = 30;
@@ -777,7 +777,7 @@ function renderScatterPlot(){
         const margin = predVec[0] - predVec[1]; // >0 -> Class A, <0 -> Class B
         const px = SCATTER_PAD + ix*cellW, py = (SCATTER_H-SCATTER_PAD) - (iy+1)*cellH;
         const alpha = 0.10 + Math.min(Math.abs(margin),1)*0.28;
-        const color = margin >= 0 ? `rgba(94,200,166,${alpha})` : `rgba(232,146,92,${alpha})`;
+        const color = margin >= 0 ? `rgba(227,82,5,${alpha})` : `rgba(51,51,51,${alpha})`;
         svg.appendChild(svgEl('rect',{x:px,y:py,width:cellW+0.5,height:cellH+0.5, fill:color, stroke:'none'}));
       }
     }
@@ -875,7 +875,7 @@ function draw3D(){
   const view = state.view3D;
 
   // axes (0->1 cube edges through x1,x2,z)
-  const axisColor = '#3a4570';
+  const axisColor = '#a0a0a0';
   function projP(x,y,z){ return project3D(x,y,z, view, cx, cy, scaleBase); }
   const axes = [
     [[0,0,0],[1,0,0]], [[0,0,0],[0,1,0]], [[0,0,0],[0,0,1]],
@@ -889,7 +889,7 @@ function draw3D(){
     ctx.beginPath(); ctx.moveTo(pa.sx,pa.sy); ctx.lineTo(pb.sx,pb.sy); ctx.stroke();
   });
   // axis labels
-  ctx.font = '10px monospace'; ctx.fillStyle = '#8b93a7';
+  ctx.font = '10px monospace'; ctx.fillStyle = '#666666';
   const lx1 = projP(1.08,0,0), lx2 = projP(0,1.08,0), lz = projP(0,0,1.12);
   ctx.fillText('x1', lx1.sx-6, lx1.sy);
   ctx.fillText('x2', lx2.sx-6, lx2.sy);
@@ -929,21 +929,21 @@ function draw3D(){
     if(d.type === 'quad'){
       const q = d.obj;
       const alpha = 0.35 + Math.abs(q.z-0.5)*0.3;
-      const color = q.z >= 0.5 ? `rgba(94,200,166,${alpha})` : `rgba(232,146,92,${alpha})`;
+      const color = q.z >= 0.5 ? `rgba(227,82,5,${alpha})` : `rgba(51,51,51,${alpha})`;
       ctx.beginPath();
       ctx.moveTo(q.pts[0].sx, q.pts[0].sy);
       for(let k=1;k<4;k++) ctx.lineTo(q.pts[k].sx, q.pts[k].sy);
       ctx.closePath();
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.06)';
       ctx.lineWidth = 0.5;
       ctx.stroke();
     } else {
       const {p, cls} = d.obj;
       const r = 5.5;
-      ctx.fillStyle = cls === 1 ? '#5ec8a6' : '#e8925c';
-      ctx.strokeStyle = '#0b1a15';
+      ctx.fillStyle = cls === 1 ? '#E35205' : '#333333';
+      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.2;
       if(cls === 1){
         ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
@@ -1200,7 +1200,7 @@ function renderNetwork(){
         svg.appendChild(line);
         const mx = x1 + (x2-x1)*0.32 + (i - (toPts.length-1)/2)*3;
         const my = y1 + (y2-y1)*0.32 + (i - (toPts.length-1)/2)*10;
-        const lbl = svgEl('text', {x:mx, y:my, class:'w-label', fill:'#9aa4bb'});
+        const lbl = svgEl('text', {x:mx, y:my, class:'w-label', fill:'#666666'});
         lbl.textContent = 'w='+fmt(w);
         svg.appendChild(lbl);
       }
@@ -1216,7 +1216,7 @@ function renderNetwork(){
   const lastLi = positions.length-1;
   positions.forEach((pts, li)=>{
     pts.forEach((p,i)=>{
-      const fillColor = li===0 ? '#2a3350' : (li===lastLi ? '#3a2a20' : '#20304a');
+      const fillColor = li===0 ? '#e6e6e6' : (li===lastLi ? '#fdeee5' : '#eef1f6');
       const circle = svgEl('circle', {cx:p.x, cy:p.y, r:16, fill:fillColor, stroke: state.phase==='forward'? 'var(--accent)':'var(--accent-2)', 'stroke-width':1.5});
       svg.appendChild(circle);
       let valText = '';
@@ -1331,7 +1331,7 @@ function renderMatrices(){
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.style.color = 'var(--accent-2)';
-      td.style.background = 'rgba(232,146,92,.10)';
+      td.style.background = 'rgba(0,0,0,.06)';
       td.textContent = fmt(v);
       tr.appendChild(td);
       outTable.appendChild(tr);
@@ -1366,7 +1366,7 @@ function renderLossChart(){
   readout.textContent = currentNum !== null ? currentNum.toFixed(4) : '—';
 
   if(fullSeries.length < 1){
-    const t = svgEl('text',{x:W/2,y:H/2,'text-anchor':'middle', fill:'#666', 'font-size':11});
+    const t = svgEl('text',{x:W/2,y:H/2,'text-anchor':'middle', fill:'#666666', 'font-size':11});
     t.textContent = 'Step through to see loss';
     svg.appendChild(t);
     return;
@@ -1383,14 +1383,14 @@ function renderLossChart(){
   for(let k=0;k<=4;k++){
     const v = maxL * k/4;
     const gy = yOf(v);
-    svg.appendChild(svgEl('line',{x1:padL,y1:gy,x2:W-padR,y2:gy,stroke:'#232c46','stroke-width':1}));
-    const lbl = svgEl('text',{x:padL-6, y:gy+3, 'text-anchor':'end', fill:'#8b93a7','font-size':9,'font-family':'monospace'});
+    svg.appendChild(svgEl('line',{x1:padL,y1:gy,x2:W-padR,y2:gy,stroke:'#e6e6e6','stroke-width':1}));
+    const lbl = svgEl('text',{x:padL-6, y:gy+3, 'text-anchor':'end', fill:'#666666','font-size':9,'font-family':'monospace'});
     lbl.textContent = v.toFixed(2);
     svg.appendChild(lbl);
   }
   // axes
-  svg.appendChild(svgEl('line',{x1:padL,y1:padT,x2:padL,y2:H-padB,stroke:'#3a4570'}));
-  svg.appendChild(svgEl('line',{x1:padL,y1:H-padB,x2:W-padR,y2:H-padB,stroke:'#3a4570'}));
+  svg.appendChild(svgEl('line',{x1:padL,y1:padT,x2:padL,y2:H-padB,stroke:'#a0a0a0'}));
+  svg.appendChild(svgEl('line',{x1:padL,y1:H-padB,x2:W-padR,y2:H-padB,stroke:'#a0a0a0'}));
 
   // x-axis epoch tick labels: first, mid, last finalized epoch
   const epochCount = hist.length;
@@ -1398,12 +1398,12 @@ function renderLossChart(){
     const tickIdxs = epochCount <= 2 ? [0, epochCount-1] : [0, Math.floor((epochCount-1)/2), epochCount-1];
     [...new Set(tickIdxs)].forEach(i=>{
       const tx = xOf(i);
-      const lbl = svgEl('text',{x:tx, y:H-padB+13, 'text-anchor':'middle', fill:'#8b93a7','font-size':9,'font-family':'monospace'});
+      const lbl = svgEl('text',{x:tx, y:H-padB+13, 'text-anchor':'middle', fill:'#666666','font-size':9,'font-family':'monospace'});
       lbl.textContent = 'ep'+(i+1);
       svg.appendChild(lbl);
     });
   }
-  const xAxisTitle = svgEl('text',{x:W/2, y:H-2, 'text-anchor':'middle', fill:'#8b93a7','font-size':9});
+  const xAxisTitle = svgEl('text',{x:W/2, y:H-2, 'text-anchor':'middle', fill:'#666666','font-size':9});
   xAxisTitle.textContent = 'Epoch →';
   svg.appendChild(xAxisTitle);
 

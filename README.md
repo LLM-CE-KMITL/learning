@@ -42,6 +42,10 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 - [**Transformer (Text)**](https://llm-ce-kmitl.github.io/learning/transformer-viz/text-gen.html) — Step through text generation, token by token
 - [**Transformer (Line)**](https://llm-ce-kmitl.github.io/learning/transformer-viz/line-gen.html) — Visualize transformer attention on sequences
 
+## Agents
+
+- [**RAG**](https://llm-ce-kmitl.github.io/learning/agent-viz/rag.html) — Follow retrieval-augmented generation: embed, search, top-k, augment, generate
+
 ---
 
 ## Credits

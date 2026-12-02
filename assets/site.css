@@ -1,28 +1,31 @@
-/* Shared header + footer for every LLM Learning Hub page (injected by site.js) */
+/* Shared header + footer for every LLM Learning Hub page (injected by site.js)
+   Brand palette: orange #E35205 (main) · white #FFFFFF · gray #666666 · black #000000 */
 .site-header,.site-footer{
-  box-sizing:border-box; width:auto;
-  background:#0a0e14; color:#c9d1d9;
+  box-sizing:border-box; width:auto; color:#fff;
   font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   letter-spacing:0; text-align:left;
 }
 .site-header a,.site-footer a{color:inherit; text-decoration:none}
-.site-header a:hover,.site-footer a:hover{color:#fff; text-decoration:underline}
+.site-header a:hover,.site-footer a:hover{color:#E35205; text-decoration:underline}
 
 .site-header{
+  background:#000; border-bottom:3px solid #E35205;
   display:flex; align-items:center; gap:14px; flex-wrap:wrap;
-  padding:10px 20px; border-bottom:1px solid #1f2833; margin-bottom:20px;
+  padding:10px 20px; margin-bottom:20px;
 }
 .site-header .sh-logo{display:inline-flex; align-items:center; line-height:0}
 .site-header .sh-logo img{width:52px; height:28px; object-fit:contain}
 .site-header .sh-title{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; min-width:0}
 .site-header .sh-hub{font-weight:700; color:#fff}
-.site-header .sh-sep{color:#4b5563}
-.site-header .sh-section{color:#8b98a9}
-.site-header .sh-page{color:#e6edf3}
+.site-header .sh-sep{color:#666}
+.site-header .sh-section{color:#bdbdbd}
+.site-header .sh-page{color:#E35205; font-weight:600}
 .site-header .sh-nav{margin-left:auto; display:flex; gap:16px; font-size:13px}
 
 .site-footer{
+  background:#666666; color:#fff;
   display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; text-align:center;
-  padding:16px 20px; border-top:1px solid #1f2833; margin-top:40px; font-size:12.5px; color:#8b98a9;
+  padding:16px 20px; margin-top:40px; font-size:12.5px;
 }
-.site-footer .sf-sep{color:#4b5563}
+.site-footer .sf-sep{color:#cfcfcf}
+.site-footer a:hover{color:#fff}
