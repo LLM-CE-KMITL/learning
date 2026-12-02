@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Self-Attention QKV Lab</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{
+    --bg:#fff; --panel:#f5f5f5; --line:#dcdcdc; --ink:#111; --ink-dim:#666;
+    --signal:#E35205; --tint:#fdeee5; --cw:46px;
+    --mono:'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px 0}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .subtitle{color:var(--ink-dim);font-size:13.5px;margin-bottom:14px;max-width:960px;line-height:1.55}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+  .ctl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-dim)}
+  input[type=text]{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:13px var(--sans);width:130px}
+  button.b{background:var(--signal);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:600 13px var(--sans);cursor:pointer}
+  button.b.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  button.b:disabled{opacity:.45;cursor:default}
+  .legend{display:flex;gap:14px;align-items:center;font-size:12.5px;color:var(--ink-dim);flex-wrap:wrap;margin-top:8px}
+  .sw{display:inline-block;width:34px;height:14px;border-radius:3px;vertical-align:middle;margin-right:4px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0}
+  .card h3{margin:0 0 2px;font-size:14px}
+  .card .desc{font-size:12.5px;color:var(--ink-dim);line-height:1.5;margin-bottom:6px}
+  .step{display:inline-block;background:#000;color:#fff;border-radius:50%;width:20px;height:20px;line-height:20px;text-align:center;font-size:12px;margin-right:6px}
+  .arrow{text-align:center;color:var(--ink-dim);font-size:12px;line-height:1.3;padding:3px 0}
+  .arrow b{display:block;font-size:20px;color:var(--signal);line-height:1}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:8px 0}
+  .grp{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:6px 8px;border:1px dashed #e0e0e0;border-radius:8px}
+  .op{font:600 13px var(--mono);color:var(--ink-dim);white-space:nowrap;text-align:center;max-width:70px}
+  .mx .cap{font-size:11px;color:var(--ink-dim);margin-bottom:2px;white-space:nowrap}
+  .mg{display:grid;gap:1px;background:#bbb;border:1px solid #bbb;width:max-content}
+  .mc,.cl,.rl{user-select:none;height:26px;display:flex;align-items:center;justify-content:center;font:11.5px var(--mono);background:#fff;position:relative}
+  .cl,.rl{font:600 10.5px var(--sans);color:#444;padding:0 6px;background:#fafafa}
+  .rl{justify-content:flex-end}
+  .mc.ed{cursor:ns-resize;touch-action:none}
+  .mc.ed:hover{outline:2px solid #000;z-index:2}
+  .mc.drag{outline:2px solid #000;z-index:5;transform:scale(1.25);box-shadow:0 2px 8px rgba(0,0,0,.35);font-weight:700}
+  #ov{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:60}
+  #calc{position:sticky;bottom:0;z-index:40;margin-top:16px;background:#fff;border:1px solid var(--line);border-top:3px solid var(--signal);border-radius:8px 8px 0 0;padding:8px 14px;box-shadow:0 -4px 14px rgba(0,0,0,.12);font:12.5px/1.55 var(--mono);white-space:pre-wrap;min-height:70px}
+  #calc .h{font:700 11px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--signal);margin-bottom:2px}
+  .note{font-size:12px;color:var(--ink-dim);line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Self-Attention <span>Q · K · V Lab</span></h1>
+  <div class="subtitle">One attention head, one layer, nothing else: just the calculation that turns word vectors into <b>Q</b>, <b>K</b> and <b>V</b> and then mixes them. Each word is a vector of 4 numbers; Q, K and V have 3 numbers per word. <b>Add or remove words</b> to change the number of input tokens. <b>Press and hold any input or weight cell and drag</b> (up/right = increase, down/left = decrease) and watch every matrix below recompute. <b>Hover over a computed cell</b> to see where it came from; the box at the bottom writes out the arithmetic. <b>Double-click</b> a computed cell to freeze its lines. The weights are random, not trained. Word order enters through the position vectors P (and the mask).</div>
+  <div class="panel">
+    <div class="ctl">
+      <b>Tokens</b>
+      <span><input type="text" id="newword" placeholder="new word"> <button class="b" id="add">+ Add token</button></span>
+      <button class="b alt" id="rm">− Remove last</button>
+      <label style="font-size:13px"><input type="checkbox" id="pe" checked> Position embedding</label>
+      <label style="font-size:13px"><input type="checkbox" id="mask" checked> Causal mask (a word cannot look at later words)</label>
+      <button class="b alt" id="reset">Reset all values</button>
+      <button class="b alt" id="unf" disabled>Unfreeze all (0)</button>
+    </div>
+    <div class="legend">
+      <span><span class="sw" style="background:rgb(248,191,160)"></span>positive</span>
+      <span><span class="sw" style="background:rgb(172,200,236)"></span>negative</span>
+      <span><span class="sw" style="background:#fff;border:1px solid #bbb"></span>near 0</span>
+      <span><span class="sw" style="background:repeating-linear-gradient(45deg,#eee,#eee 4px,#ddd 4px,#ddd 8px)"></span>masked (−∞)</span>
+      <span class="note">Editable: word vectors E, position vectors P, Wq, Wk, Wv. Between 2 and 8 tokens.</span>
+    </div>
+  </div>
+  <div id="flow"></div>
+  <div id="calc"></div>
+</div>
+<svg id="ov"></svg>
+<script>
+const $=id=>document.getElementById(id);
+const D=4,DK=3,MAXT=8,MINT=2;
+const div=(c,t)=>{const e=document.createElement('div');if(c)e.className=c;if(t!=null)e.textContent=t;return e};
+const op=t=>{const e=document.createElement('span');e.className='op';e.textContent=t;return e};
+function hash(s){let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const mk=(R,C,seed,sc)=>{const r=rng(seed);return Array.from({length:R},()=>Array.from({length:C},()=>Math.round((r()*2-1)*sc*10)/10))};
+const newTok=w=>({w,v:mk(1,D,hash(w),1.4)[0]});
+let POS=[],usePE=true,toks=['i','love','you'].map(newTok),Wq,Wk,Wv,mask=true,VALS={},REG={};
+const sinPos=()=>Array.from({length:MAXT},(_,p)=>[Math.sin(p),Math.cos(p),Math.sin(p*.1),Math.cos(p*.1)].map(v=>Math.round(v*100)/100));
+function initW(){POS=sinPos();Wq=mk(D,DK,11,1.3);Wk=mk(D,DK,12,1.3);Wv=mk(D,DK,13,1)}
+// ---------- math ----------
+const mm=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));
+const tr=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const sm=r=>{const f=r.filter(v=>v!==null),mx=Math.max(...f),ex=r.map(v=>v===null?0:Math.exp(v-mx)),s=ex.reduce((a,b)=>a+b,0);return ex.map(v=>v/s)};
+function compute(){
+  const E=toks.map(t=>t.v),P=E.map((_,i)=>POS[i]),X=usePE?E.map((r,i)=>r.map((v,j)=>v+P[i][j])):E,Q=mm(X,Wq),K=mm(X,Wk),V=mm(X,Wv);
+  const S=mm(Q,tr(K)).map(r=>r.map(v=>v/Math.sqrt(DK)));
+  const Sm=S.map((r,i)=>r.map((v,j)=>mask&&j>i?null:v));
+  const A=Sm.map(sm),Z=mm(A,V);
+  return{E,P,X,Wq,Wk,Wv,Q,K,V,KT:tr(K),S,Sm,A,Z};
+}
+// ---------- cells ----------
+const bl=(c,a)=>`rgb(${c.map(x=>Math.round(255-(255-x)*a)).join(',')})`;
+function colr(v,e){
+  if(e.kind==='prob')return bl([240,120,50],.03+.62*v);
+  const a=Math.min(1,Math.abs(v)/e.scale)*.55+.02;
+  return v>=0?bl([240,120,50],a):bl([70,125,205],a);
+}
+function setCell(e,v){
+  const d=e.el;
+  if(v===null){d.textContent='−∞';d.style.background='repeating-linear-gradient(45deg,#eee,#eee 4px,#ddd 4px,#ddd 8px)';d.style.color='#888';return}
+  d.textContent=v.toFixed(2);d.style.color='#111';d.style.background=colr(v,e);
+}
+function refresh(){
+  VALS=compute();
+  for(const id in REG)for(const e of REG[id])setCell(e,VALS[id][e.r][e.c]);
+  render();
+}
+function bindDrag(d,e){
+  d.title='Press and drag: up or right = increase, down or left = decrease';
+  d.addEventListener('pointerdown',ev=>{
+    hoverCell=null;d.setPointerCapture(ev.pointerId);d.classList.add('drag');
+    const sx=ev.clientX,sy=ev.clientY,v0=e.arr[e.r][e.c];
+    const mv=m=>{e.arr[e.r][e.c]=Math.max(-3,Math.min(3,Math.round((v0+((m.clientX-sx)-(m.clientY-sy))*0.01)*100)/100));refresh()};
+    const up=()=>{d.classList.remove('drag');d.removeEventListener('pointermove',mv);d.removeEventListener('pointerup',up);d.removeEventListener('pointercancel',up)};
+    d.addEventListener('pointermove',mv);d.addEventListener('pointerup',up);d.addEventListener('pointercancel',up);ev.preventDefault();
+  });
+}
+const words=()=>toks.map(t=>t.w);
+function mat(id,o={}){
+  const V=VALS[id],Rn=V.length,Cn=V[0].length,W=words();
+  const el=div('mx');if(o.cap)el.append(div('cap',o.cap));
+  const g=div('mg');g.style.gridTemplateColumns=(o.rowLab?'auto ':'')+`repeat(${Cn},var(--cw))`;
+  if(o.colLab){if(o.rowLab)g.append(div('cl'));for(let c=0;c<Cn;c++)g.append(div('cl',W[c]))}
+  const cells=[];
+  for(let r=0;r<Rn;r++){
+    const row=[];if(o.rowLab)g.append(div('rl',(o.rl||W)[r]));
+    for(let c=0;c<Cn;c++){
+      const d=div('mc'),e={el:d,r,c,kind:o.kind||'raw',scale:o.scale||2};
+      if(o.edit){e.arr=o.edit;d.classList.add('ed');bindDrag(d,e)}
+      (REG[id]=REG[id]||[]).push(e);g.append(d);row.push(d);
+    }
+    cells.push(row);
+  }
+  el.append(g);return{el,cells,id};
+}
+const dep=(M,fn)=>M.cells.forEach((row,r)=>row.forEach((d,c)=>{d._src=()=>fn(r,c)}));
+const calc=(M,fn)=>M.cells.forEach((row,r)=>row.forEach((d,c)=>{d._calc=()=>fn(r,c)}));
+const rowOf=(M,r)=>M.cells[r],colOf=(M,c)=>M.cells.map(rw=>rw[c]),one=(M,r,c)=>[M.cells[r][c]];
+const copyDep=(M,S)=>dep(M,(r,c)=>one(S,r,c));
+// ---------- arithmetic text ----------
+const f2=v=>(v<0?'':'')+v.toFixed(2);
+const par=v=>v<0?`(${f2(v)})`:f2(v);
+const prod=(a,b)=>a.map((x,i)=>`${par(x)}×${par(b[i])}`).join(' + ');
+const dotv=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+function projCalc(name,Wid,Oid){
+  return (r,c)=>{
+    const x=VALS.X[r],w=VALS[Wid].map(row=>row[c]);
+    return `${name}[${words()[r]}, dim ${c+1}] = X[${words()[r]}] · ${Wid} column ${c+1}\n= ${prod(x,w)}\n= ${f2(VALS[Oid][r][c])}`;
+  };
+}
+// ---------- hover / freeze overlay ----------
+const ov=$('ov'),PAL=['#E35205','#1f5fbf','#2e7d32','#8e24aa','#b8860b','#00838f'];
+let hoverCell=null,marked=[],lastFrozen=null;const frozen=new Map();
+function clearMarks(){marked.forEach(c=>{c.style.outline='';c.style.boxShadow='';c.style.zIndex=''});marked=[]}
+function mark(c,css,z){Object.assign(c.style,css);c.style.zIndex=z||3;marked.push(c)}
+function render(){
+  clearMarks();let h='';
+  const draw=(d,color,frz)=>{
+    const src=d._src&&d._src();if(!src||!src.length)return;
+    const tb=d.getBoundingClientRect(),tx=tb.left+tb.width/2,ty=tb.top+tb.height/2;
+    src.forEach(x=>{
+      mark(x,{outline:`2px solid ${color}`},3);
+      const b=x.getBoundingClientRect(),sx=b.left+b.width/2,sy=b.top+b.height/2,dist=Math.hypot(tx-sx,ty-sy),cy=(sy+ty)/2-Math.min(70,dist*.25);
+      h+=`<path d="M${sx},${sy} Q${(sx+tx)/2},${cy} ${tx},${ty}" fill="none" stroke="${color}" stroke-opacity="${frz?.9:.75}" stroke-width="${frz?2:1.6}"/><circle cx="${sx}" cy="${sy}" r="3" fill="${color}"/>`;
+    });
+    h+=`<circle cx="${tx}" cy="${ty}" r="3.5" fill="#000"/>`;
+    mark(d,frz?{outline:'2px solid #000',boxShadow:`0 0 0 3px #fff, 0 0 0 6px ${color}`}:{outline:'2px solid #000'},5);
+  };
+  frozen.forEach((color,d)=>draw(d,color,true));
+  if(hoverCell&&!frozen.has(hoverCell))draw(hoverCell,PAL[0],false);
+  ov.innerHTML=h;
+  const u=$('unf');u.textContent=`Unfreeze all (${frozen.size})`;u.disabled=!frozen.size;
+  const c=hoverCell&&hoverCell._calc?hoverCell:(lastFrozen&&frozen.has(lastFrozen)?lastFrozen:null);
+  $('calc').innerHTML=c?`<div class="h">How this cell was calculated${c===hoverCell?'':' (frozen cell)'}</div>`+esc(c._calc()):`<div class="h">How a cell is calculated</div>Hover over any computed cell (Q, K, V, scores, weights, output) to see its arithmetic here. Cells you can edit (X, Wq, Wk, Wv) have a black frame on hover; drag them to change the numbers.`;
+}
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let rq=0;const later=()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;render()})};
+document.addEventListener('mouseover',e=>{const c=e.target.closest&&e.target.closest('.mc');const hc=(c&&c._src)?c:null;if(hc!==hoverCell){hoverCell=hc;render()}});
+document.addEventListener('dblclick',e=>{
+  const c=e.target.closest&&e.target.closest('.mc');if(!c||!c._src)return;
+  if(frozen.has(c)){frozen.delete(c)}else{const used=new Set(frozen.values());frozen.set(c,PAL.find(x=>!used.has(x))||PAL[frozen.size%PAL.length]);lastFrozen=c}
+  render();
+});
+document.addEventListener('mouseleave',()=>{hoverCell=null;render()});
+window.addEventListener('scroll',later,true);window.addEventListener('resize',later);
+// ---------- layout ----------
+function card(parent,n,title,desc){
+  const c=div('card'),h=document.createElement('h3');
+  const s=document.createElement('span');s.className='step';s.textContent=n;h.append(s,document.createTextNode(title));
+  c.append(h);if(desc)c.append(div('desc',desc));parent.append(c);return c;
+}
+const grp=(...n)=>{const g=div('grp');g.append(...n);return g};
+const row=(parent,...g)=>{const r=div('row');r.append(...g);parent.append(r);return r};
+function arrow(parent,txt){const a=div('arrow');a.innerHTML=`<b>↓</b>${txt}`;parent.append(a)}
+function build(){
+  frozen.clear();lastFrozen=null;hoverCell=null;const flow=$('flow');flow.innerHTML='';REG={};VALS=compute();
+  const W=words();
+  // 1 input
+  const c1=card(flow,1,usePE?'Input X = word vector E + position vector P':'Input X: one vector of 4 numbers per word',usePE?'Attention itself ignores word order, so each position gets its own vector P (here the sinusoidal pattern, sin/cos at two speeds) that is added to the word vector. Drag any cell in E or P to change it.':'These are made-up word vectors. Drag a cell to change a word. Use the buttons above to add or remove words.');
+  let X;
+  if(usePE){
+    const E=mat('E',{rowLab:true,edit:toks.map(t=>t.v),scale:1.5,cap:`E: word vectors (${toks.length}×${D})`});
+    const P=mat('P',{rowLab:true,rl:toks.map((_,i)=>'pos '+i),edit:POS,scale:1.5,cap:'P: position vectors'});
+    X=mat('X',{rowLab:true,scale:2,cap:'X = E + P'});dep(X,(r,c)=>[E.cells[r][c],P.cells[r][c]]);
+    calc(X,(r,c)=>`X[${words()[r]}, dim ${c+1}] = E[${words()[r]}] + P[pos ${r}]\n= ${par(VALS.E[r][c])} + ${par(VALS.P[r][c])}\n= ${f2(VALS.X[r][c])}`);
+    row(c1,grp(E.el,op('+'),P.el,op('='),X.el));
+  }else{
+    X=mat('X',{rowLab:true,edit:toks.map(t=>t.v),scale:1.5,cap:`X (${toks.length} words × ${D})`});
+    row(c1,grp(X.el));
+  }
+  arrow(flow,'multiply X by three weight matrices to get Q, K and V');
+  // 2 projections
+  const c2=card(flow,2,'Project every word into Query, Key and Value','Q = “what am I looking for?”, K = “what do I contain?”, V = “what do I pass on?”. The same three weight matrices are used for every word.');
+  const proj=(nm,wid,cap)=>{
+    const Xc=mat('X',{rowLab:true,scale:2,cap:'X'});copyDep(Xc,X);
+    const Wm=mat(wid,{edit:{Wq,Wk,Wv}[wid],scale:1.5,cap:`${wid} (${D}×${DK})`});
+    const O=mat(nm,{cap});dep(O,(r,c)=>[...rowOf(Xc,r),...colOf(Wm,c)]);calc(O,projCalc(nm,wid,nm));
+    return{O,g:grp(Xc.el,op('×'),Wm.el,op('='),O.el)};
+  };
+  const pq=proj('Q','Wq','Q = X·Wq (what I look for)'),pk=proj('K','Wk','K = X·Wk (what I contain)'),pv=proj('V','Wv','V = X·Wv (what I pass on)');
+  row(c2,pq.g);row(c2,pk.g);row(c2,pv.g);
+  arrow(flow,'compare every Q with every K');
+  // 3 scores
+  const c3=card(flow,3,'Scores: how well does each Query match each Key?','score(i, j) = Q[i]·K[j] / √3. A big score means word i wants to look at word j. With the mask, a word may only look at itself and earlier words.');
+  const Qc=mat('Q',{rowLab:true,cap:'Q'});copyDep(Qc,pq.O);
+  const KT=mat('KT',{colLab:true,cap:'Kᵀ'});dep(KT,(r,c)=>one(pk.O,c,r));
+  const S=mat('S',{rowLab:true,colLab:true,scale:3,cap:'S = Q·Kᵀ / √3'});
+  dep(S,(r,c)=>[...rowOf(Qc,r),...colOf(KT,c)]);
+  calc(S,(r,c)=>{const q=VALS.Q[r],k=VALS.K[c],d=dotv(q,k);return `score(${W[r]} looks at ${W[c]}) = Q[${W[r]}]·K[${W[c]}] / √${DK}\n= (${prod(q,k)}) / ${f2(Math.sqrt(DK))}\n= ${f2(d)} / ${f2(Math.sqrt(DK))}\n= ${f2(VALS.S[r][c])}`});
+  const items=[Qc.el,op('×'),KT.el,op('÷√3 ='),S.el];let src=S;
+  if(mask){
+    const Sm=mat('Sm',{rowLab:true,colLab:true,scale:3,cap:'masked S'});dep(Sm,(r,c)=>one(S,r,c));
+    calc(Sm,(r,c)=>c>r?`${W[c]} comes after ${W[r]}, so ${W[r]} is not allowed to look at it.\nThe score is replaced by −∞; softmax will turn it into weight 0.`:`${W[c]} is ${c===r?'the word itself':'an earlier word'}, so the score is kept: ${f2(VALS.S[r][c])}`);
+    items.push(op('mask →'),Sm.el);src=Sm;
+  }
+  row(c3,grp(...items));
+  arrow(flow,'softmax turns each row of scores into weights that add up to 1');
+  // 4 softmax
+  const c4=card(flow,4,'Attention weights A = softmax of each row','Row i says how much word i listens to each word. Each row adds up to 1.');
+  const Sc=mat('Sm',{rowLab:true,colLab:true,scale:3,cap:mask?'masked S':'S'});
+  if(!mask){/* when the mask is off Sm equals S */}
+  copyDep(Sc,src);
+  const A=mat('A',{rowLab:true,colLab:true,kind:'prob',cap:'A = softmax(S) per row'});dep(A,(r,c)=>rowOf(Sc,r));
+  calc(A,(r,c)=>{
+    const rowS=VALS.Sm[r];
+    if(rowS[c]===null)return `${W[c]} is masked for ${W[r]}, so its weight is 0.`;
+    const ex=rowS.map(v=>v===null?0:Math.exp(v)),sum=ex.reduce((a,b)=>a+b,0);
+    const den=rowS.map((v,j)=>v===null?null:`e^${f2(v)}`).filter(Boolean).join(' + ');
+    return `weight(${W[r]} → ${W[c]}) = e^score / (sum of e^score over the row)\n= e^${f2(rowS[c])} / (${den})\n= ${f2(ex[c])} / ${f2(sum)}\n= ${f2(VALS.A[r][c])}`;
+  });
+  row(c4,grp(Sc.el,op('softmax →'),A.el));
+  arrow(flow,'use the weights to mix the Value vectors');
+  // 5 output
+  const c5=card(flow,5,'Output Z = A · V: a weighted mix of Values','Each word’s new vector is the average of all allowed V vectors, weighted by how much it attends to them. This is the result of one attention head.');
+  const A2=mat('A',{rowLab:true,colLab:true,kind:'prob',cap:'A'});copyDep(A2,A);
+  const V2=mat('V',{rowLab:true,cap:'V'});copyDep(V2,pv.O);
+  const Z=mat('Z',{rowLab:true,cap:'Z = A·V'});dep(Z,(r,c)=>[...rowOf(A2,r),...colOf(V2,c)]);
+  calc(Z,(r,c)=>{const a=VALS.A[r],v=VALS.V.map(x=>x[c]);return `Z[${W[r]}, dim ${c+1}] = Σ weight(${W[r]} → j) × V[j, dim ${c+1}]\n= ${prod(a,v)}\n= ${f2(VALS.Z[r][c])}`});
+  row(c5,grp(A2.el,op('×'),V2.el,op('='),Z.el));
+  refresh();
+}
+function resetAll(){initW();usePE=true;$('pe').checked=true;toks=['i','love','you'].map(newTok);build()}
+(function init(){
+  initW();
+  const addTok=()=>{const w=$('newword').value.toLowerCase().replace(/[^a-z']/g,'');if(!w||toks.length>=MAXT)return;toks.push(newTok(w));$('newword').value='';sync();build()};
+  const sync=()=>{$('add').disabled=toks.length>=MAXT;$('rm').disabled=toks.length<=MINT};
+  $('add').onclick=addTok;$('newword').addEventListener('keydown',e=>{if(e.key==='Enter')addTok()});
+  $('rm').onclick=()=>{if(toks.length>MINT){toks.pop();sync();build()}};
+  $('pe').onchange=()=>{usePE=$('pe').checked;build()};
+  $('mask').onchange=()=>{mask=$('mask').checked;build()};
+  $('unf').onclick=()=>{frozen.clear();render()};
+  $('reset').onclick=()=>{resetAll();sync()};
+  sync();build();
+})();
+</script>
+</body>
+</html>

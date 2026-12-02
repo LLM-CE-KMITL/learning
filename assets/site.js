@@ -18,7 +18,8 @@
     'token/bpe':['Language Models','BPE Tokenizer'],
     'transformer/text-gen':['Language Models','Transformer (Text)'],
     'transformer/line-gen':['Language Models','Transformer (Line)'],
-    'transformer/qkv-layer':['Language Models','Transformer (Q·K·V)']
+    'transformer/qkv':['Language Models','Self-Attention (Q·K·V)'],
+    'transformer/qkv-layer':['Language Models','Transformer (Q·K·V · 2 layers)']
   };
   var m=location.pathname.match(/([^\/]+\/[^\/]+?)(?:\.html)?$/);
   var info=(m&&PAGES[m[1]])||['',document.title];
