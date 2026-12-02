@@ -6,6 +6,7 @@
     'ml-viz/mlp':['Machine Learning','Multilayer Perceptron'],
     'ml-viz/activations':['Machine Learning','Activation Functions'],
     'agent-viz/rag':['Agents','RAG'],
+    'agent-viz/react':['Agents','ReAct Agent'],
     'dl-viz/rnn':['Deep Learning','RNN'],
     'seq2seq-viz/rnn':['Deep Learning','Seq2Seq'],
     'dl-viz/dqn':['Deep Learning','DQN'],

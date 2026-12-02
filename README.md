@@ -45,6 +45,7 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 ## Agents
 
 - [**RAG**](https://llm-ce-kmitl.github.io/learning/agent-viz/rag.html) — Follow retrieval-augmented generation: embed, search, top-k, augment, generate
+- [**ReAct Agent**](https://llm-ce-kmitl.github.io/learning/agent-viz/react.html) — Watch an agent with intent, memory, loop guard and MCP tools think and act step by step
 
 ---
 

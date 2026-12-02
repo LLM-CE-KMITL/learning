@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReAct Agent Lab</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{
+    --bg:#fff; --panel:#f5f5f5; --panel2:#fff; --line:#dcdcdc;
+    --ink:#111; --ink-dim:#666; --signal:#E35205; --signal-dim:#f0a073; --tint:#fdeee5;
+    --red:#c0392b; --blue:#1f5fa8;
+    --mono:'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1600px;margin:0 auto;padding:0 20px 20px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .subtitle{color:var(--ink-dim);font-size:13.5px;margin-bottom:16px;max-width:1000px;line-height:1.5}
+  .layout{display:grid;grid-template-columns:260px minmax(0,1fr) 340px;gap:16px;align-items:start}
+  @media(max-width:1200px){.layout{grid-template-columns:240px minmax(0,1fr)}.right{grid-column:1/-1}}
+  @media(max-width:820px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .label{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin:0 0 10px;display:flex;justify-content:space-between;gap:8px}
+  .col{display:flex;flex-direction:column;gap:14px}
+  .sticky{position:sticky;top:12px}
+  @media(max-width:1200px){.sticky{position:static}}
+
+  .sc{all:unset;cursor:pointer;display:block;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);margin-bottom:8px;width:100%;box-sizing:border-box}
+  .sc:hover{border-color:var(--signal-dim)} .sc:focus-visible{outline:2px solid var(--signal)}
+  .sc.on{border-color:var(--signal);background:var(--tint)}
+  .sc .tag{font-family:var(--mono);font-size:10.5px;color:var(--signal);text-transform:uppercase;letter-spacing:.06em}
+  .sc .q{font-size:13.5px;font-weight:600;margin:3px 0}
+  .sc .d{font-size:12px;color:var(--ink-dim);line-height:1.4}
+
+  .ctrlbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+  .ctrlbar .spd{font-size:13px;display:flex;align-items:center;gap:8px}
+  .ctrls{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .btn{cursor:pointer;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:13px}
+  .btn:hover:not(:disabled){border-color:var(--signal)}
+  .btn.primary{background:var(--signal);color:#fff;border-color:var(--signal);font-weight:600}
+  .btn:disabled{opacity:.4;cursor:default}
+  select{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px}
+
+  .caption{background:var(--tint);border:1px solid var(--signal-dim);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13.5px;line-height:1.45;min-height:58px}
+  .caption b{color:var(--signal)}
+  .progress{height:4px;background:#e6e6e6;border-radius:2px;margin:-6px 0 12px;overflow:hidden}
+  .progress i{display:block;height:100%;background:var(--signal);width:0;transition:width .3s}
+  svg#sys{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:10px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-dim);margin-top:8px}
+  .legend i{display:inline-block;width:18px;height:0;border-top:2px solid #bbb;vertical-align:middle;margin-right:5px}
+  .legend i.d{border-top:2px dashed var(--signal)}
+  .path{font-family:var(--mono);font-size:12px;color:var(--ink-dim);margin:0 0 10px}
+  .path b{color:var(--signal)}
+
+  /* SVG parts */
+  .node rect{fill:#fff;stroke:#bdbdbd;stroke-width:1.5;transition:fill .2s,stroke .2s}
+  .node.active rect{fill:var(--tint);stroke:var(--signal);stroke-width:3}
+  .node .t{font:700 14px var(--sans);fill:#111}
+  .node .s{font:12px var(--mono);fill:#666}
+  .node .v{font:600 12.5px var(--mono);fill:#111}
+  .cont rect{fill:#fafafa;stroke:#cfcfcf;stroke-dasharray:5 4}
+  .cont text{font:700 12px var(--mono);fill:#8a8a8a;letter-spacing:.08em}
+  .ext rect{fill:#111;stroke:#111} .ext .t{fill:#fff} .ext .s{fill:#bbb}
+  .ext.active rect{fill:#E35205;stroke:#E35205}
+  .wire{fill:none;stroke:#c9c9c9;stroke-width:2}
+  .tline{fill:none;stroke:#E35205;stroke-width:2.5;stroke-dasharray:6 5}
+  .chip rect{fill:#fff;stroke:#cfcfcf} .chip text{font:11px var(--mono);fill:#8a8a8a}
+  .chip.on rect{fill:#E35205;stroke:#E35205} .chip.on text{fill:#fff;font-weight:700}
+  .pk circle{fill:#E35205;stroke:#fff;stroke-width:2}
+  .pk text{font:600 11px var(--mono);fill:#111;paint-order:stroke;stroke:#fff;stroke-width:4px}
+  .bad{fill:var(--red)!important}
+
+  /* message stack */
+  .stack{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 140px);min-height:300px;overflow:auto;padding-right:2px}
+  .empty{color:var(--ink-dim);font-style:italic;font-size:13px}
+  .msg{background:#fff;border:1px solid var(--line);border-left:4px solid #999;border-radius:8px;padding:8px 10px;animation:pop .35s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .msg .mh{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;margin-bottom:4px}
+  .msg .badge{color:#fff;border-radius:4px;padding:1px 6px;font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:.04em}
+  .msg .head{color:var(--ink-dim)} .msg .n{margin-left:auto;color:#aaa}
+  .msg .mb{font-size:12.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;font-family:var(--mono)}
+  .r-user{border-left-color:#000}.r-user .badge{background:#000}
+  .r-intent{border-left-color:#E35205}.r-intent .badge{background:#E35205}
+  .r-memory{border-left-color:var(--blue)}.r-memory .badge{background:var(--blue)}
+  .r-system{border-left-color:#999}.r-system .badge{background:#999}
+  .r-thought{border-left-color:#666}.r-thought .badge{background:#666}
+  .r-action{border-left-color:#9c3a00}.r-action .badge{background:#9c3a00}
+  .r-mcp{border-left-color:#444}.r-mcp .badge{background:#444}
+  .r-observation{border-left-color:#3d7a8a}.r-observation .badge{background:#3d7a8a}
+  .r-guard{border-left-color:var(--red)}.r-guard .badge{background:var(--red)}
+  .r-final{border-left-color:#1c8a4a;background:#f1faf4}.r-final .badge{background:#1c8a4a}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ReAct <span>Agent Lab</span></h1>
+  <div class="subtitle">An AI agent that reasons and acts in a loop (Thought → Action → Observation) across several MCP tools, with intent detection, memory and a loop guard. Follow one question step by step: scenario on the left, the live system in the middle, and the message stack it produces on the right. Everything is simulated in your browser &mdash; no real API.</div>
+
+  <div class="layout">
+    <!-- LEFT -->
+    <aside class="col sticky">
+      <div class="panel">
+        <div class="label">Example questions</div>
+        <div id="scList"></div>
+      </div>
+    </aside>
+
+    <!-- CENTER -->
+    <main>
+      <div class="ctrlbar">
+        <div class="ctrls">
+          <button class="btn" id="back">◀ Back</button>
+          <button class="btn primary" id="next">Next ▶</button>
+          <button class="btn" id="play">Play all</button>
+          <button class="btn" id="reset">Reset</button>
+        </div>
+        <label class="spd">Speed
+          <select id="speed"><option value="0.7">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select>
+        </label>
+      </div>
+      <div class="caption" id="caption"></div>
+      <div class="progress"><i id="prog"></i></div>
+      <div class="path">Main path: <b>Intent</b> → <b>Memory</b> → <b>ReAct</b> → <b>MCP client</b> → <b>MCP server</b> → <b>Tools</b></div>
+      <svg id="sys" viewBox="0 0 900 710" role="img" aria-label="AI agent system diagram"></svg>
+      <div class="legend"><span><i></i>permanent connection</span><span><i class="d"></i>call to LLM / Embedding (appears only while called)</span><span>● data packet</span></div>
+    </main>
+
+    <!-- RIGHT -->
+    <aside class="right">
+      <div class="panel sticky">
+        <div class="label"><span>Message stack</span><span id="mcount">0 messages</span></div>
+        <div class="stack" id="stack"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+
+// ======================= system layout =======================
+const NODES = {
+  ui:        {x:10, y:140,w:110,h:300,title:'UI',kind:'ext'},
+  intent:    {x:170,y:130,w:220,h:74, title:'1 · Intent'},
+  memory:    {x:170,y:240,w:220,h:120,title:'2 · Memory'},
+  loop:      {x:170,y:395,w:220,h:110,title:'3 · ReAct loop'},
+  guard:     {x:405,y:395,w:100,h:110,title:'Loop guard'},
+  mcp_client:{x:170,y:545,w:220,h:70, title:'4 · MCP client'},
+  mcp_server:{x:585,y:140,w:110,h:460,title:'5 · MCP'},
+  get_time:  {x:715,y:150,w:165,h:90, title:'get_time',sub:'date · time · tz',kind:'ext'},
+  weather:   {x:715,y:260,w:165,h:90, title:'weather',sub:'city → forecast',kind:'ext'},
+  calculator:{x:715,y:370,w:165,h:90, title:'calculator',sub:'expr → number',kind:'ext'},
+  search_docs:{x:715,y:480,w:165,h:90,title:'search_docs',sub:'RAG over docs',kind:'ext'},
+  llm:       {x:255,y:10, w:160,h:56, title:'LLM',sub:'reasoning model',kind:'ext'},
+  embedding: {x:10, y:560,w:110,h:56, title:'Embedding',sub:'text → vec',kind:'ext'}
+};
+const CONT = [
+  {x:150,y:100,w:370,h:550,label:'AI AGENT'},
+  {x:570,y:100,w:320,h:550,label:'MCP SERVER + TOOLS'}
+];
+const TOOLS = ['get_time','weather','calculator','search_docs'];
+const TY = {get_time:195,weather:305,calculator:415,search_docs:525};
+const P = {
+  'ui>intent':   [[120,160],[170,160]],
+  'intent>ui':   [[170,190],[120,190]],
+  'loop>ui':     [[170,430],[120,430]],
+  'intent>memory':[[280,204],[280,240]],
+  'memory>loop': [[280,360],[280,395]],
+  'loop>guard':  [[390,450],[405,450]],
+  'loop>mcp_client':[[280,505],[280,545]],
+  'mcp_client>mcp_server':[[390,580],[585,580]],
+  'intent>llm':  [[240,130],[240,98],[290,66]],
+  'loop>llm':    [[390,420],[398,420],[398,95],[380,66]],
+  'memory>embedding':[[170,300],[140,300],[140,588],[120,588]],
+  'search_docs>embedding':[[798,570],[798,690],[65,690],[65,616]]
+};
+TOOLS.forEach(t=>{ P['mcp_server>'+t]=[[695,TY[t]],[715,TY[t]]]; });
+function pathFor(a,b){
+  if(P[a+'>'+b]) return P[a+'>'+b];
+  if(P[b+'>'+a]) return P[b+'>'+a].slice().reverse();
+  return null;
+}
+const isTransient = (a,b)=> ['llm','embedding'].some(n=>a===n||b===n);
+
+// ======================= build SVG =======================
+const svg = $('sys');
+function el(name, attrs, parent, text){
+  const e = document.createElementNS(NS,name);
+  for(const k in attrs) e.setAttribute(k,attrs[k]);
+  if(text!=null) e.textContent = text;
+  (parent||svg).appendChild(e); return e;
+}
+const gCont = el('g',{}), gWire = el('g',{}), gNode = el('g',{}), gTrans = el('g',{}), gPk = el('g',{});
+CONT.forEach(c=>{ const g=el('g',{class:'cont'},gCont); el('rect',{x:c.x,y:c.y,width:c.w,height:c.h,rx:14},g); el('text',{x:c.x+14,y:c.y+22},g,c.label); });
+Object.keys(P).forEach(k=>{
+  const [a,b]=k.split('>'); if(isTransient(a,b)) return;
+  el('path',{class:'wire',d:'M'+P[k].map(p=>p.join(',')).join(' L')},gWire);
+});
+const nodeEls = {}, dyn = {};
+Object.keys(NODES).forEach(id=>{
+  const n=NODES[id], g=el('g',{class:'node '+(n.kind||''),id:'n_'+id},gNode); nodeEls[id]=g;
+  el('rect',{x:n.x,y:n.y,width:n.w,height:n.h,rx:10},g);
+  el('text',{class:'t',x:n.x+12,y:n.y+22},g,n.title);
+  if(n.sub) el('text',{class:'s',x:n.x+12,y:n.y+40},g,n.sub);
+});
+const S = (parent,x,y,txt,cls,style)=>{ const t=el('text',{class:cls||'s',x:x,y:y},parent,txt||''); if(style) t.setAttribute('style',style); return t; };
+dyn.intent  = S(nodeEls.intent, 182,185,'—','v');
+dyn.memCount= S(nodeEls.memory, 182,284,'0 items');
+dyn.mem     = [0,1,2].map(i=>S(nodeEls.memory,182,306+i*20,''));
+S(nodeEls.loop,182,437,'Thought → Action → Obs.');
+dyn.guardA  = S(nodeEls.guard, 417,450,'calls 0/6','v');
+dyn.guardB  = S(nodeEls.guard, 417,472,'dup 0','v');
+S(nodeEls.mcp_client,182,586,'tools/list · tools/call');
+S(nodeEls.mcp_server,597,180,'server','s'); S(nodeEls.mcp_server,597,202,'JSON-RPC','s'); S(nodeEls.mcp_server,597,218,'tools/list','s'); S(nodeEls.mcp_server,597,234,'tools/call','s');
+TOOLS.forEach(t=>{ dyn[t]=S(nodeEls[t],NODES[t].x+12,NODES[t].y+68,'','v','fill:#E35205;font-size:11.5px'); });
+dyn.ui = [];
+for(let i=0;i<16;i++) dyn.ui.push(S(nodeEls.ui,20,176+i*15.5,'','s','font-size:11px;fill:#ddd'));
+const chips = {};
+[['thought','Thought',180],['action','Action',250],['observation','Observe',320]].forEach(([k,txt,x])=>{
+  const g=el('g',{class:'chip'},nodeEls.loop); el('rect',{x:x,y:450,width:64,height:30,rx:7},g);
+  el('text',{x:x+7,y:469},g,txt); chips[k]=g;
+});
+
+// ======================= scenario builders =======================
+const U  = q => ({title:'User asks',desc:'The UI sends the question to the agent.',
+  flows:[{f:'ui',t:'intent',l:'question',m:{role:'user',head:'UI → Agent',body:q}}],
+  fx:s=>{s.ui={q:q,a:''};}});
+const INTENT_DESC = {
+  in_scope:'<b>in_scope</b>: the agent can handle this, continue down the pipeline.',
+  llm_only:'<b>llm_only</b>: answerable by the LLM alone, no tool needed.',
+  out_scope:'<b>out_scope</b>: not something this agent does, so it refuses politely.',
+  need_more_detail:'<b>need_more_detail</b>: a key detail is missing, so it asks the user.'
+};
+const I  = (q,label,json) => ({title:'Intent detection',desc:'The <b>Intent</b> module asks the <b>LLM</b> to classify the request. Result: '+INTENT_DESC[label],
+  flows:[{f:'intent',t:'llm',l:'classify',m:{role:'intent',head:'Intent → LLM',body:'Classify: "'+q+'"\nlabels: in_scope | out_scope | llm_only | need_more_detail'}},
+         {f:'llm',t:'intent',l:label,m:{role:'intent',head:'LLM → Intent',body:json}}],
+  fx:s=>{s.intent=label;}});
+const REPLY = (text,why) => ({title:'Reply from Intent',desc:'No memory, loop or tools needed. The <b>Intent</b> module answers the <b>UI</b> directly ('+why+').',
+  flows:[{f:'intent',t:'ui',l:'reply',m:{role:'final',head:'Agent → UI',body:text}}],
+  fx:s=>{s.ui.a=text;}});
+const R  = (hit,topic) => {
+  let tbody;
+  if(!topic) tbody='Topic-shift check: memory is empty, nothing to compare';
+  else if(topic.shift) tbody='Topic-shift check: cos(query, memory topic) = '+topic.sim.toFixed(2)+' < 0.35\n→ TOPIC SHIFT: memory cleared ('+topic.n+' item'+(topic.n===1?'':'s')+' dropped)';
+  else tbody='Topic-shift check: cos(query, memory topic) = '+topic.sim.toFixed(2)+' ≥ 0.35\n→ same topic, keep memory';
+  const rbody = hit ? ('recalled (cos ≥ 0.8):\n"'+hit+'"') : 'top-1 cosine < 0.5 → no relevant memory';
+  return {title:'Memory recall + topic-shift check',desc:'<b>Memory</b> embeds the query with the <b>Embedding</b> model. First it checks for a <b>topic shift</b> (query vs. the stored topic) and clears memory if the topic changed, then searches what is left.',
+  flows:[{f:'intent',t:'memory',l:'query'},
+         {f:'memory',t:'embedding',l:'embed',m:{role:'memory',head:'Memory → Embedding',body:'embed("query")'}},
+         {f:'embedding',t:'memory',l:'vector',m:{role:'memory',head:'Embedding → Memory',body:'[0.12, -0.41, 0.77, … 384 dims]\ncompare with memory topic centroid'}},
+         {f:'memory',t:'loop',l:topic&&topic.shift?'cleared':(hit?'hit':'no hit'),m:{role:'memory',head:'Memory → ReAct',body:tbody+'\n'+rbody}}],
+  fx:s=>{ s.phase=''; if(topic&&topic.shift) s.mem=[]; }};
+};
+const T  = (ctx,thought) => ({title:'Thought',desc:'The <b>ReAct loop</b> sends the context to the <b>LLM</b>, which reasons about the next action.',
+  flows:[{f:'loop',t:'llm',l:'context',m:{role:'system',head:'ReAct → LLM',body:ctx}},
+         {f:'llm',t:'loop',l:'thought',m:{role:'thought',head:'LLM → ReAct',body:thought}}],
+  fx:s=>{s.phase='thought';}});
+const A  = (tool,args) => ({title:'Guard check + Action via MCP',desc:'The <b>Loop guard</b> checks the call, then the action goes <b>ReAct → MCP client → MCP server → tool</b>.',
+  flows:[{f:'loop',t:'guard',l:'check',m:{role:'guard',head:'ReAct → Guard',body:'signature: '+tool+args}},
+         {f:'guard',t:'loop',l:'OK',m:{role:'guard',head:'Guard → ReAct',body:'OK · new signature · within budget'}},
+         {f:'loop',t:'mcp_client',l:'action',m:{role:'action',head:'ReAct → MCP client',body:tool+args}},
+         {f:'mcp_client',t:'mcp_server',l:'tools/call',m:{role:'mcp',head:'MCP client → MCP server',body:'{"jsonrpc":"2.0","method":"tools/call",\n "params":{"name":"'+tool+'","arguments":'+args.slice(1,-1)+'}}'}},
+         {f:'mcp_server',t:tool,l:tool}],
+  fx:s=>{s.calls.push(tool+args);s.toolLast[tool]=args.slice(1,-1);s.phase='action';}});
+const O  = (tool,res,extra) => ({title:'Observation back through MCP',desc:'The result returns <b>tool → MCP server → MCP client → ReAct</b> and becomes an <b>Observation</b>.',
+  flows:(extra||[]).concat([{f:tool,t:'mcp_server',l:'result'},
+         {f:'mcp_server',t:'mcp_client',l:'result',m:{role:'mcp',head:'MCP server → MCP client',body:'{"jsonrpc":"2.0","result":{"content":[{"type":"text","text":'+JSON.stringify(res)+'}]}}'}},
+         {f:'mcp_client',t:'loop',l:'observation',m:{role:'observation',head:'MCP client → ReAct',body:res}}]),
+  fx:s=>{s.phase='observation';}});
+const F  = (ctx,ans) => ({title:'Final answer',desc:'The <b>LLM</b> has enough information, so the loop returns the final answer to the <b>UI</b>.',
+  flows:[{f:'loop',t:'llm',l:'context',m:{role:'system',head:'ReAct → LLM',body:ctx}},
+         {f:'llm',t:'loop',l:'answer',m:{role:'final',head:'LLM → ReAct',body:'Final Answer: '+ans}},
+         {f:'loop',t:'ui',l:'answer',m:{role:'final',head:'Agent → UI',body:ans}}],
+  fx:s=>{s.ui.a=ans;s.phase='';}});
+const W  = (item) => ({title:'Memory write',desc:'The turn is summarized, embedded and stored in <b>Memory</b> for later.',
+  flows:[{f:'loop',t:'memory',l:'save',m:{role:'memory',head:'ReAct → Memory',body:'save: "'+item+'"'}},
+         {f:'memory',t:'embedding',l:'embed'},
+         {f:'embedding',t:'memory',l:'vector',m:{role:'memory',head:'Memory stored',body:'vector saved · item added to the vector store'}}],
+  fx:s=>{s.mem.unshift(item);}});
+
+const CTX0 = 'system: You are a ReAct agent. Tools (via MCP): get_time, weather, calculator, search_docs.\nmemory: ';
+const SCENARIOS = [
+ {tag:'in_scope · single tool',q:'What time is it in Tokyo?',d:'One tool call through MCP. Old memory is on another topic, so it is cleared.',mem0:['Explained top-k in RAG'],
+  steps:[U('What time is it in Tokyo?'),
+   I('What time is it in Tokyo?','in_scope','{"intent":"in_scope","tool_hint":"get_time"}'),
+   R(null,{shift:true,sim:0.12,n:1}),
+   T(CTX0+'none\nuser: What time is it in Tokyo?','Thought: I need the current time in Tokyo.\nAction: get_time(tz="Asia/Tokyo")'),
+   A('get_time','({"tz":"Asia/Tokyo"})'),
+   O('get_time','{"time":"14:32","date":"Wed 2 Dec","tz":"JST"}'),
+   F('Observation: {"time":"14:32","tz":"JST"}','It is 14:32 (JST) in Tokyo.'),
+   W('Asked time in Tokyo → 14:32 JST')]},
+ {tag:'in_scope · multi tool',q:"What's the weather in Bangkok, in Fahrenheit?",d:'Two tools chained: weather, then calculator.',mem0:[],
+  steps:[U("What's the weather in Bangkok, in Fahrenheit?"),
+   I("What's the weather in Bangkok, in Fahrenheit?",'in_scope','{"intent":"in_scope","tools":["weather","calculator"]}'),
+   R(null,null),
+   T(CTX0+'none\nuser: weather in Bangkok in °F?','Thought: First I need Bangkok\'s weather.\nAction: weather(city="Bangkok")'),
+   A('weather','({"city":"Bangkok"})'),
+   O('weather','{"temp_c":32,"sky":"cloudy"}'),
+   T('Observation: temp_c = 32','Thought: Convert 32°C to Fahrenheit.\nAction: calculator(expr="32*9/5+32")'),
+   A('calculator','({"expr":"32*9/5+32"})'),
+   O('calculator','{"result":89.6}'),
+   F('Observation: result = 89.6','Bangkok is cloudy, 32°C (89.6°F).'),
+   W('Weather in Bangkok → 32°C / 89.6°F')]},
+ {tag:'in_scope · docs / RAG',q:'What does top-k mean in RAG?',d:'search_docs embeds the query. Topic shift clears 2 old items.',mem0:['Weather in Bangkok → 32°C','Asked time in Tokyo → 14:32 JST'],
+  steps:[U('What does top-k mean in RAG?'),
+   I('What does top-k mean in RAG?','in_scope','{"intent":"in_scope","tool_hint":"search_docs"}'),
+   R(null,{shift:true,sim:0.09,n:2}),
+   T(CTX0+'none\nuser: What does top-k mean in RAG?','Thought: This is a knowledge question; search the docs.\nAction: search_docs(query="top-k in RAG", k=2)'),
+   A('search_docs','({"query":"top-k in RAG","k":2})'),
+   O('search_docs','[c8] RAG retrieves relevant chunks and adds them to the prompt.\n[c9] Top-k = how many of the most similar chunks are kept.',
+     [{f:'search_docs',t:'embedding',l:'embed query',m:{role:'memory',head:'search_docs → Embedding',body:'embed("top-k in RAG")'}},
+      {f:'embedding',t:'search_docs',l:'vector',m:{role:'memory',head:'Embedding → search_docs',body:'vector → cosine search → top-2 chunks'}}]),
+   F('Observation: 2 chunks [c8, c9]','Top-k is the number of most similar chunks RAG retrieves and adds to the prompt. [c9]'),
+   W('Explained top-k in RAG')]},
+ {tag:'in_scope · memory',q:'Which city did I ask about before?',d:'Same topic, so memory is kept and answers it.',mem0:['Asked weather in Bangkok → 32°C'],
+  steps:[U('Which city did I ask about before?'),
+   I('Which city did I ask about before?','in_scope','{"intent":"in_scope","tool_hint":null,"needs":"memory"}'),
+   R('Asked weather in Bangkok → 32°C',{keep:true,sim:0.84}),
+   T(CTX0+'"Asked weather in Bangkok → 32°C"\nuser: Which city did I ask about before?','Thought: Memory already answers this. No tool needed.'),
+   F('memory hit is sufficient','You asked about the weather in Bangkok (32°C).'),
+   W('Recalled: city asked before = Bangkok')]},
+ {tag:'loop guard',q:"What's the weather in Atlantis?",d:'Tool fails, agent retries the same call, guard blocks it.',mem0:['Weather in Bangkok → 32°C'],
+  steps:[U("What's the weather in Atlantis?"),
+   I("What's the weather in Atlantis?",'in_scope','{"intent":"in_scope","tool_hint":"weather"}'),
+   R(null,{keep:true,sim:0.71}),
+   T(CTX0+'none\nuser: weather in Atlantis?','Thought: Look up the weather.\nAction: weather(city="Atlantis")'),
+   A('weather','({"city":"Atlantis"})'),
+   O('weather','{"error":"city_not_found"}'),
+   T('Observation: error city_not_found','Thought: Maybe a glitch. Retry the same call.\nAction: weather(city="Atlantis")'),
+   {title:'Loop guard blocks',desc:'Same tool + same arguments as before → the <b>Loop guard</b> <b style="color:#c0392b">blocks</b> the call and tells the loop to change strategy.',
+    flows:[{f:'loop',t:'guard',l:'check',m:{role:'guard',head:'ReAct → Guard',body:'signature: weather({"city":"Atlantis"})'}},
+           {f:'guard',t:'loop',l:'BLOCKED',bad:true,m:{role:'guard',head:'Guard → ReAct',body:'BLOCKED · identical call already made (1×).\nNo tool call. Hint: change arguments or stop.'}}],
+    fx:s=>{s.dups++;s.phase='thought';}},
+   T('Guard feedback: duplicate call blocked','Thought: Retrying will not help. Stop and explain.'),
+   F('Guard: stop retrying','I could not find weather for "Atlantis". Please try a real city.'),
+   W('Atlantis weather not found (tool failed)')]},
+ {tag:'llm_only',q:'Explain what an embedding is in one sentence.',d:'No tool needed. The LLM answers on its own.',mem0:['Weather in Bangkok → 32°C'],
+  steps:[U('Explain what an embedding is in one sentence.'),
+   I('Explain what an embedding is in one sentence.','llm_only','{"intent":"llm_only","reason":"general knowledge, no tool needed"}'),
+   R(null,{shift:true,sim:0.1,n:1}),
+   T(CTX0+'none\nuser: Explain what an embedding is.','Thought: General knowledge. Answer directly, no tool.'),
+   F('no tool used','An embedding is a list of numbers that captures the meaning of a piece of text, so similar meanings sit close together.'),
+   W('Explained what an embedding is')]},
+ {tag:'out_scope',q:'Book me a flight to Paris.',d:'Outside what this agent does. Intent refuses politely.',mem0:[],
+  steps:[U('Book me a flight to Paris.'),
+   I('Book me a flight to Paris.','out_scope','{"intent":"out_scope","reason":"no booking tool; outside agent scope"}'),
+   REPLY('Sorry, I cannot book flights. I can check the weather, time, do calculations and search the docs.','out_scope')]},
+ {tag:'need_more_detail',q:"What's the weather?",d:'A key detail (the city) is missing, so it asks the user.',mem0:[],
+  steps:[U("What's the weather?"),
+   I("What's the weather?",'need_more_detail','{"intent":"need_more_detail","missing":["city"]}'),
+   REPLY('Which city should I check the weather for?','need_more_detail')]}
+];
+
+// ======================= state + rendering =======================
+let sc = 0, cur = 0, running = false, runId = 0, playing = false, playT = null;
+let state, msgN = 0;
+const BUDGET = 6;
+
+function newState(){
+  return {ui:{q:'',a:''}, intent:'—', calls:[], dups:0, mem:SCENARIOS[sc].mem0.slice(), toolLast:{}, phase:''};
+}
+function wrap(txt, n, max){
+  const out=[]; let line='';
+  txt.split(/\s+/).forEach(w=>{ if((line+' '+w).trim().length>n){ out.push(line); line=w; } else line=(line+' '+w).trim(); });
+  if(line) out.push(line);
+  if(out.length>max){ out.length=max; out[max-1]=out[max-1].slice(0,n-1)+'…'; }
+  return out;
+}
+function renderState(){
+  const s=state;
+  dyn.intent.textContent = s.intent;
+  dyn.guardA.textContent = 'calls '+s.calls.length+'/'+BUDGET;
+  dyn.guardB.textContent = 'dup '+s.dups;
+  dyn.guardB.classList.toggle('bad', s.dups>0);
+  dyn.memCount.textContent = s.mem.length+' item'+(s.mem.length===1?'':'s')+' (vector store)';
+  dyn.mem.forEach((t,i)=>{ const it=s.mem[i]; t.textContent = it ? '• '+(it.length>27?it.slice(0,26)+'…':it) : ''; });
+  TOOLS.forEach(t=>{ const v=s.toolLast[t]; dyn[t].textContent = v ? ('→ '+(v.length>20?v.slice(0,19)+'…':v)) : ''; });
+  const lines = [];
+  if(s.ui.q){ lines.push('You:'); wrap(s.ui.q,14,6).forEach(l=>lines.push(l)); }
+  if(s.ui.a){ lines.push('Agent:'); wrap(s.ui.a,14,7).forEach(l=>lines.push(l)); }
+  dyn.ui.forEach((t,i)=>{ t.textContent = lines[i]||''; });
+  Object.keys(chips).forEach(k=>chips[k].classList.toggle('on', s.phase===k));
+}
+function addMsg(m){
+  msgN++;
+  const d=document.createElement('div'); d.className='msg r-'+m.role;
+  d.innerHTML='<div class="mh"><span class="badge">'+m.role+'</span><span class="head"></span><span class="n">#'+msgN+'</span></div><div class="mb"></div>';
+  d.querySelector('.head').textContent=m.head; d.querySelector('.mb').textContent=m.body;
+  const st=$('stack'); const e=st.querySelector('.empty'); if(e) e.remove();
+  st.appendChild(d); st.scrollTop=st.scrollHeight;
+  $('mcount').textContent=msgN+' message'+(msgN===1?'':'s');
+}
+function clearStack(){ msgN=0; $('stack').innerHTML='<div class="empty">Press Next to start. Every message the agent sends or receives is stacked here.</div>'; $('mcount').textContent='0 messages'; }
+function clearAnim(){ gTrans.replaceChildren(); gPk.replaceChildren(); Object.values(nodeEls).forEach(n=>n.classList.remove('active')); }
+function setCaption(i){
+  const steps=SCENARIOS[sc].steps;
+  $('caption').innerHTML = i<0 ? 'Pick an example question on the left, then press <b>Next ▶</b> to walk through the agent one step at a time.'
+    : '<b>Step '+(i+1)+' / '+steps.length+' · '+steps[i].title+'</b><br>'+steps[i].desc;
+  $('prog').style.width = (Math.max(0,i+1)/steps.length*100)+'%';
+}
+function applyInstant(i){ const st=SCENARIOS[sc].steps[i]; st.flows.forEach(f=>f.m&&addMsg(f.m)); st.fx(state); }
+
+function render(n){
+  runId++; running=false; clearAnim(); state=newState(); clearStack();
+  for(let i=0;i<n;i++) applyInstant(i);
+  cur=n; renderState(); setCaption(n-1); updateBtns();
+}
+
+function animateFlow(f, speed, id){
+  return new Promise(res=>{
+    const pts=pathFor(f.f,f.t); if(!pts){ res(); return; }
+    const d='M'+pts.map(p=>p.join(',')).join(' L');
+    const trans=isTransient(f.f,f.t);
+    const tmp=el('path',{d:d},gTrans); if(!trans) tmp.setAttribute('visibility','hidden'); else tmp.setAttribute('class','tline');
+    const len=tmp.getTotalLength();
+    const pk=el('g',{class:'pk'},gPk); const c=el('circle',{r:7},pk); const tx=el('text',{y:-12,'text-anchor':'middle'},pk,f.l||'');
+    if(f.bad) c.classList.add('bad');
+    nodeEls[f.f]&&nodeEls[f.f].classList.add('active'); nodeEls[f.t]&&nodeEls[f.t].classList.add('active');
+    if(trans){ tmp.style.opacity=0; tmp.style.transition='opacity .25s'; requestAnimationFrame(()=>tmp.style.opacity=1); }
+    const dur=Math.max(550,len*2.4)/speed, t0=performance.now();
+    (function tick(now){
+      if(id!==runId){ res(); return; }
+      const k=Math.min(1,(now-t0)/dur), p=tmp.getPointAtLength(len*k);
+      pk.setAttribute('transform','translate('+p.x+','+p.y+')');
+      tx.setAttribute('x', Math.min(Math.max(p.x,50),850)-p.x);
+      if(k<1) requestAnimationFrame(tick);
+      else {
+        if(f.m) addMsg(f.m);
+        setTimeout(()=>{ if(id!==runId){res();return;} pk.remove(); if(trans){ tmp.style.opacity=0; setTimeout(()=>tmp.remove(),260);} else tmp.remove();
+          nodeEls[f.f]&&nodeEls[f.f].classList.remove('active'); nodeEls[f.t]&&nodeEls[f.t].classList.remove('active'); res(); }, 180/speed);
+      }
+    })(t0);
+  });
+}
+async function stepForward(){
+  const steps=SCENARIOS[sc].steps; if(running||cur>=steps.length) return;
+  running=true; const id=++runId, i=cur, st=steps[i], speed=+$('speed').value;
+  setCaption(i); updateBtns();
+  for(const f of st.flows){ await animateFlow(f,speed,id); if(id!==runId) return; }
+  st.fx(state); renderState(); cur=i+1; running=false; updateBtns();
+}
+function updateBtns(){
+  const n=SCENARIOS[sc].steps.length;
+  $('back').disabled = running || cur===0;
+  $('next').disabled = running || cur>=n;
+  $('play').textContent = playing ? 'Pause' : 'Play all';
+}
+function stopPlay(){ playing=false; clearTimeout(playT); }
+function playLoop(){
+  if(!playing) return;
+  if(cur>=SCENARIOS[sc].steps.length){ stopPlay(); updateBtns(); return; }
+  stepForward().then(()=>{ playT=setTimeout(playLoop,500/+$('speed').value); });
+}
+$('next').onclick=()=>{ stopPlay(); stepForward(); };
+$('back').onclick =()=>{ stopPlay(); render(Math.max(0,cur-1)); };
+$('reset').onclick=()=>{ stopPlay(); render(0); };
+$('play').onclick =()=>{
+  if(playing){ stopPlay(); updateBtns(); return; }
+  if(cur>=SCENARIOS[sc].steps.length) render(0);
+  playing=true; updateBtns(); playLoop();
+};
+function renderList(){
+  $('scList').innerHTML=SCENARIOS.map((s,i)=>'<button class="sc '+(i===sc?'on':'')+'" data-i="'+i+'"><div class="tag">'+s.tag+'</div><div class="q"></div><div class="d">'+s.d+'</div></button>').join('');
+  $('scList').querySelectorAll('.sc').forEach((b,i)=>{ b.querySelector('.q').textContent='“'+SCENARIOS[i].q+'”'; b.onclick=()=>{ stopPlay(); sc=i; renderList(); render(0); }; });
+}
+renderList(); render(0);
+})();
+</script>
+</body>
+</html>
