@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transformer QKV Lab</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{
+    --bg:#fff; --panel:#f5f5f5; --line:#dcdcdc; --ink:#111; --ink-dim:#666;
+    --signal:#E35205; --tint:#fdeee5; --blue:#1f5fbf;
+    --cw:40px;
+    --mono:'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 20px 40px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .subtitle{color:var(--ink-dim);font-size:13.5px;margin-bottom:14px;max-width:1000px;line-height:1.55}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+  .ctl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-dim)}
+  button.pre{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:13px var(--sans);cursor:pointer}
+  button.pre:hover{border-color:var(--signal)} button.pre.on{border-color:var(--signal);background:var(--tint)}
+  input[type=text]{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:13px var(--sans);width:240px}
+  button.b{background:var(--signal);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:600 13px var(--sans);cursor:pointer}
+  button.b.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .legend{display:flex;gap:14px;align-items:center;font-size:12.5px;color:var(--ink-dim);flex-wrap:wrap}
+  .sw{display:inline-block;width:34px;height:14px;border-radius:3px;vertical-align:middle;margin-right:4px}
+  .layer{margin-top:18px}
+  .heads{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 10px;align-items:flex-start}
+  .heads>.card{flex:0 0 700px}
+  .heads::-webkit-scrollbar{height:10px}.heads::-webkit-scrollbar-thumb{background:#bbb;border-radius:5px}
+  .layer>h2{font-size:18px;margin:0 0 8px;padding:6px 12px;background:#000;color:#fff;border-bottom:3px solid var(--signal);border-radius:6px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0}
+  .card h3{margin:0 0 2px;font-size:14px}
+  .card .desc{font-size:12.5px;color:var(--ink-dim);line-height:1.5;margin-bottom:6px}
+  .tag{display:inline-block;border-radius:5px;padding:1px 8px;font-size:11.5px;font-weight:700;color:#fff;margin-right:6px;vertical-align:middle}
+  .tag.h0{background:var(--signal)} .tag.h1{background:#555}
+  .arrow{text-align:center;color:var(--ink-dim);font-size:12px;line-height:1.3;padding:3px 0}
+  .arrow b{display:block;font-size:20px;color:var(--signal);line-height:1}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:8px 0}
+  .grp{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:6px 8px;border:1px dashed #e0e0e0;border-radius:8px}
+  .op{font:600 13px var(--mono);color:var(--ink-dim);white-space:nowrap;text-align:center;max-width:70px}
+  .mx .cap{font-size:11px;color:var(--ink-dim);margin-bottom:2px;white-space:nowrap}
+  .mg{display:grid;gap:1px;background:#bbb;border:1px solid #bbb;width:max-content}
+  .mc,.cl,.rl{user-select:none;height:24px;display:flex;align-items:center;justify-content:center;font:11px var(--mono);background:#fff;position:relative}
+  .cl,.rl{font:600 10.5px var(--sans);color:#444;padding:0 5px;background:#fafafa}
+  .rl{justify-content:flex-end}
+  .mc.ed{cursor:ns-resize;touch-action:none;outline:1px solid rgba(0,0,0,.0);user-select:none}
+  .mc.ed:hover{outline:2px solid #000;z-index:2}
+  .mc.drag{outline:2px solid #000;z-index:5;transform:scale(1.25);box-shadow:0 2px 8px rgba(0,0,0,.35);font-weight:700}
+  .mc.src{outline:2px solid var(--signal);z-index:3}
+  .mc.tgt{outline:2px solid #000;z-index:4}
+  #ov{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:60}
+  .pt{font-size:14px;margin:8px 0 6px}
+  .pb{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:2px 0}
+  .pw{width:70px;text-align:right;font-weight:600}
+  .bar{flex:0 0 280px;height:12px;background:#eee;border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--signal)}
+  .pp{font:12px var(--mono);color:var(--ink-dim)}
+  .note{font-size:12px;color:var(--ink-dim);line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Transformer <span>Q · K · V Lab</span></h1>
+  <div class="subtitle">A tiny decoder-only transformer: <b>2 layers</b>, <b>2 attention heads</b>, token vectors of size <b>4</b> (each head works in size 2) and a feed-forward network of size 8. Everything flows from top to bottom. <b>Press and hold any input or weight cell (it gets a black frame on hover) and drag up/right to increase or down/left to decrease it</b>; every matrix below recomputes and its colours change. <b>Hover over any computed cell</b> to see which cells it was calculated from, and <b>double-click it to freeze</b> those lines (double-click again to unfreeze), so you can scroll and follow them. The weights are random numbers, not trained, so the attention pattern shows how the mechanism works, not real language understanding. Each word vector is added to a <b>position vector</b> so the model knows the order, and at the end the last word's vector is scored against the whole vocabulary to <b>predict the next word</b>.</div>
+  <div class="panel">
+    <div class="ctl">
+      <b>Sentence</b><span id="presets"></span>
+      <span><input type="text" id="custom" placeholder="type 2–8 words"> <button class="b" id="apply">Use</button></span>
+      <label style="font-size:13px"><input type="checkbox" id="mask" checked> Causal mask (a word cannot look at later words)</label>
+      <button class="b alt" id="reset">Reset all values</button>
+      <button class="b alt" id="unf" disabled>Unfreeze all (0)</button>
+    </div>
+    <div class="legend" style="margin-top:8px">
+      <span><span class="sw" style="background:rgb(248,191,160)"></span>positive</span>
+      <span><span class="sw" style="background:rgb(172,200,236)"></span>negative</span>
+      <span><span class="sw" style="background:#fff;border:1px solid #bbb"></span>near 0</span>
+      <span><span class="sw" style="background:repeating-linear-gradient(45deg,#eee,#eee 4px,#ddd 4px,#ddd 8px)"></span>masked (−∞)</span>
+      <span class="note">Editable: word vectors, position vectors, Wq / Wk / Wv, Wo, W1, b1, W2, b2.</span>
+    </div>
+  </div>
+  <div id="flow"></div>
+</div>
+<svg id="ov"></svg>
+<script>
+const $=id=>document.getElementById(id);
+const D=4,NH=2,DK=2,DFF=8,NL=2;
+const div=(c,t)=>{const e=document.createElement('div');if(c)e.className=c;if(t!=null)e.textContent=t;return e};
+const op=t=>{const e=document.createElement('span');e.className='op';e.textContent=t;return e};
+function hash(s){let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const mk=(R,C,seed,sc)=>{const r=rng(seed);return Array.from({length:R},()=>Array.from({length:C},()=>Math.round((r()*2-1)*sc*10)/10))};
+
+const PRESETS=['i love','i love you and cat very much','she eats a pie','dogs chase small cats'];
+const BASEV=['i','you','love','and','cat','dog','very','much','the','a','she','eats','pie','sat','down'];
+let words=PRESETS[0].split(' '), wordVec={}, posVec=[], layers, mask=true, VALS={}, REG={};
+const vocab=()=>[...BASEV,...words.filter((w,i)=>!BASEV.includes(w)&&words.indexOf(w)===i)];
+let OSALT=58,outVec={};
+const outOf=w=>outVec[w]||(outVec[w]=mk(1,D,hash(w)+OSALT,1.4)[0]);
+const vecOf=w=>wordVec[w]||(wordVec[w]=mk(1,D,hash(w),1.4)[0]);
+function initWeights(){
+  posVec=Array.from({length:8},(_,i)=>[Math.sin(i),Math.cos(i),Math.sin(i/10),Math.cos(i/10)].map(v=>Math.round(v*100)/100));
+  layers=[0,1].map(l=>({
+    h:[0,1].map(h=>{const b=1000+l*100+h*10;return{Wq:mk(D,DK,b+1,1.6),Wk:mk(D,DK,b+2,1.6),Wv:mk(D,DK,b+3,1)}}),
+    Wo:mk(D,D,1000+l*100+50,.8),W1:mk(D,DFF,1000+l*100+51,.8),b1:mk(1,DFF,1000+l*100+52,.3),
+    W2:mk(DFF,D,1000+l*100+53,.8),b2:mk(1,D,1000+l*100+54,.3)
+  }));
+}
+// ---------- math ----------
+const mm=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));
+const tr=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const add=(A,B)=>A.map((r,i)=>r.map((v,j)=>v+B[i][j]));
+const sm=r=>{const f=r.filter(v=>v!==null),mx=Math.max(...f),ex=r.map(v=>v===null?0:Math.exp(v-mx)),s=ex.reduce((a,b)=>a+b,0);return ex.map(v=>v/s)};
+const ln=A=>A.map(r=>{const m=r.reduce((a,b)=>a+b,0)/r.length,v=r.reduce((a,b)=>a+(b-m)**2,0)/r.length;return r.map(x=>(x-m)/Math.sqrt(v+1e-5))});
+function compute(){
+  const R={}, E0=words.map(vecOf), P0=words.map((_,i)=>posVec[i]), X0=add(E0,P0); let X=X0;
+  R.emb=E0;R.pos=P0;
+  for(let l=0;l<NL;l++){
+    const P=layers[l],p=`L${l}.`;R[p+'X']=X;const Zs=[];
+    for(let h=0;h<NH;h++){
+      const q=p+'h'+h+'.',W=P.h[h];
+      const Q=mm(X,W.Wq),K=mm(X,W.Wk),V=mm(X,W.Wv);
+      const S=mm(Q,tr(K)).map(r=>r.map(v=>v/Math.sqrt(DK)));
+      const Sm=S.map((r,i)=>r.map((v,j)=>mask&&j>i?null:v));
+      const A=Sm.map(sm),Z=mm(A,V);
+      Object.assign(R,{[q+'Wq']:W.Wq,[q+'Wk']:W.Wk,[q+'Wv']:W.Wv,[q+'Q']:Q,[q+'K']:K,[q+'KT']:tr(K),[q+'V']:V,[q+'S']:S,[q+'Sm']:Sm,[q+'A']:A,[q+'Z']:Z});
+      Zs.push(Z);
+    }
+    const Zc=X.map((_,i)=>[].concat(...Zs.map(Z=>Z[i])));
+    const O=mm(Zc,P.Wo),XO=add(X,O),Y=ln(XO);
+    const H1=mm(Y,P.W1).map(r=>r.map((v,j)=>v+P.b1[0][j])),Hr=H1.map(r=>r.map(v=>Math.max(0,v)));
+    const F=mm(Hr,P.W2).map(r=>r.map((v,j)=>v+P.b2[0][j])),YF=add(Y,F),out=ln(YF);
+    Object.assign(R,{[p+'Wo']:P.Wo,[p+'W1']:P.W1,[p+'b1']:P.b1,[p+'W2']:P.W2,[p+'b2']:P.b2,[p+'Zc']:Zc,[p+'O']:O,[p+'XO']:XO,[p+'Y']:Y,[p+'H1']:H1,[p+'Hr']:Hr,[p+'F']:F,[p+'YF']:YF,[p+'out']:out});
+    X=out;
+  }
+  const VOC=vocab(),Ev=VOC.map(outOf);
+  R.Wvoc=Ev;R.WvocT=tr(Ev);R.logit=mm(X,tr(Ev));R.prob=R.logit.map(sm);
+  R.out=X;return R;
+}
+// ---------- cells ----------
+const bl=(c,a)=>`rgb(${c.map(x=>Math.round(255-(255-x)*a)).join(',')})`;
+function colr(v,e){
+  if(e.kind==='prob')return bl([240,120,50],.03+.62*v);
+  const a=Math.min(1,Math.abs(v)/e.scale)*.55+.02;
+  return v>=0?bl([240,120,50],a):bl([70,125,205],a);
+}
+function setCell(e,v){
+  const d=e.el;
+  if(v===null){d.textContent='−∞';d.style.background='repeating-linear-gradient(45deg,#eee,#eee 4px,#ddd 4px,#ddd 8px)';d.style.color='#888';return}
+  d.textContent=v.toFixed(2);d.style.color='#111';d.style.background=colr(v,e);
+}
+function refresh(){
+  VALS=compute();
+  for(const id in REG)for(const e of REG[id])setCell(e,VALS[id][e.r][e.c]);
+  updatePred();
+}
+function bindDrag(d,e){
+  d.title='Press and drag: up or right = increase, down or left = decrease';
+  d.addEventListener('pointerdown',ev=>{
+    hideOv();d.setPointerCapture(ev.pointerId);d.classList.add('drag');
+    const sx=ev.clientX,sy=ev.clientY,v0=e.arr[e.r][e.c];
+    const mv=m=>{const nv=Math.max(-3,Math.min(3,Math.round((v0+((m.clientX-sx)-(m.clientY-sy))*0.01)*100)/100));e.arr[e.r][e.c]=nv;refresh()};
+    const up=()=>{d.classList.remove('drag');d.removeEventListener('pointermove',mv);d.removeEventListener('pointerup',up);d.removeEventListener('pointercancel',up)};
+    d.addEventListener('pointermove',mv);d.addEventListener('pointerup',up);d.addEventListener('pointercancel',up);ev.preventDefault();
+  });
+}
+// o: cap, rowLab, colLab, kind, scale, edit(array)
+function mat(id,o={}){
+  const V=VALS[id],Rn=V.length,Cn=V[0].length;
+  const el=div('mx');if(o.cap)el.append(div('cap',o.cap));
+  const g=div('mg');g.style.gridTemplateColumns=(o.rowLab?'auto ':'')+`repeat(${Cn},var(--cw))`;
+  if(o.colLab){if(o.rowLab)g.append(div('cl'));for(let c=0;c<Cn;c++)g.append(div('cl',(o.cl||words)[c]))}
+  const cells=[];
+  for(let r=0;r<Rn;r++){
+    const row=[];if(o.rowLab)g.append(div('rl',(o.rl||words)[r]));
+    for(let c=0;c<Cn;c++){
+      const d=div('mc'),e={el:d,r,c,kind:o.kind||'raw',scale:o.scale||2};
+      if(o.edit){e.arr=o.edit;d.classList.add('ed');bindDrag(d,e)}
+      (REG[id]=REG[id]||[]).push(e);g.append(d);row.push(d);
+    }
+    cells.push(row);
+  }
+  el.append(g);return{el,cells,R:Rn,C:Cn};
+}
+const dep=(M,fn)=>M.cells.forEach((row,r)=>row.forEach((d,c)=>{d._src=()=>fn(r,c)}));
+const rowOf=(M,r)=>M.cells[r], colOf=(M,c)=>M.cells.map(rw=>rw[c]), one=(M,r,c)=>[M.cells[r][c]];
+const copyDep=(M,S)=>dep(M,(r,c)=>one(S,r,c));
+// ---------- hover / freeze overlay ----------
+const ov=$('ov'),PAL=['#E35205','#1f5fbf','#2e7d32','#8e24aa','#b8860b','#00838f'];
+let hoverCell=null,marked=[];const frozen=new Map();
+function clearMarks(){marked.forEach(c=>{c.style.outline='';c.style.boxShadow='';c.style.zIndex=''});marked=[]}
+function mark(c,css,z){Object.assign(c.style,css);c.style.zIndex=z||3;marked.push(c)}
+function render(){
+  clearMarks();let h='';
+  const draw=(d,color,frz)=>{
+    const src=d._src&&d._src();if(!src||!src.length)return;
+    const tb=d.getBoundingClientRect(),tx=tb.left+tb.width/2,ty=tb.top+tb.height/2;
+    src.forEach(x=>{
+      mark(x,{outline:`2px solid ${color}`},3);
+      const b=x.getBoundingClientRect(),sx=b.left+b.width/2,sy=b.top+b.height/2,dist=Math.hypot(tx-sx,ty-sy),cy=(sy+ty)/2-Math.min(70,dist*.25);
+      h+=`<path d="M${sx},${sy} Q${(sx+tx)/2},${cy} ${tx},${ty}" fill="none" stroke="${color}" stroke-opacity="${frz?.9:.75}" stroke-width="${frz?2:1.6}"${frz?'':''}/><circle cx="${sx}" cy="${sy}" r="3" fill="${color}"/>`;
+    });
+    h+=`<circle cx="${tx}" cy="${ty}" r="3.5" fill="#000"/>`;
+    mark(d,frz?{outline:'2px solid #000',boxShadow:`0 0 0 3px #fff, 0 0 0 6px ${color}`}:{outline:'2px solid #000'},5);
+  };
+  frozen.forEach((color,d)=>draw(d,color,true));
+  if(hoverCell&&!frozen.has(hoverCell))draw(hoverCell,PAL[0],false);
+  ov.innerHTML=h;
+  const u=$('unf');if(u){u.textContent=`Unfreeze all (${frozen.size})`;u.disabled=!frozen.size}
+}
+function hideOv(){hoverCell=null;render()}
+let rq=0;const later=()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;render()})};
+document.addEventListener('mouseover',e=>{const c=e.target.closest&&e.target.closest('.mc');const hc=(c&&c._src)?c:null;if(hc!==hoverCell){hoverCell=hc;render()}});
+document.addEventListener('dblclick',e=>{
+  const c=e.target.closest&&e.target.closest('.mc');if(!c||!c._src)return;
+  if(frozen.has(c))frozen.delete(c);else{const used=new Set(frozen.values());frozen.set(c,PAL.find(x=>!used.has(x))||PAL[frozen.size%PAL.length])}
+  render();
+});
+document.addEventListener('mouseleave',()=>{hoverCell=null;render()});
+window.addEventListener('scroll',later,true);window.addEventListener('resize',later);
+// ---------- layout ----------
+function card(parent,title,desc,tag){
+  const c=div('card'),h=document.createElement('h3');
+  if(tag){const t=document.createElement('span');t.className='tag h'+tag.h;t.textContent=tag.t;h.append(t)}
+  h.append(document.createTextNode(title));c.append(h);if(desc)c.append(div('desc',desc));parent.append(c);return c;
+}
+const grp=(...n)=>{const g=div('grp');g.append(...n);return g};
+const row=(parent,...g)=>{const r=div('row');r.append(...g);parent.append(r);return r};
+function arrow(parent,txt){const a=div('arrow');a.innerHTML=`<b>↓</b>${txt}`;parent.append(a)}
+
+let prevOut=null;
+function buildLayer(l,flow){
+  const p=`L${l}.`,P=layers[l],sec=div('layer');
+  const h2=document.createElement('h2');h2.textContent=`Layer ${l+1}`;sec.append(h2);
+  // input
+  let Xin;
+  if(l===0){
+    const c0=card(sec,'Input X = word vector + position vector','Each word gets its own vector E. A position vector P (pos 1, pos 2, …) is added so the model can tell the first word from the last one. Both are editable; P starts as sine/cosine waves.');
+    const E=mat('emb',{rowLab:true,edit:words.map(vecOf),scale:1.5,cap:'E: word vectors'});
+    const Pm=mat('pos',{rowLab:true,rl:words.map((_,i)=>'pos '+(i+1)),edit:words.map((_,i)=>posVec[i]),scale:1.5,cap:'P: position vectors'});
+    Xin=mat('L0.X',{rowLab:true,cap:'X = E + P'});dep(Xin,(r,c)=>[E.cells[r][c],Pm.cells[r][c]]);
+    row(c0,grp(E.el,op('+'),Pm.el,op('='),Xin.el));
+  }else{
+    const c0=card(sec,`Input X: the output of layer ${l}`,'Each row now already mixes in information from the earlier words.');
+    Xin=mat(p+'X',{rowLab:true,cap:'X'});copyDep(Xin,prevOut);
+    row(c0,grp(Xin.el));
+  }
+  arrow(sec,'project every word into Query, Key and Value (a separate set of weights for each head)');
+  // heads, side by side (scroll sideways)
+  const hn=div('note','The two heads sit side by side. Scroll sideways to see both.');hn.style.margin='2px 0 4px';sec.append(hn);
+  const hs=div('heads');sec.append(hs);
+  const Zm=[];
+  for(let h=0;h<NH;h++){
+    const q=p+'h'+h+'.',W=P.h[h];
+    const c=card(hs,`Head ${h+1}: self-attention`,'Q asks “what am I looking for?”, K says “what do I contain?”, V is what gets passed on. Score = Q·K, scaled by √2, masked, softmax → weights A; output Z = A·V.',{h,t:'Head '+(h+1)});
+    const proj=(nm,wn,cap)=>{
+      const X=mat(p+'X',{rowLab:true,cap:'X'});copyDep(X,Xin);
+      const Wm=mat(q+wn,{edit:W[wn],scale:1.5,cap:wn});
+      const O=mat(q+nm,{cap:cap});dep(O,(r,cc)=>[...rowOf(X,r),...colOf(Wm,cc)]);
+      return{X,Wm,O,g:grp(X.el,op('×'),Wm.el,op('='),O.el)};
+    };
+    const pq=proj('Q','Wq','Q = X·Wq (what I look for)'),pk=proj('K','Wk','K = X·Wk (what I contain)'),pv=proj('V','Wv','V = X·Wv (what I pass on)');
+    row(c,pq.g,pk.g,pv.g);
+    // scores
+    const Qc=mat(q+'Q',{rowLab:true,cap:'Q'});copyDep(Qc,pq.O);
+    const KT=mat(q+'KT',{colLab:true,cap:'Kᵀ'});dep(KT,(r,cc)=>one(pk.O,cc,r));
+    const S=mat(q+'S',{rowLab:true,colLab:true,scale:3,cap:'S = Q·Kᵀ / √2'});dep(S,(r,cc)=>[...rowOf(Qc,r),...colOf(KT,cc)]);
+    const items=[Qc.el,op('×'),KT.el,op('÷√2 ='),S.el];
+    let src=S;
+    if(mask){
+      const Sm=mat(q+'Sm',{rowLab:true,colLab:true,scale:3,cap:'masked S'});dep(Sm,(r,cc)=>one(S,r,cc));
+      items.push(op('mask →'),Sm.el);src=Sm;
+    }
+    const A=mat(q+'A',{rowLab:true,colLab:true,kind:'prob',cap:'A = softmax per row'});dep(A,(r,cc)=>rowOf(src,r));
+    items.push(op('softmax →'),A.el);
+    row(c,grp(...items));
+    // A x V = Z
+    const A2=mat(q+'A',{rowLab:true,colLab:true,kind:'prob',cap:'A'});copyDep(A2,A);
+    const V2=mat(q+'V',{cap:'V'});copyDep(V2,pv.O);
+    const Z=mat(q+'Z',{cap:'Z = A·V (mix of Values)'});dep(Z,(r,cc)=>[...rowOf(A2,r),...colOf(V2,cc)]);
+    row(c,grp(A2.el,op('×'),V2.el,op('='),Z.el));
+    Zm.push(Z);
+  }
+  arrow(sec,'both heads use the same recipe with their own weights; concatenate them, then mix with Wo');
+  // concat + Wo
+  const c3=card(sec,'Concatenate heads, then Wo','Z of head 1 (2 numbers) and Z of head 2 (2 numbers) side by side make 4 numbers per word.');
+  const Z1=mat(p+'h0.Z',{rowLab:true,cap:'Z head 1'}),Z2=mat(p+'h1.Z',{cap:'Z head 2'});copyDep(Z1,Zm[0]);copyDep(Z2,Zm[1]);
+  const Zc=mat(p+'Zc',{cap:'Zc = [Z1 | Z2]'});dep(Zc,(r,cc)=>one(Zm[Math.floor(cc/DK)],r,cc%DK));
+  const Wo=mat(p+'Wo',{edit:P.Wo,scale:1.5,cap:'Wo'});
+  const O=mat(p+'O',{cap:'O = Zc·Wo'});dep(O,(r,cc)=>[...rowOf(Zc,r),...colOf(Wo,cc)]);
+  row(c3,grp(Z1.el,op('+'),Z2.el,op('→'),Zc.el,op('×'),Wo.el,op('='),O.el));
+  arrow(sec,'Add & Norm: add the input back (residual), then normalise each row');
+  // add norm 1
+  const c4=card(sec,'Add & Norm','Y = LayerNorm(X + O). The residual connection keeps the original word information; LayerNorm rescales each row to mean 0 and spread 1.');
+  const Xr=mat(p+'X',{rowLab:true,cap:'X'});copyDep(Xr,Xin);
+  const Or=mat(p+'O',{cap:'O'});copyDep(Or,O);
+  const XO=mat(p+'XO',{cap:'X + O'});dep(XO,(r,cc)=>[...one(Xr,r,cc),...one(Or,r,cc)]);
+  const Y=mat(p+'Y',{rowLab:true,cap:'Y = LayerNorm(X+O)'});dep(Y,(r,cc)=>rowOf(XO,r));
+  row(c4,grp(Xr.el,op('+'),Or.el,op('='),XO.el,op('LayerNorm →'),Y.el));
+  arrow(sec,'Feed-forward network: expand to 8, ReLU, shrink back to 4 (applied to every word on its own)');
+  // FFN
+  const c5=card(sec,'Feed-forward network (FFN)','F = ReLU(Y·W1 + b1)·W2 + b2. It thinks about each word separately, with no mixing between words.');
+  const Yc=mat(p+'Y',{rowLab:true,cap:'Y'});copyDep(Yc,Y);
+  const W1=mat(p+'W1',{edit:P.W1,scale:1.5,cap:'W1 (4×8)'}),b1=mat(p+'b1',{edit:P.b1,scale:1.5,cap:'b1'});
+  const H1=mat(p+'H1',{cap:'Y·W1 + b1'});dep(H1,(r,cc)=>[...rowOf(Yc,r),...colOf(W1,cc),...one(b1,0,cc)]);
+  const Hr=mat(p+'Hr',{cap:'H = ReLU(...)'});dep(Hr,(r,cc)=>one(H1,r,cc));
+  row(c5,grp(Yc.el,op('×'),W1.el,op('+'),b1.el,op('='),H1.el),grp(op('ReLU →'),Hr.el));
+  const Hc=mat(p+'Hr',{rowLab:true,cap:'H'});copyDep(Hc,Hr);
+  const W2=mat(p+'W2',{edit:P.W2,scale:1.5,cap:'W2 (8×4)'}),b2=mat(p+'b2',{edit:P.b2,scale:1.5,cap:'b2'});
+  const F=mat(p+'F',{cap:'F = H·W2 + b2'});dep(F,(r,cc)=>[...rowOf(Hc,r),...colOf(W2,cc),...one(b2,0,cc)]);
+  row(c5,grp(Hc.el,op('×'),W2.el,op('+'),b2.el,op('='),F.el));
+  arrow(sec,'Add & Norm again');
+  // add norm 2
+  const c6=card(sec,l===NL-1?'Add & Norm → final output':`Add & Norm → output of layer ${l+1}`,'out = LayerNorm(Y + F). This becomes the input X of '+(l===NL-1?'whatever comes next (for example a prediction layer).':'the next layer.'));
+  const Y2=mat(p+'Y',{rowLab:true,cap:'Y'});copyDep(Y2,Y);
+  const F2=mat(p+'F',{cap:'F'});copyDep(F2,F);
+  const YF=mat(p+'YF',{cap:'Y + F'});dep(YF,(r,cc)=>[...one(Y2,r,cc),...one(F2,r,cc)]);
+  const out=mat(p+'out',{rowLab:true,cap:'out = LayerNorm(Y+F)'});dep(out,(r,cc)=>rowOf(YF,r));
+  row(c6,grp(Y2.el,op('+'),F2.el,op('='),YF.el,op('LayerNorm →'),out.el));
+  prevOut=out;
+  flow.append(sec);
+  if(l<NL-1){const a=div('arrow');a.innerHTML='<b>↓</b>next layer';flow.append(a)}
+}
+function buildPredict(flow){
+  const VOC=vocab(),sec=div('layer');
+  const h2=document.createElement('h2');h2.textContent='Predict the next word';sec.append(h2);
+  const c=card(sec,'Output layer: score every word in the vocabulary','Each output row is compared (dot product) with the vector of every vocabulary word. The higher the score, the more likely the word; softmax turns scores into probabilities. Row i predicts the word that comes after word i, so the last row gives the next word of the sentence. The output word vectors are their own set of numbers, so the model is not simply echoing the input word.');
+  const Ev=mat('Wvoc',{rl:VOC,rowLab:true,edit:VOC.map(outOf),scale:1.5,cap:'Output word vectors (editable; separate from the input vectors)'});
+  row(c,grp(Ev.el));
+  const Eo=mat('L1.out',{rowLab:true,cap:'out (layer 2)'});copyDep(Eo,prevOut);
+  const EvT=mat('WvocT',{colLab:true,cl:VOC,cap:'Eᵀ'});dep(EvT,(r,cc)=>one(Ev,cc,r));
+  const Lg=mat('logit',{rowLab:true,colLab:true,cl:VOC,scale:4,cap:'scores = out · Eᵀ'});dep(Lg,(r,cc)=>[...rowOf(Eo,r),...rowOf(Ev,cc)]);
+  row(c,grp(Eo.el,op('×'),EvT.el,op('='),Lg.el));
+  const Pm=mat('prob',{rowLab:true,colLab:true,cl:VOC,kind:'prob',cap:'probabilities = softmax(scores)'});dep(Pm,(r,cc)=>rowOf(Lg,r));
+  row(c,grp(op('softmax →'),Pm.el));
+  const pr=div('pred');pr.id='pred';c.append(pr);
+  const bt=document.createElement('button');bt.className='b';bt.id='append';
+  bt.onclick=()=>{if(words.length<8&&bt._w){words.push(bt._w);mark();build()}};
+  c.append(bt);
+  flow.append(sec);
+}
+function updatePred(){
+  const el=$('pred');if(!el||!VALS.prob)return;
+  const VOC=vocab(),pr=VALS.prob[VALS.prob.length-1];
+  const idx=pr.map((_,i)=>i).sort((a,b)=>pr[b]-pr[a]).slice(0,6);
+  el.innerHTML=`<div class="pt">After “${words.join(' ')}” the model predicts: <b>${VOC[idx[0]]}</b> (${(pr[idx[0]]*100).toFixed(0)}%)</div>`+idx.map(i=>`<div class="pb"><span class="pw">${VOC[i]}</span><span class="bar"><i style="width:${(pr[i]*100).toFixed(1)}%"></i></span><span class="pp">${(pr[i]*100).toFixed(1)}%</span></div>`).join('');
+  const bt=$('append');bt._w=VOC[idx[0]];bt.disabled=words.length>=8;bt.textContent=words.length>=8?'Sentence is at the 8-word limit':`Add “${VOC[idx[0]]}” to the sentence and predict again`;bt.style.marginTop='8px';
+}
+function build(){
+  frozen.clear();hideOv();$('flow').innerHTML='';REG={};VALS=compute();prevOut=null;
+  for(let l=0;l<NL;l++)buildLayer(l,$('flow'));
+  {const a=div('arrow');a.innerHTML='<b>↓</b>use the last word\'s final vector';$('flow').append(a)}
+  buildPredict($('flow'));
+  refresh();
+}
+(function init(){
+  initWeights();
+  PRESETS.forEach((t,i)=>{const b=document.createElement('button');b.className='pre';b.textContent=t;b.onclick=()=>{words=t.split(' ');$('custom').value='';mark();build()};$('presets').append(b)});
+  window.mark=()=>[...$('presets').children].forEach((b,i)=>b.classList.toggle('on',PRESETS[i]===words.join(' ')));
+  $('apply').onclick=()=>{const w=$('custom').value.toLowerCase().replace(/[^a-z\s']/g,' ').split(/\s+/).filter(Boolean).slice(0,8);if(w.length>=2){words=w;mark();build()}};
+  $('custom').addEventListener('keydown',e=>{if(e.key==='Enter')$('apply').click()});
+  $('mask').onchange=()=>{mask=$('mask').checked;build()};
+  $('unf').onclick=()=>{frozen.clear();render()};
+  $('reset').onclick=()=>{initWeights();wordVec={};outVec={};build()};
+  mark();build();
+})();
+</script>
+</body>
+</html>

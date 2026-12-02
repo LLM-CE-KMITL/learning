@@ -163,7 +163,8 @@ function build(){
 }
 function cap(t){$('cap').textContent=t}
 
-const col=v=>{const a=Math.min(1,Math.abs(v))*.75+.12;return v>=0?`rgba(227,82,5,${a})`:`rgba(31,95,191,${a})`};
+const bl=(c,a)=>`rgb(${c.map(x=>Math.round(255-(255-x)*a)).join(',')})`;
+const col=v=>{const a=Math.min(1,Math.abs(v))*.55+.03;return v>=0?bl([240,120,50],a):bl([70,125,205],a)};
 function chip(x,y,vec,o={}){
   let s='';
   vec.forEach((v,i)=>{

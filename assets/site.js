@@ -17,7 +17,8 @@
     'token/cbow':['Language Models','Word2Vec (CBOW)'],
     'token/bpe':['Language Models','BPE Tokenizer'],
     'transformer/text-gen':['Language Models','Transformer (Text)'],
-    'transformer/line-gen':['Language Models','Transformer (Line)']
+    'transformer/line-gen':['Language Models','Transformer (Line)'],
+    'transformer/qkv-layer':['Language Models','Transformer (Q·K·V)']
   };
   var m=location.pathname.match(/([^\/]+\/[^\/]+?)(?:\.html)?$/);
   var info=(m&&PAGES[m[1]])||['',document.title];
