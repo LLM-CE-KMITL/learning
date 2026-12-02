@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BPE Tokenizer Lab</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{
+    --bg:#fff; --panel:#f5f5f5; --panel2:#fff; --line:#dcdcdc;
+    --ink:#111; --ink-dim:#666; --signal:#E35205; --signal-dim:#f0a073; --tint:#fdeee5;
+    --mono:'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1320px;margin:0 auto;padding:0 20px 20px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .subtitle{color:var(--ink-dim);font-size:13.5px;margin-bottom:18px;max-width:1000px;line-height:1.5}
+  .subtitle b{color:var(--signal);font-family:var(--mono)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px}
+  .label{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .label .num{display:inline-block;background:var(--signal);color:#fff;border-radius:50%;width:18px;height:18px;text-align:center;line-height:18px;font-weight:700}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+  @media(max-width:1000px){.g2{grid-template-columns:1fr}}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .btn{cursor:pointer;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:13px}
+  .btn:hover:not(:disabled){border-color:var(--signal)}
+  .btn.primary{background:var(--signal);color:#fff;border-color:var(--signal);font-weight:600}
+  .btn:disabled{opacity:.4;cursor:default}
+  select,input[type=text],input[type=number],textarea{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:13px var(--mono)}
+  input[type=number]{width:90px}
+  input[type=range]{accent-color:var(--signal);width:200px}
+  textarea{width:100%;min-height:70px;resize:vertical}
+  .stats{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;margin:6px 0}
+  .stats b{font-family:var(--mono);color:var(--signal)}
+  .note{font-size:12.5px;color:var(--ink-dim);line-height:1.5}
+  .sizebox{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0 10px}
+
+  .chip{display:inline-block;font-family:var(--mono);font-size:13px;border:1px solid #cfcfcf;border-radius:6px;padding:1px 6px;margin:2px 2px 2px 0;background:#fff;color:#444;white-space:nowrap}
+  .chip.sp{border-style:dashed}
+  .chip.m{background:var(--tint);border-color:var(--signal-dim);color:#9c3a00}
+  .chip.new{background:var(--signal);border-color:var(--signal);color:#fff;font-weight:700}
+  .chip.unk{border-color:#c0392b;color:#c0392b;border-style:dashed}
+  .chip small{font-size:10.5px;color:#999;margin-left:5px} .chip.m small{color:#c98a63} .chip.new small{color:#ffd9c4}
+  .chip.zero{opacity:.45}
+  .chip.gap{margin-left:7px}
+  .words{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .wrow{display:grid;grid-template-columns:90px 38px 1fr;gap:8px;align-items:center;padding:5px 10px;border-bottom:1px solid #eee;font-size:12.5px}
+  .wrow:last-child{border-bottom:0}
+  .wrow .w{font-family:var(--mono);color:var(--ink-dim)} .wrow .f{font-family:var(--mono);color:#999;text-align:right}
+  .pairs{display:flex;flex-direction:column;gap:5px}
+  .pr{display:grid;grid-template-columns:80px 1fr 34px;gap:8px;align-items:center;font-family:var(--mono);font-size:12.5px}
+  .pr .bar{height:12px;background:#e6e6e6;border-radius:3px;overflow:hidden}
+  .pr .bar i{display:block;height:100%;background:#bbb}
+  .pr.top .bar i{background:var(--signal)} .pr.top{font-weight:700;color:var(--signal)}
+  .rules{max-height:230px;overflow:auto;font-family:var(--mono);font-size:12.5px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 10px}
+  .rules div{padding:2px 0;color:#555} .rules div b{color:var(--signal)}
+  .stage{display:flex;align-items:center;gap:10px;padding:4px 0;font-size:12px;color:var(--ink-dim);font-family:var(--mono);flex-wrap:wrap}
+  .stage .rule{min-width:130px}
+  .vgroup{margin:0 0 12px}
+  .vgroup h4{margin:0 0 4px;font:600 12px var(--mono);color:var(--ink-dim);text-transform:uppercase;letter-spacing:.06em}
+  .box{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-height:300px;overflow:auto;line-height:1.9}
+  .wgrp{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:1px 4px;margin:3px 4px 3px 0;background:#fafafa}
+  .tk{white-space:pre-wrap;font:15px/1.9 var(--mono);color:#222;word-break:break-all}
+  .tk span{border-radius:3px;padding:2px 0}
+  .tk .c0{background:#e6d9fb}.tk .c1{background:#d3f3de}.tk .c2{background:#fff3bf}.tk .c3{background:#fcd9d9}.tk .c4{background:#d6e6ff}.tk .c5{background:#ffe3cc}.tk .c6{background:#d1f0f2}.tk .c7{background:#f6d9ee}
+  .tk span.unk{outline:1px dashed #c0392b}
+  .wordhead{font:600 12px var(--mono);color:var(--signal);margin:8px 0 2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BPE <span>Tokenizer Lab</span></h1>
+  <div class="subtitle">Byte-Pair Encoding builds a subword vocabulary by repeatedly merging the most frequent pair of symbols. Start from single characters, merge step by step (or set the vocabulary size you want), then use the learned merges to tokenize any text &mdash; even words the corpus never saw. <b>▁</b> is a <b>space</b>: it is written at the start of every word and merges into tokens, just like in real tokenizers.</div>
+
+  <!-- 1. corpus -->
+  <div class="panel">
+    <div class="label"><span class="num">1</span>Corpus</div>
+    <div class="row">
+      <select id="preset"></select>
+      <span class="note">Edit the text freely, then press <b>Apply corpus</b>. Letters and numbers are kept; punctuation is dropped.</span>
+    </div>
+    <textarea id="corpus" spellcheck="false"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="apply">Apply corpus</button></div>
+  </div>
+
+  <div class="grid g2">
+    <div>
+      <div class="panel">
+        <div class="label"><span class="num">2</span>Learn merges (BPE training)</div>
+        <div class="sizebox">
+          <div class="row" style="margin-bottom:6px">
+            <b style="font-size:13px">Number of vocabs (tokens)</b>
+            <input type="number" id="target" min="1" value="40" aria-label="target vocabulary size">
+            <input type="range" id="targetRange" min="1" max="100" value="40" aria-label="target vocabulary size slider">
+            <button class="btn primary" id="toTarget">Train to this size</button>
+          </div>
+          <div class="row" style="margin:4px 0"><span class="note">Quick set:</span><button class="btn q" data-r="0.1">Small → many subwords</button><button class="btn q" data-r="0.3">Medium</button><button class="btn q" data-r="0.6">Large</button><button class="btn q" data-r="1">Max → whole words</button></div>
+          <div class="note" id="sizeHint"></div>
+        </div>
+        <div class="row">
+          <button class="btn" id="step">Merge 1 ▶</button>
+          <button class="btn" id="step10">Merge 10 ▶▶</button>
+          <button class="btn" id="finish">Merge to target size ⏭</button>
+          <button class="btn" id="play">Auto play</button>
+          <button class="btn" id="reset">Reset</button>
+        </div>
+        <div class="stats">
+          <span>Merges <b id="sMerges">0</b></span>
+          <span>Vocab size <b id="sVocab">0</b> tokens</span>
+          <span>Corpus length <b id="sLen">0</b> symbols <small id="sRatio" class="note"></small></span>
+        </div>
+        <div class="label" style="margin-top:10px">Words and their current tokens</div>
+        <div class="words" id="words"></div>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <div class="label">Most frequent pairs · next merge is highlighted</div>
+        <div class="pairs" id="pairs"></div>
+      </div>
+      <div class="panel">
+        <div class="label">Merge rules learned (in order)</div>
+        <div class="rules" id="rules"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. vocabulary -->
+  <div class="panel">
+    <div class="label"><span class="num">3</span>Final tokens (vocabulary) · <span id="vTitle"></span></div>
+    <div id="vocab"></div>
+  </div>
+
+  <!-- 4. corpus as tokens -->
+  <div class="panel">
+    <div class="label"><span class="num">4</span>All tokens from BPE (spaces included) · <span id="aTitle"></span></div>
+    <div class="box" id="allTok" style="max-height:none"></div>
+    <div class="label" style="margin-top:14px">Corpus written as these tokens · <span id="cTitle"></span></div>
+    <div class="box" id="corpusTok"></div>
+  </div>
+
+  <!-- 5. tokenize -->
+  <div class="panel">
+    <div class="label"><span class="num">5</span>Tokenize any text with the learned merges</div>
+    <div class="row"><input type="text" id="tokIn" value="lowest" size="30" aria-label="text to tokenize"><span class="note">Try words the corpus never saw, or several words (spaces become ▁). Merges are replayed in the learned order.</span></div>
+    <div class="row" id="tests"></div>
+    <div id="tokOut"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const SP = '▁';
+const PRESETS = [
+ {name:'Classic: low / lower / newest / widest', tests:['lowest','newer wider','lower lowest'],
+  text:'low low low low low lower lower newest newest newest newest newest newest widest widest widest'},
+ {name:'Numbers: years and prices', tests:['2026','in 2025 we had 12345','100 baht 2500 baht'],
+  text:'in 2023 we had 100 users in 2024 we had 1000 users and in 2025 we had 10000 users the price is 100 baht then 250 baht then 1000 baht in 2023 2024 2025 100 1000 10000 users grew 10 times'},
+ {name:'Numbers + letters: model names', tests:['gpt5','llama4','qwen2 gpt4o'],
+  text:'gpt2 gpt3 gpt4 gpt4o gpt35 llama2 llama3 llama31 llama32 qwen2 qwen25 qwen3 claude3 claude35 claude4 gpt4 gpt4 llama3 llama3 qwen25 qwen25 claude35 claude35'},
+ {name:'Dates and phone numbers', tests:['2027','0812345678','31 12 2026'],
+  text:'on 01 03 2024 call 0812345678 on 15 06 2024 call 0898765432 on 31 12 2024 call 0812345678 again on 01 01 2025 call 0855551234 the meeting is at 09 30 and 14 00 and 16 45 on 2024 2025 2026'},
+ {name:'Word families: walk / talk / play', tests:['walkings','talker replay','jumping and walking'],
+  text:'she walked and talked while he was walking and talking they walk and talk every day we play and jump he played and jumped she was playing and jumping they play and jump we walk and play he talked and walked she was jumping and talking'},
+ {name:'Learning words: learn / train', tests:['relearning','untrained','learners train'],
+  text:'we learn and train models the model is learning and training she learned and trained the learner and the trainer like learning and training we learn and the model trains the trainer trained the learner'},
+ {name:'Prefix + suffix: un- / -ness / -er', tests:['unhappiest','darkness','locker unlock'],
+  text:'happy happier happiest happiness unhappy unhappiness lock locked locker unlock unlocked unlocking dark darker darkest darkness kind kinder kindest kindness unkind unkindness'},
+ {name:'Plurals + verbs: cat / dog / run', tests:['birds','runners','catlike dogs'],
+  text:'cat cats dog dogs bird birds run runs running runner runners jump jumps jumping jumper cat dog bird run cats dogs birds runs the cats run the dogs run the birds jump'},
+ {name:'AI vocabulary: token / embed / attend', tests:['tokenizing','attentions','retransform models'],
+  text:'token tokens tokenize tokenizer tokenization tokenized embed embedding embeddings embedded transform transformer transformers attend attention attentions train training trained model models modeling'},
+ {name:'Code identifiers: print / get / set', tests:['printer','setvalue','getname setname'],
+  text:'print printf println sprintf fprintf get getter getname getvalue getitem set setter setname setvalue setitem print get set printf getname setname getvalue setvalue'},
+ {name:'A sentence (the quick brown fox)', tests:['quickly','foxes jump','the lazier dog'],
+  text:'the quick brown fox jumps over the lazy dog the quick dog jumps over the brown fox the lazy fox jumps over the quick dog'},
+ {name:'Thai words (space separated)', tests:['การเรียนรู้','ภาษาไทย','เรียนภาษา ไทย'],
+  text:'ภาษา ภาษาไทย ภาษาอังกฤษ การเรียน การเรียนรู้ เรียนรู้ เรียน ภาษา ไทย อังกฤษ การเรียนภาษา เรียนภาษาไทย เรียนภาษาอังกฤษ การเรียนรู้ภาษา'},
+ {name:'Repeated pattern: banana / bandana', tests:['bananas','cabana','nana banana'],
+  text:'banana bananas bandana bandanas cabana cabanas banana banana bandana nana nanas banana bandana cabana'}
+];
+let words = [], freq = {}, order = [], segs = {}, merges = [], lastMerge = null, playT = null;
+
+// ---------- BPE core ----------
+const WORD_SPLIT = /[^\p{L}\p{M}\p{N}]+/u;
+function tokenizeText(t){ return t.toLowerCase().split(WORD_SPLIT).filter(Boolean); }
+function initCorpus(){
+  order = tokenizeText($('corpus').value);
+  freq = {}; words = [];
+  order.forEach(w=>{ if(!(w in freq)){ freq[w]=0; words.push(w);} freq[w]++; });
+  resetMerges();
+}
+function resetMerges(){
+  merges = []; lastMerge = null; segs = {};
+  words.forEach(w=>{ segs[w] = [SP].concat(Array.from(w)); });
+  afterMerge();
+}
+function pairCounts(){
+  const c = {};
+  words.forEach(w=>{ const s=segs[w], f=freq[w]; for(let i=0;i<s.length-1;i++){ const k=s[i]+'\u0001'+s[i+1]; c[k]=(c[k]||0)+f; } });
+  return Object.entries(c).sort((a,b)=> b[1]-a[1] || (a[0]<b[0]?-1:1));
+}
+function doMerge(){
+  const pc = pairCounts(); if(!pc.length) return false;
+  const [a,b] = pc[0][0].split('\u0001');
+  words.forEach(w=>{
+    const s=segs[w], out=[]; for(let i=0;i<s.length;){ if(i<s.length-1&&s[i]===a&&s[i+1]===b){ out.push(a+b); i+=2; } else { out.push(s[i]); i++; } }
+    segs[w]=out;
+  });
+  merges.push([a,b,pc[0][1]]); lastMerge = a+b; return true;
+}
+function applyMerges(word){
+  let s = [SP].concat(Array.from(word)); const stages=[{s:s.slice(),m:null}];
+  for(const [a,b] of merges){
+    let ch=false, out=[]; for(let i=0;i<s.length;){ if(i<s.length-1&&s[i]===a&&s[i+1]===b){ out.push(a+b); i+=2; ch=true; } else { out.push(s[i]); i++; } }
+    s=out; if(ch) stages.push({s:s.slice(),m:[a,b]});
+  }
+  return {final:s, stages:stages};
+}
+// vocabulary: <unk>, ▁, base characters, then one token per merge
+function vocabInfo(){
+  const base = new Set(); words.forEach(w=>Array.from(w).forEach(c=>base.add(c)));
+  const counts = {}; words.forEach(w=>segs[w].forEach(t=>{ counts[t]=(counts[t]||0)+freq[w]; }));
+  const list = [{tok:'<unk>',kind:'special'},{tok:SP,kind:'space'}];
+  [...base].sort().forEach(c=>list.push({tok:c,kind:'char'}));
+  const seen = new Set(list.map(o=>o.tok));
+  merges.forEach(m=>{ const t=m[0]+m[1]; if(!seen.has(t)){ seen.add(t); list.push({tok:t,kind:'merge'}); } });
+  list.forEach((o,i)=>{ o.id=i; o.count=counts[o.tok]||0; });
+  return list;
+}
+function baseSize(){ const b=new Set(); words.forEach(w=>Array.from(w).forEach(c=>b.add(c))); return b.size+2; }
+function maxSize(){ // vocabulary size if we merged until no pair is left
+  const saveSegs = {}; words.forEach(w=>saveSegs[w]=segs[w].slice()); const saveM=merges.slice(), saveL=lastMerge;
+  while(doMerge()){}
+  const n = vocabInfo().length;
+  merges=saveM; lastMerge=saveL; words.forEach(w=>segs[w]=saveSegs[w]);
+  return n;
+}
+
+// ---------- rendering ----------
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function chip(sym, cls, extra){ return '<span class="chip '+(cls||'')+(sym.startsWith(SP)||sym===SP?' sp':'')+'">'+esc(sym)+(extra||'')+'</span>'; }
+function renderWords(){
+  const list = words.slice().sort((a,b)=>freq[b]-freq[a]||(a<b?-1:1)).slice(0,60);
+  $('words').innerHTML = list.map(w=>'<div class="wrow"><span class="w">'+esc(w)+'</span><span class="f">×'+freq[w]+'</span><span>'+
+    segs[w].map(sym=> chip(sym, sym===lastMerge?'new':(sym.length>1?'m':''))).join('')+'</span></div>').join('');
+}
+function renderPairs(){
+  const pc = pairCounts().slice(0,9);
+  if(!pc.length){ $('pairs').innerHTML='<div class="note">No pairs left: every word is a single token.</div>'; return; }
+  const mx = pc[0][1];
+  $('pairs').innerHTML = pc.map((p,i)=>{ const [a,b]=p[0].split('\u0001'); return '<div class="pr '+(i===0?'top':'')+'"><span>'+esc(a)+' + '+esc(b)+'</span><span class="bar"><i style="width:'+(p[1]/mx*100)+'%"></i></span><span>'+p[1]+'</span></div>'; }).join('');
+}
+function renderRules(){
+  $('rules').innerHTML = merges.length ? merges.map((m,i)=>'<div>'+(i+1)+'. '+esc(m[0])+' + '+esc(m[1])+' → <b>'+esc(m[0]+m[1])+'</b> <span style="color:#aaa">('+m[2]+'×)</span></div>').join('') : '<div class="note">No merges yet. Press “Merge 1” or set a target size.</div>';
+  $('rules').scrollTop = $('rules').scrollHeight;
+}
+let maxV = 0;
+function renderStats(){
+  const base = order.reduce((n,w)=>n+Array.from(w).length+1,0);
+  const now = order.reduce((n,w)=>n+segs[w].length,0);
+  const vs = vocabInfo().length;
+  $('sMerges').textContent = merges.length;
+  $('sVocab').textContent = vs;
+  $('sLen').textContent = now;
+  $('sRatio').textContent = '(start '+base+', now '+(base?Math.round(now/base*100):0)+'% of start)';
+  const lo = baseSize();
+  $('target').min = lo; $('target').max = maxV; $('targetRange').min = lo; $('targetRange').max = maxV;
+  $('sizeHint').innerHTML = 'Vocabulary size = how many different tokens exist. Start: <b>'+lo+'</b> = &lt;unk&gt; + ▁ + '+(lo-2)+' characters (no merges, every word is split into letters). Every merge adds <b>1</b> new token (e.g. e+s → es). End: <b>'+maxV+'</b> = '+(maxV-lo)+' merges later, when no pair is left and every word is a single token. Pick a number in between: <b>smaller = more subword splits, larger = more whole words</b>.';
+}
+function renderVocab(){
+  const v = vocabInfo();
+  const used = v.filter(o=>o.count>0).length;
+  const nChar = v.filter(o=>o.kind==='char').length, nMerge = v.filter(o=>o.kind==='merge').length;
+  $('vTitle').textContent = v.length+' tokens ('+used+' used in the corpus)';
+  const mk = o => chip(o.tok, (o.kind==='merge'?(o.tok===lastMerge?'new':'m'):'')+(o.count?'':' zero'), '<small>#'+o.id+(o.count?' ×'+o.count:'')+'</small>');
+  const merged = v.filter(o=>o.kind==='merge');
+  $('vocab').innerHTML =
+    '<div class="vgroup"><h4>Final tokens of the whole corpus ('+used+' unique, most frequent first)</h4>'+v.filter(o=>o.count>0).sort((a,b)=>b.count-a.count||a.id-b.id).map(mk).join('')+'</div>'+
+    '<div class="note" style="margin-bottom:10px">Below: the full vocabulary by group (faded = no longer appears in the corpus).</div>'+
+    '<div class="vgroup"><h4>Special + space (2)</h4>'+v.filter(o=>o.kind==='special'||o.kind==='space').map(mk).join('')+'</div>'+
+    '<div class="vgroup"><h4>Characters ('+nChar+')</h4>'+v.filter(o=>o.kind==='char').map(mk).join('')+'</div>'+
+    '<div class="vgroup"><h4>Merged tokens ('+nMerge+') · in merge order</h4>'+(merged.length?merged.map(mk).join(''):'<span class="note">None yet.</span>')+'</div>'+
+    '<div class="note"><b>#id</b> is the token id, <b>×n</b> is how often it appears in the corpus now. Faded tokens no longer appear because they were merged into longer ones. Dashed border = contains a space.</div>';
+}
+function colored(list, unkFn){
+  return '<div class="tk">'+list.map((t,i)=>'<span class="c'+(i%8)+(unkFn&&unkFn(t)?' unk':'')+'" title="'+esc(t)+'">'+esc(t.split(SP).join(' '))+'</span>').join('')+'</div>';
+}
+function renderAllTokens(){
+  const v = vocabInfo().filter(o=>o.kind!=='special');
+  $('aTitle').textContent = v.length+' tokens: '+v.filter(o=>o.kind==='merge').length+' merged (e.g. es, est, er) + characters + ▁';
+  $('allTok').innerHTML = v.map(o=>chip(o.tok, o.kind==='merge'?(o.tok===lastMerge?'new':'m'):'', '<small>×'+o.count+'</small>')).join('');
+}
+function renderCorpusTokens(){ renderAllTokens();
+  const seq=[]; order.forEach(w=>segs[w].forEach(t=>seq.push(t)));
+  $('cTitle').textContent = seq.length+' tokens · each colored block = one token, spaces are part of the next token';
+  const max=500;
+  $('corpusTok').innerHTML = colored(seq.slice(0,max)) + (seq.length>max?'<span class="note">… '+(seq.length-max)+' more tokens</span>':'');
+}
+function renderTests(){
+  const t = PRESETS[+$('preset').value].tests;
+  $('tests').innerHTML = '<span class="note">Examples:</span> '+t.map(w=>'<button class="btn" data-w="'+esc(w)+'">'+esc(w)+'</button>').join('');
+  $('tests').querySelectorAll('button').forEach(b=>b.onclick=()=>{ $('tokIn').value=b.dataset.w; renderTokenizer(); });
+}
+function renderTokenizer(){
+  const ws = tokenizeText($('tokIn').value);
+  if(!ws.length){ $('tokOut').innerHTML=''; return; }
+  const ids = {}; vocabInfo().forEach(o=>{ ids[o.tok]=o.id; });
+  let html='', all=[];
+  ws.slice(0,6).forEach(w=>{
+    const r = applyMerges(w);
+    if(ws.length>1) html += '<div class="wordhead">word: '+esc(w)+'</div>';
+    r.stages.forEach((st,i)=>{
+      html += '<div class="stage"><span class="rule">'+(i===0?'characters':'merge '+esc(st.m[0])+' + '+esc(st.m[1]))+'</span><span>'+
+        st.s.map(sym=>{ const isNew = st.m && sym===st.m[0]+st.m[1]; return chip(sym, isNew?'new':(sym.length>1?'m':'')); }).join('')+'</span></div>';
+    });
+    r.final.forEach(t=>all.push(t));
+  });
+  if(ws.length>6) html += '<div class="note">… only the first 6 words are shown step by step.</div>';
+  const idOf = t => (t in ids) ? ids[t] : 0;
+  const rest = ws.slice(6).flatMap(w=>applyMerges(w).final); all = all.concat(rest);
+  const unk = t => !(t in ids);
+  html += '<div class="wordhead" style="margin-top:12px">final tokens for the whole text ('+all.length+' tokens)</div><div class="box" style="max-height:none">'+colored(all,unk)+
+    '<div style="margin-top:8px">'+all.map(t=> unk(t) ? '<span class="chip unk">'+esc(t)+'<small>&lt;unk&gt; #0</small></span>' : chip(t, t.length>1?'m':'', '<small>#'+ids[t]+'</small>')).join('')+'</div></div>'+
+    '<div class="note" style="margin-top:6px">ids: <span style="font-family:var(--mono)">['+all.map(idOf).join(', ')+']</span> · characters not seen in the corpus become &lt;unk&gt; (id 0).</div>';
+  $('tokOut').innerHTML = html;
+}
+
+// ---------- wiring ----------
+function initCorpusDefault(){ initCorpus(); trainTo(baseSize()+Math.round((maxV-baseSize())*0.3)); }
+function afterMerge(){ maxV = maxSize(); renderStats(); renderWords(); renderPairs(); renderRules(); renderVocab(); renderCorpusTokens(); renderTokenizer(); }
+function stopPlay(){ clearInterval(playT); playT=null; $('play').textContent='Auto play'; }
+function trainTo(n){
+  n = Math.max(baseSize(), Math.min(maxV, Math.round(n)||0));
+  while(vocabInfo().length < n && doMerge()){}
+  $('target').value = n; $('targetRange').value = n; afterMerge();
+}
+$('toTarget').onclick=()=>{ stopPlay(); const n=+$('target').value; if(vocabInfo().length>n){ const keep=merges.length-(vocabInfo().length-Math.max(n,baseSize())); const m=merges.slice(0,Math.max(0,keep)); resetMergesKeep(m); } trainTo(n); };
+function resetMergesKeep(mlist){ // rebuild by replaying the first merges (to shrink vocabulary)
+  const n = mlist.length; merges=[]; lastMerge=null; words.forEach(w=>{ segs[w]=[SP].concat(Array.from(w)); });
+  for(let i=0;i<n;i++) doMerge();
+}
+document.querySelectorAll('.q').forEach(b=>b.onclick=()=>{ const lo=baseSize(); $('target').value=lo+Math.round((maxV-lo)*(+b.dataset.r)); $('toTarget').onclick(); });
+$('target').oninput=()=>{ $('targetRange').value=$('target').value; };
+$('targetRange').oninput=()=>{ $('target').value=$('targetRange').value; };
+$('finish').onclick=()=>{ stopPlay(); trainTo(+$('target').value||baseSize()); };
+$('step').onclick=()=>{ stopPlay(); if(doMerge()) afterMerge(); };
+$('step10').onclick=()=>{ stopPlay(); for(let i=0;i<10;i++) if(!doMerge()) break; afterMerge(); };
+$('play').onclick=()=>{ if(playT){ stopPlay(); return; } $('play').textContent='Pause'; playT=setInterval(()=>{ if(!doMerge()){ stopPlay(); return; } afterMerge(); },700); };
+$('reset').onclick=()=>{ stopPlay(); resetMerges(); };
+$('apply').onclick=()=>{ stopPlay(); initCorpusDefault(); };
+$('tokIn').oninput=renderTokenizer;
+$('preset').innerHTML = PRESETS.map((p,i)=>'<option value="'+i+'">'+esc(p.name)+'</option>').join('');
+$('preset').onchange=()=>{ const p=PRESETS[+$('preset').value]; $('corpus').value=p.text; $('tokIn').value=p.tests[0]; renderTests(); stopPlay(); initCorpusDefault(); };
+$('corpus').value = PRESETS[0].text; $('tokIn').value = PRESETS[0].tests[0]; renderTests(); initCorpusDefault();
+})();
+</script>
+</body>
+</html>

@@ -39,6 +39,7 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 ## Language Models
 
 - [**Word2Vec (CBOW)**](https://llm-ce-kmitl.github.io/learning/token/cbow.html) — Understand how words become vectors
+- [**BPE Tokenizer**](https://llm-ce-kmitl.github.io/learning/token/bpe.html) — Learn subword merges step by step and tokenize any word
 - [**Transformer (Text)**](https://llm-ce-kmitl.github.io/learning/transformer/text-gen.html) — Step through text generation, token by token
 - [**Transformer (Line)**](https://llm-ce-kmitl.github.io/learning/transformer/line-gen.html) — Visualize transformer attention on sequences
 
