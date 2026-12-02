@@ -7,6 +7,8 @@
     'ml/activations':['Machine Learning','Activation Functions'],
     'agent/rag':['Agents','RAG'],
     'agent/react':['Agents','ReAct Agent'],
+    'agent/tooluse':['Agents','Tool Use'],
+    'agent/plan':['Agents','Planning Agent'],
     'dl/rnn':['Deep Learning','RNN'],
     'seq2seq/rnn':['Deep Learning','Seq2Seq'],
     'dl/dqn':['Deep Learning','DQN'],

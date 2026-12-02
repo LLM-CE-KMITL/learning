@@ -46,6 +46,8 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 ## Agents
 
 - [**RAG**](https://llm-ce-kmitl.github.io/learning/agent/rag.html) — Follow retrieval-augmented generation: embed, search, top-k, augment, generate
+- [**Tool Use**](https://llm-ce-kmitl.github.io/learning/agent/tooluse.html) — See how an LLM asks for a tool call as JSON, your app runs it, and the result returns to the model
+- [**Planning Agent**](https://llm-ce-kmitl.github.io/learning/agent/plan.html) — Watch a planner write a step plan, an executor run it in parallel, and the planner re-plan on failure
 - [**ReAct Agent**](https://llm-ce-kmitl.github.io/learning/agent/react.html) — Watch an agent with intent, memory, loop guard and MCP tools think and act step by step
 
 ---

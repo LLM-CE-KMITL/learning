@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tool Use Lab</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{
+    --bg:#fff; --panel:#f5f5f5; --panel2:#fff; --line:#dcdcdc;
+    --ink:#111; --ink-dim:#666; --signal:#E35205; --signal-dim:#f0a073; --tint:#fdeee5;
+    --ok:#2e7d32; --bad:#c0392b;
+    --mono:'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1600px;margin:0 auto;padding:0 20px 20px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .subtitle{color:var(--ink-dim);font-size:13.5px;margin-bottom:18px;max-width:940px;line-height:1.5}
+  .layout{display:grid;grid-template-columns:260px minmax(0,1fr) 360px;gap:16px;align-items:start}
+  @media(max-width:1200px){.layout{grid-template-columns:240px minmax(0,1fr)}.right{grid-column:1/-1}}
+  @media(max-width:820px){.layout{grid-template-columns:1fr}}
+  .stack{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 140px);min-height:300px;overflow:auto;padding-right:2px}
+  .empty{color:var(--ink-dim);font-style:italic;font-size:13px}
+  .msg{background:#fff;border:1px solid var(--line);border-left:4px solid #999;border-radius:8px;padding:8px 10px}
+  .msg.new{animation:pop .35s ease;box-shadow:0 0 0 2px #f0a07355}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .msg .mh{display:flex;align-items:center;gap:8px;font:11px var(--mono);margin-bottom:4px}
+  .msg .badge{color:#fff;border-radius:4px;padding:1px 6px;font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:.04em}
+  .msg .head{color:var(--ink-dim)} .msg .n{margin-left:auto;color:#aaa}
+  .msg .mb{font:12px/1.45 var(--mono);white-space:pre-wrap;word-break:break-word}
+  .r-user{border-left-color:#000}.r-user .badge{background:#000}
+  .r-app{border-left-color:#666}.r-app .badge{background:#666}
+  .r-llm{border-left-color:#E35205}.r-llm .badge{background:#E35205}
+  .r-tool{border-left-color:#2e7d32}.r-tool .badge{background:#2e7d32}
+  .r-bad{border-left-color:#c0392b}.r-bad .badge{background:#c0392b}
+  .sticky{position:sticky;top:12px} @media(max-width:1200px){.sticky{position:static}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px}
+  .label{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin:0 0 10px}
+  .side{position:sticky;top:12px} @media(max-width:900px){.side{position:static}}
+  .qbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);font-size:13.5px;line-height:1.35;margin-bottom:6px}
+  .qbtn:hover{border-color:var(--signal-dim)} .qbtn.on{border-color:var(--signal);background:var(--tint)}
+  .qbtn small{display:block;color:var(--ink-dim);font-size:11.5px;margin-top:2px}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  .btn{cursor:pointer;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:13px}
+  .btn:hover:not(:disabled){border-color:var(--signal)} .btn.primary{background:var(--signal);color:#fff;border-color:var(--signal);font-weight:600} .btn:disabled{opacity:.4;cursor:default}
+  .hint{font-size:13.5px;line-height:1.5;margin:0 0 12px;min-height:40px;background:var(--tint);border-left:3px solid var(--signal);padding:8px 12px;border-radius:0 8px 8px 0}
+  .tools{display:flex;gap:8px;flex-wrap:wrap}
+  .tool{font:12px var(--mono);background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+  .tool b{color:var(--signal)} .tool span{color:var(--ink-dim)}
+  svg{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:8px}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+  @media(max-width:1100px){.grid2{grid-template-columns:1fr}}
+  pre{margin:0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12.5px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word;min-height:120px;max-height:380px;overflow:auto}
+  pre .k{color:#9c3a00} pre .s{color:#1f6f3f} pre .n{color:#1a4fa0}
+  .msgs{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px;max-height:380px;overflow:auto;min-height:120px}
+  .m{display:grid;grid-template-columns:78px 1fr;gap:8px;padding:6px 8px;border-bottom:1px solid #eee;font-size:12.5px;line-height:1.45}
+  .m:last-child{border-bottom:0} .m.new{background:var(--tint)}
+  .m .r{font:11px var(--mono);font-weight:700;text-transform:uppercase}
+  .rl-user{color:#111}.rl-assistant{color:var(--signal)}.rl-tool{color:#555}
+  .m code{font-family:var(--mono);font-size:12px;color:#444}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tool Use <span>Lab</span></h1>
+  <div class="subtitle">An LLM cannot run code or call APIs by itself. In <b>tool use</b> (function calling) you tell the model which tools exist; the model only <b>asks</b> for a call as structured JSON, <b>your app</b> runs it, and the result goes back to the model, which then writes the final answer. Pick a scenario and step through the message flow. Everything is simulated, no real API is called.</div>
+  <div class="layout">
+    <aside class="sticky"><div class="panel"><div class="label">Scenarios</div><div id="scn"></div></div></aside>
+    <main>
+      <div class="btns">
+        <button class="btn" id="prev">◀ Prev</button>
+        <button class="btn primary" id="next">Next ▶</button>
+        <button class="btn" id="play">Auto play</button>
+        <button class="btn" id="reset">Reset</button>
+        <span id="cnt" style="font:12px var(--mono);color:var(--ink-dim)"></span>
+      </div>
+      <p class="hint" id="hint"></p>
+      <div class="panel"><div class="label">Tools the model is allowed to use (sent with every request)</div><div class="tools" id="tools"></div></div>
+      <div class="panel"><div class="label">Message flow</div><svg id="svg" viewBox="0 0 780 500" role="img" aria-label="message sequence"></svg></div>
+    </main>
+    <aside class="right">
+      <div class="panel sticky">
+        <div class="label" style="display:flex;justify-content:space-between"><span>Message stack</span><span id="mcount">0 messages</span></div>
+        <div class="stack" id="stack"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const T={
+ weather:{name:'get_weather',desc:'current weather for a city',schema:{type:'object',properties:{city:{type:'string'}},required:['city']}},
+ calc:{name:'calculator',desc:'evaluate a math expression',schema:{type:'object',properties:{expression:{type:'string'}},required:['expression']}},
+ fx:{name:'convert_currency',desc:'convert money between currencies',schema:{type:'object',properties:{amount:{type:'number'},from:{type:'string'},to:{type:'string'}},required:['amount','from','to']}}
+};
+const call=(id,name,args)=>({id:id,name:name,arguments:args});
+const ASSIST=(calls)=>({role:'assistant',tool_calls:calls,stop_reason:'tool_use'});
+const SCEN=[
+ {name:'Single tool call',q:'What is the weather in Bangkok?',sub:'ask → call → result → answer',tools:[T.weather,T.calc],steps:[
+  {f:'user',t:'app',l:'user question',k:'user',hint:'The user asks something. The model alone does not know the live weather.',json:{role:'user',content:'What is the weather in Bangkok?'},msg:['user','What is the weather in Bangkok?']},
+  {f:'app',t:'llm',l:'messages + tools[]',k:'app',hint:'Your app sends the conversation <b>and the list of tool schemas</b> to the model. The schema (name, description, parameters) is how the model learns what it can call.',json:{model:'llm',messages:[{role:'user',content:'What is the weather in Bangkok?'}],tools:'[get_weather, calculator]  (JSON schemas)',tool_choice:'auto'}},
+  {f:'llm',t:'app',l:'tool_call: get_weather',k:'llm',hint:'The model decides a tool is needed and replies with a <b>tool call</b>, not text. It only produces the name and arguments; it does <b>not</b> run anything.',json:ASSIST([call('call_1','get_weather',{city:'Bangkok'})]),msg:['assistant','tool_call → <code>get_weather({city:"Bangkok"})</code>']},
+  {f:'app',t:'app',l:'validate args + permission',k:'app',hint:'Your app checks the arguments against the schema and decides whether this call is allowed. Never trust model output blindly.',json:{check:'arguments match schema?',city:'string ✓',allowed:true}},
+  {f:'app',t:'tool',l:'get_weather("Bangkok")',k:'app',hint:'Your app actually calls the tool (an API, a database, a function).',json:{run:'get_weather',args:{city:'Bangkok'}}},
+  {f:'tool',t:'app',l:'result: 33°C, cloudy',k:'tool',hint:'The tool returns data to your app.',json:{temp_c:33,condition:'Partly cloudy',humidity:68}},
+  {f:'app',t:'llm',l:'tool_result appended',k:'app',hint:'The result is added to messages[] as a <b>tool</b> message tied to the call id, and the whole conversation goes back to the model.',json:{role:'tool',tool_call_id:'call_1',content:{temp_c:33,condition:'Partly cloudy',humidity:68}},msg:['tool','result for call_1: <code>33°C, partly cloudy</code>']},
+  {f:'llm',t:'app',l:'final answer (text)',k:'llm',hint:'Now the model has what it needs and writes a normal answer. stop_reason is end_turn, so the loop ends.',json:{role:'assistant',content:'It is 33°C and partly cloudy in Bangkok right now.',stop_reason:'end_turn'},msg:['assistant','It is 33°C and partly cloudy in Bangkok right now.']},
+  {f:'app',t:'user',l:'show answer',k:'user',hint:'Your app shows the answer to the user.',json:{display:'It is 33°C and partly cloudy in Bangkok right now.'}}
+ ]},
+ {name:'Calculator (exact math)',q:'What is 15% VAT on 2,490 baht?',sub:'tools beat guessing',tools:[T.weather,T.calc],steps:[
+  {f:'user',t:'app',l:'user question',k:'user',hint:'LLMs can slip on arithmetic, so a calculator tool is more reliable.',json:{role:'user',content:'What is 15% VAT on 2,490 baht?'},msg:['user','What is 15% VAT on 2,490 baht?']},
+  {f:'app',t:'llm',l:'messages + tools[]',k:'app',hint:'Same request: messages plus the tool schemas.',json:{messages:'[user]',tools:'[get_weather, calculator]'}},
+  {f:'llm',t:'app',l:'tool_call: calculator',k:'llm',hint:'The model picks <b>calculator</b>, not get_weather, and writes the expression as the argument.',json:ASSIST([call('call_1','calculator',{expression:'2490 * 0.15'})]),msg:['assistant','tool_call → <code>calculator({expression:"2490 * 0.15"})</code>']},
+  {f:'app',t:'tool',l:'calculator("2490*0.15")',k:'app',hint:'The app evaluates the expression safely (never with a raw eval of model text).',json:{run:'calculator',args:{expression:'2490 * 0.15'}}},
+  {f:'tool',t:'app',l:'result: 373.5',k:'tool',hint:'Exact result from real code.',json:{result:373.5}},
+  {f:'app',t:'llm',l:'tool_result appended',k:'app',hint:'Result goes back to the model.',json:{role:'tool',tool_call_id:'call_1',content:'373.5'},msg:['tool','result for call_1: <code>373.5</code>']},
+  {f:'llm',t:'app',l:'final answer',k:'llm',hint:'The model explains the number in natural language.',json:{role:'assistant',content:'VAT at 15% on 2,490 baht is 373.50 baht (total 2,863.50 baht).',stop_reason:'end_turn'},msg:['assistant','VAT at 15% on 2,490 baht is 373.50 baht (total 2,863.50).']},
+  {f:'app',t:'user',l:'show answer',k:'user',hint:'Done.',json:{display:'VAT is 373.50 baht (total 2,863.50 baht).'}}
+ ]},
+ {name:'Parallel tool calls',q:'Compare the weather in Bangkok and Chiang Mai',sub:'two calls in one turn',tools:[T.weather,T.calc],steps:[
+  {f:'user',t:'app',l:'user question',k:'user',hint:'This needs two independent lookups.',json:{role:'user',content:'Compare the weather in Bangkok and Chiang Mai'},msg:['user','Compare the weather in Bangkok and Chiang Mai']},
+  {f:'app',t:'llm',l:'messages + tools[]',k:'app',hint:'Request with tool schemas.',json:{messages:'[user]',tools:'[get_weather, calculator]'}},
+  {f:'llm',t:'app',l:'2 tool_calls in one reply',k:'llm',hint:'The model can return <b>several tool calls in one turn</b> when they do not depend on each other. Each has its own id.',json:ASSIST([call('call_1','get_weather',{city:'Bangkok'}),call('call_2','get_weather',{city:'Chiang Mai'})]),msg:['assistant','tool_calls → <code>get_weather(Bangkok)</code>, <code>get_weather(Chiang Mai)</code>']},
+  {f:'app',t:'tool',l:'call_1 get_weather(Bangkok)',k:'app',hint:'Your app can run them at the same time.',json:{run:'get_weather',args:{city:'Bangkok'},id:'call_1'}},
+  {f:'app',t:'tool',l:'call_2 get_weather(Chiang Mai)',k:'app',hint:'Second call, in parallel.',json:{run:'get_weather',args:{city:'Chiang Mai'},id:'call_2'}},
+  {f:'tool',t:'app',l:'both results',k:'tool',hint:'Both results come back.',json:[{id:'call_1',temp_c:33,condition:'Partly cloudy'},{id:'call_2',temp_c:27,condition:'Light rain'}]},
+  {f:'app',t:'llm',l:'2 tool_results appended',k:'app',hint:'One tool message per call id is appended, then the conversation goes back.',json:[{role:'tool',tool_call_id:'call_1',content:'33°C, partly cloudy'},{role:'tool',tool_call_id:'call_2',content:'27°C, light rain'}],msg:['tool','call_1: <code>33°C, partly cloudy</code><br>call_2: <code>27°C, light rain</code>']},
+  {f:'llm',t:'app',l:'final answer',k:'llm',hint:'The model compares both.',json:{role:'assistant',content:'Bangkok is hotter (33°C, partly cloudy) while Chiang Mai is cooler (27°C) with light rain.',stop_reason:'end_turn'},msg:['assistant','Bangkok is hotter (33°C) ; Chiang Mai is cooler (27°C) with light rain.']},
+  {f:'app',t:'user',l:'show answer',k:'user',hint:'Done.',json:{display:'Bangkok is hotter ...; Chiang Mai is cooler ...'}}
+ ]},
+ {name:'Tool error + retry',q:'Convert 100 dollars to Thai baht',sub:'bad arguments, model self-corrects',tools:[T.fx,T.calc],steps:[
+  {f:'user',t:'app',l:'user question',k:'user',hint:'The user writes the amount in words.',json:{role:'user',content:'Convert 100 dollars to Thai baht'},msg:['user','Convert 100 dollars to Thai baht']},
+  {f:'app',t:'llm',l:'messages + tools[]',k:'app',hint:'Request with tool schemas.',json:{messages:'[user]',tools:'[convert_currency, calculator]'}},
+  {f:'llm',t:'app',l:'tool_call (bad args)',k:'llm',hint:'The model makes a mistake: amount should be a number and currencies should be codes.',json:ASSIST([call('call_1','convert_currency',{amount:'100 dollars',from:'dollars',to:'baht'})]),msg:['assistant','tool_call → <code>convert_currency({amount:"100 dollars",...})</code>']},
+  {f:'app',t:'app',l:'validate → FAIL',k:'bad',hint:'Schema validation catches it before anything runs.',json:{check:'amount must be number',got:'100 dollars',valid:false}},
+  {f:'app',t:'llm',l:'tool_result (is_error)',k:'bad',hint:'Instead of crashing, the app returns the <b>error as a tool result</b> so the model can read it and try again.',json:{role:'tool',tool_call_id:'call_1',is_error:true,content:'invalid arguments: amount must be a number, from/to must be ISO codes (USD, THB)'},msg:['tool','<b style="color:#c0392b">error</b>: amount must be a number; use ISO codes']},
+  {f:'llm',t:'app',l:'tool_call (fixed)',k:'llm',hint:'The model reads the error and corrects the call.',json:ASSIST([call('call_2','convert_currency',{amount:100,from:'USD',to:'THB'})]),msg:['assistant','tool_call → <code>convert_currency({amount:100,from:"USD",to:"THB"})</code>']},
+  {f:'app',t:'tool',l:'convert_currency(100,USD,THB)',k:'app',hint:'Valid this time, so the app runs it.',json:{run:'convert_currency',args:{amount:100,from:'USD',to:'THB'}}},
+  {f:'tool',t:'app',l:'result: 3,550 THB',k:'tool',hint:'Tool result.',json:{amount:3550,currency:'THB',rate:35.5}},
+  {f:'app',t:'llm',l:'tool_result appended',k:'app',hint:'Back to the model.',json:{role:'tool',tool_call_id:'call_2',content:{amount:3550,currency:'THB'}},msg:['tool','result for call_2: <code>3,550 THB</code>']},
+  {f:'llm',t:'app',l:'final answer',k:'llm',hint:'Final answer.',json:{role:'assistant',content:'100 USD is about 3,550 THB (rate 35.5).',stop_reason:'end_turn'},msg:['assistant','100 USD is about 3,550 THB (rate 35.5).']},
+  {f:'app',t:'user',l:'show answer',k:'user',hint:'Done. Always return tool errors to the model, with a retry limit.',json:{display:'100 USD ≈ 3,550 THB'}}
+ ]},
+ {name:'No tool needed',q:'What is a token in an LLM?',sub:'model answers directly',tools:[T.weather,T.calc],steps:[
+  {f:'user',t:'app',l:'user question',k:'user',hint:'A general knowledge question.',json:{role:'user',content:'What is a token in an LLM?'},msg:['user','What is a token in an LLM?']},
+  {f:'app',t:'llm',l:'messages + tools[]',k:'app',hint:'The tools are offered, but with tool_choice = auto the model may ignore them.',json:{messages:'[user]',tools:'[get_weather, calculator]',tool_choice:'auto'}},
+  {f:'llm',t:'app',l:'final answer (no call)',k:'llm',hint:'No tool fits this question, so the model answers directly. The loop ends after one round trip.',json:{role:'assistant',content:'A token is a small piece of text (a word, part of a word, or a symbol) that the model reads and writes.',stop_reason:'end_turn'},msg:['assistant','A token is a small piece of text that the model reads and writes.']},
+  {f:'app',t:'user',l:'show answer',k:'user',hint:'Tool use is optional: the model decides when to use it.',json:{display:'A token is a small piece of text ...'}}
+ ]}
+];
+const LANES=[{id:'user',n:'User',x:90},{id:'app',n:'Your app',x:290},{id:'llm',n:'LLM',x:490},{id:'tool',n:'Tool / API',x:690}];
+const KC={user:'#111',app:'#666',llm:'#E35205',tool:'#2e7d32',bad:'#c0392b'};
+let si=0, cur=-1, timer=null, animNew=false;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function hl(obj){
+  return esc(JSON.stringify(obj,null,2)).replace(/"([^"]+)":/g,'<span class="k">"$1"</span>:').replace(/: "([^"]*)"/g,': <span class="s">"$1"</span>').replace(/: (-?\d+\.?\d*|true|false)/g,': <span class="n">$1</span>');
+}
+function lx(id){ return LANES.find(l=>l.id===id).x; }
+function render(){
+  const sc=SCEN[si], n=sc.steps.length;
+  $('cnt').textContent = cur<0 ? 'step 0 / '+n : 'step '+(cur+1)+' / '+n;
+  $('prev').disabled = cur<0; $('next').disabled = cur>=n-1;
+  $('hint').innerHTML = cur<0 ? 'Press <b>Next ▶</b> to start. Question: “'+esc(sc.q)+'”' : sc.steps[cur].hint;
+  $('tools').innerHTML = sc.tools.map(t=>'<div class="tool"><b>'+t.name+'</b> <span>— '+t.desc+'</span></div>').join('');
+  // svg
+  const H=70+n*50+20; const svg=$('svg'); svg.setAttribute('viewBox','0 0 780 '+H);
+  let h='<defs>'+Object.keys(KC).map(k=>'<marker id="a-'+k+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="'+KC[k]+'"/></marker>').join('')+'</defs>';
+  LANES.forEach(l=>{ h+='<line x1="'+l.x+'" y1="46" x2="'+l.x+'" y2="'+(H-8)+'" stroke="#d0d0d0" stroke-dasharray="4 4"/>'+
+    '<rect x="'+(l.x-62)+'" y="10" width="124" height="30" rx="8" fill="'+(l.id==='llm'?'#fdeee5':'#f5f5f5')+'" stroke="'+(l.id==='llm'?'#E35205':'#bbb')+'"/><text x="'+l.x+'" y="30" text-anchor="middle" font-size="16" font-weight="700" fill="#111">'+l.n+'</text>'; });
+  sc.steps.forEach((s,i)=>{
+    if(i>cur) return; const y=70+i*50, c=KC[s.k], now=i===cur, op=now?1:.55;
+    const x1=lx(s.f), x2=lx(s.t);
+    h+='<g opacity="'+op+'">';
+    if(s.f===s.t){
+      h+='<path d="M'+x1+','+y+' h42 v22 h-42" fill="none" stroke="'+c+'" stroke-width="'+(now?2.4:1.6)+'" marker-end="url(#a-'+s.k+')"/><text x="'+(x1+50)+'" y="'+(y+15)+'" font-size="15" fill="'+c+'" font-weight="'+(now?700:500)+'">'+esc(s.l)+'</text>';
+    } else {
+      const d=x2>x1?1:-1, mid=(x1+x2)/2;
+      h+='<line x1="'+(x1+d*3)+'" y1="'+(y+12)+'" x2="'+(x2-d*3)+'" y2="'+(y+12)+'" stroke="'+c+'" stroke-width="'+(now?2.6:1.6)+'" marker-end="url(#a-'+s.k+')"/>'+
+         '<text x="'+mid+'" y="'+(y+5)+'" text-anchor="middle" font-size="15" fill="'+c+'" font-weight="'+(now?700:500)+'">'+esc(s.l)+'</text>';
+    }
+    h+='</g>';
+    if(now){ h+='<circle cx="'+x1+'" cy="'+(y+12)+'" r="5" fill="'+c+'"><animate attributeName="cx" from="'+x1+'" to="'+x2+'" dur="0.9s" fill="freeze"/></circle>'; }
+  });
+  svg.innerHTML=h;
+  const ROLE={user:'user',app:'app',llm:'llm',tool:'tool',bad:'bad'};
+  let h2='', c=0; sc.steps.forEach((s2,i)=>{ if(i>cur) return; c++;
+    const role = s2.k==='bad'?'bad':s2.f; const body = typeof s2.json==='string'?s2.json:JSON.stringify(s2.json,null,2);
+    const nm={user:'User',app:'App',llm:'LLM',tool:'Tool'};
+    h2+='<div class="msg r-'+role+(i===cur&&animNew?' new':'')+'"><div class="mh"><span class="badge">'+(s2.k==='bad'?'error':role)+'</span><span class="head">'+nm[s2.f]+(s2.f===s2.t?' (internal)':' → '+nm[s2.t])+' · '+esc(s2.l)+'</span><span class="n">#'+c+'</span></div><div class="mb">'+esc(body)+'</div></div>'; });
+  $('stack').innerHTML = h2 || '<div class="empty">Press Next to start. Every message in the flow is stacked here.</div>';
+  $('mcount').textContent = c+' message'+(c===1?'':'s'); $('stack').scrollTop=$('stack').scrollHeight;
+}
+function build(){
+  $('scn').innerHTML = SCEN.map((s,i)=>'<button class="qbtn'+(i===si?' on':'')+'" data-i="'+i+'">'+esc(s.q)+'<small>'+esc(s.name)+' · '+esc(s.sub)+'</small></button>').join('');
+  $('scn').querySelectorAll('button').forEach(b=>b.onclick=()=>{ stop(); si=+b.dataset.i; cur=-1; build(); render(); });
+}
+function stop(){ clearInterval(timer); timer=null; $('play').textContent='Auto play'; }
+$('next').onclick=()=>{ stop(); if(cur<SCEN[si].steps.length-1){ cur++; animNew=true; render(); } };
+$('prev').onclick=()=>{ stop(); if(cur>=0){ cur--; animNew=false; render(); } };
+$('reset').onclick=()=>{ stop(); cur=-1; render(); };
+$('play').onclick=()=>{ if(timer){ stop(); return; } if(cur>=SCEN[si].steps.length-1) cur=-1; $('play').textContent='Pause'; timer=setInterval(()=>{ if(cur>=SCEN[si].steps.length-1){ stop(); return; } cur++; animNew=true; render(); },1800); };
+build(); render();
+})();
+</script>
+</body>
+</html>
