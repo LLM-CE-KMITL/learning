@@ -1,0 +1,108 @@
+# agent.md — Working notes for LLM Learning Hub
+
+Guidance for any AI agent (or human) continuing work on this repository. Read this before editing.
+
+## 1. What this repo is
+
+**LLM Learning Hub** is a collection of **single-file, interactive HTML visualizations** that teach ML / DL / LLM concepts. It is a static site (GitHub Pages) with no build step and no backend.
+
+- Site: `https://llm-ce-kmitl.github.io/learning/`
+- Owner: Rathachai Chawuthai, SAIG Lab, KMITL CE. The user writes in **Thai**; reply in Thai unless asked otherwise. Page content (UI text, comments, docs) is **English**.
+- Nothing calls a real API. Everything is simulated in the browser.
+
+## 2. Layout
+
+```
+ml/          linear.html, mlp.html, activations.html
+dl/          rnn.html, dqn.html
+seq2seq/     rnn.html
+token/       cbow.html (Word2Vec CBOW), bpe.html (BPE tokenizer)
+transformer/ text-gen.html (next-word generation), line-gen.html
+agent/       rag.html, tooluse.html, plan.html, react.html
+assets/      site.js, site.css, logo.svg, favicon.svg
+images/      README screenshots
+README.md    public index of all pages
+```
+
+Folder names have **no `-viz` suffix**. (Old names such as `ml-viz`, `word2vec-viz` were renamed; do not recreate them.)
+
+## 3. Page conventions (every page must follow)
+
+1. **One self-contained `.html` file**: inline `<style>` and `<script>`, vanilla JS, SVG/Canvas. No frameworks, no bundler, no CDN dependencies.
+2. Required `<head>` pieces (paths are relative to the page's folder):
+   ```html
+   <html lang="en" data-theme="light">
+   <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+   <link rel="stylesheet" href="../assets/site.css">
+   <script src="../assets/site.js"></script>
+   ```
+3. **Do not hand-write a header or footer.** `assets/site.js` injects the shared header (logo 52×28, "LLM Learning Hub / section / page", Home, GitHub) and footer. It cancels the page's body padding so both span edge to edge. Never add a second footer.
+4. **Register every new page** in the `PAGES` map in `assets/site.js` (key = last two path segments without `.html`, value = `[section, page title]`) and add a line to `README.md` under the right section.
+5. **Responsive**: use `minmax(0, 1fr)` grids and `min-width:0` on grid children to avoid overflow; collapse to one column under ~1000 px.
+
+## 4. Visual design
+
+Brand palette (light theme everywhere):
+
+| Role | Value |
+|---|---|
+| Brand orange (accents, primary buttons, highlights) | `#E35205` |
+| Page background | `#ffffff` |
+| Panels / "smoke gray" | `#f5f5f5`, borders `#dcdcdc` |
+| Text / dim text | `#111` / `#666` |
+| Header | black `#000` with 3 px orange bottom border |
+| Footer | gray `#666666`, white text, one centered line |
+
+Other conventions: orange tint `#fdeee5` for hint boxes; mono font for numbers; blue `#1f5fbf` is used for the "final vector h" in the transformer page. Keep fonts, spacing and control styles consistent with existing pages. Reuse the existing patterns: left column = scenarios/examples, center = live diagram, right = **message stack** (see `agent/react.html`).
+
+## 5. Page notes
+
+- **`agent/react.html`**: 900×710 SVG. Nodes: ui → intent → memory → ReAct → MCP client → MCP server → tools, plus transient dashed lines to LLM/Embedding with animated packets. Intent labels: `in_scope | out_scope | llm_only | need_more_detail`. Memory clears on topic shift. A loop guard blocks repeated tool+args. 8 scenarios. The step controls sit at the top of the center column.
+- **`agent/rag.html`**: 12 pre-embedded chunks, 5 questions, steps embed → search → top-k → augment → generate, with a pulsing query ripple.
+- **`agent/tooluse.html`**: sequence diagram (User / App / LLM / Tool) built step by step, message stack on the right. Stresses that the model only *asks* for a call; the app runs it. Scenarios include parallel calls and an error + retry.
+- **`agent/plan.html`**: plan-and-execute. SVG nodes (User, Planner, Executor, Tools, Results store, LLM) with packets, a dependency graph of steps, a results store, and a message stack. Scenarios include a failure that triggers a re-plan. Do not add memory/intent here (explicitly excluded).
+- **`token/bpe.html`**: Byte-Pair Encoding only (no embeddings). `▁` marks a space and is part of tokens. Panels: corpus, merges (with *target vocabulary size*), final vocabulary with ids, all tokens, corpus as colored token blocks, tokenizer for any text (unseen characters become `<unk>`). 13 presets including numbers.
+- **`transformer/text-gen.html`** (next-word generation) — see section 6.
+
+## 6. `transformer/text-gen.html` model (easy to break)
+
+A tiny **hand-made** model, not a trained LLM. Be honest about that in the UI.
+
+- 15 tokens placed by polar angle and nearly equal length (2.30–2.36): `a`(0°), adjectives (52–102°), nouns (130–160°), verbs (204–231°), `.`(288°). Going around the circle follows sentence order. **Do not show word-type names or colors** (the user removed them); tokens are neutral gray, the chosen token is orange.
+- Pipeline: `x = e + p(i)` (position embedding: length 0.3, +15° per position) → previous-word attention (`exp(-3·distance)`) → context `c = Σ w·x` → **`h = W·c`** with `W` = 72° rotation → score = **`h · e` (dot product only)** → softmax with temperature.
+- UI shows only **h** (blue) and the chosen token's vector (dashed dark line). `c` and `W` appear only in "Under the hood".
+- "Next word" animation order: (1) position shift (originals fade, dark numbered circles appear), (2) thin dashed lines from earlier words pull h (opacity = attention, thin lines), (3) h moves **from its previous position** to the new one, (4) the chosen token's vector stretches, (5) the word is revealed.
+- Tuning is fragile: changing angles, lengths, `KAPPA`, PE size, or W can produce ungrammatical text (`eats talks`, missing `a`). After any change, simulate many sampled sentences and check grammar. Large length differences make the dot product disagree with the smallest angle; keep lengths close.
+
+## 7. Verification workflow
+
+No test suite. Verify by running pages:
+
+1. **Syntax check** the inline script:
+   ```bash
+   python3 - <<'EOF'
+   s=open('path/page.html').read()
+   open('/tmp/chk.js','w').write(s[s.index('<script>')+8:s.rindex('</script>')])
+   EOF
+   node --check /tmp/chk.js
+   ```
+   (Pages with `<script src=...>` in the head: slice the last inline `<script>` block.)
+2. **Drive the page** with Playwright for Python (`python3 -I`, `chromium.launch(channel="chrome")`) over `file://` URLs: click through every scenario/preset, collect `pageerror` events, take screenshots, and read them.
+3. A local HTTP server (`python3 -m http.server`) may be denied by the harness; `file://` works for everything here.
+4. `timeout` does not exist on macOS; do not use it. Do not run commands that wait on stdin.
+5. For layout bugs, screenshot at ~1300 px wide and check for overflow.
+
+## 8. Working agreements
+
+- **Deliver into the main directory**: `/Users/rathachai/Desktop/RC Projects/llm-learning`. Edit in the worktree, then **copy with `cp`** (a hook blocks Write/Edit directly into the main path). Verify with `cmp` when it matters.
+- **Do not commit or push** unless the user asks.
+- Keep the change scoped to what was asked; keep other pages untouched. Updating `site.js` / `README.md` for a new or renamed page is part of the task.
+- Prefer small, verifiable edits with Python string replacement, and re-run the syntax check after each. macOS `sed -i` needs a backup-suffix argument; use Python instead.
+- Be honest in summaries: say what was tested and what was not (for example, animation timing cannot be judged from still screenshots).
+- No real network/API calls from any page. No external assets.
+
+## 9. Ideas the user has not asked for yet (do not do unprompted)
+
+- Move the removed matrix-heavy "Signal Lab" text-gen view into its own page (it exists in git history).
+- Add more agent pages (for example multi-agent, reflection).
+- Make bars and ranking tables sortable.
