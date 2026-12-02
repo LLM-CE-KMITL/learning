@@ -81,6 +81,7 @@
       <div class="btns">
         <button class="b" id="next">Next step ▸</button>
         <button class="b alt" id="play">▶ Auto play</button>
+        <button class="b alt" id="all">⏭ Run to end</button>
         <button class="b alt" id="reset">Reset</button>
       </div>
       <div class="cap" id="cap"></div>
@@ -93,6 +94,7 @@ const $=id=>document.getElementById(id);
 const E={hello:[.8,.2,-.3],i:[.6,-.5,.1],love:[-.2,.9,.4],you:[.5,-.4,-.6],the:[.1,.2,0],cat:[-.7,.3,.6],sleeps:[.2,-.8,.5],
  she:[.4,.6,-.5],eats:[-.5,-.3,.8],a:[0,.1,.1],big:[.9,.4,.2],apple:[-.4,.7,-.3],we:[.7,-.2,-.4],read:[-.6,.5,.3],books:[.3,-.7,.6],
  every:[.1,.3,-.7],day:[-.3,0,.9],to:[0,-.1,.2],eat:[-.5,-.2,.7],spicy:[.8,-.6,.1],food:[-.1,.6,-.5]};
+const GLOSS={'こんにちは':'hello','私は':'I','あなたが':'you','好きです':'love','猫は':'the cat','寝ます':'sleeps','彼女は':'she','大きい':'big','りんごを':'apple','食べます':'eats','私たちは':'we','毎日':'every day','本を':'books','読みます':'read','辛い':'spicy','食べ物を':'food','食べるのが':'to eat'};
 const PAIRS={
  hello:{en:'hello',ja:['こんにちは']},
  love:{en:'i love you',ja:['私は','あなたが','好きです']},
@@ -125,7 +127,7 @@ const spd=()=>+$('spd').value;
 $('mats').textContent='ENCODER\nWx = '+Wx.map(r=>fv(r)).join('\n     ')+'\nWh = '+Wh.map(r=>fv(r)).join('\n     ')+'\nb  = '+fv(B)+'\n\nDECODER  s_j = tanh(Ux·y_(j-1) + Us·s_(j-1) + b)\ns₀ = c,  y₀ = ‹sos›,  y = vector of the previous Japanese word\nUx = '+Ux.map(r=>fv(r)).join('\n     ')+'\nUs = '+Us.map(r=>fv(r)).join('\n     ')+'\nb  = '+fv(B2);
 
 let rows=[],L=0,T=0,events=[],pos=0,phase=0,pk=null,busy=false,playing=false,gen=0,curPreset=2;
-const LM=70,CW=96,RH=326,TOP=28;
+const LM=70,CW=96,RH=340,TOP=28;
 
 let curKeys=['love'];
 function build(){
@@ -233,6 +235,7 @@ function draw(){
           s+=chip(x-36,dby+50,demb(d.out),{stroke:'#999',gray:last})+`<text x="${x+40}" y="${dby+63}" font-size="9" fill="#666">y</text>`;
           s+=`<line x1="${x}" y1="${dby+69}" x2="${x}" y2="${dby+75}" stroke="#999"/>`;
           s+=`<rect x="${x-40}" y="${dby+76}" width="80" height="22" rx="11" fill="${last?'#eee':'#fdeee5'}" stroke="${last?'#999':'#E35205'}"/><text x="${x}" y="${dby+91}" text-anchor="middle" font-size="11" font-weight="600" fill="${last?'#777':'#111'}">${d.out}</text>`;
+          s+=`<text x="${x}" y="${dby+112}" text-anchor="middle" font-size="9.5" font-style="italic" fill="#aaa">${GLOSS[d.out]?'('+GLOSS[d.out]+')':''}</text>`;
         }
       });
     }
@@ -323,6 +326,7 @@ async function play(){
   window.marks=()=>[...$('presets').children].forEach((b,i)=>b.classList.toggle('on',i===curPreset));
   $('next').onclick=()=>{playing=false;$('play').textContent='▶ Auto play';next()};
   $('play').onclick=play;
+  $('all').onclick=()=>{gen++;busy=false;playing=false;$('play').textContent='▶ Auto play';pk=null;phase=0;pos=events.length;draw();cap('Done. Each decoder step reads the previous word and the previous hidden state s, and ends when it emits ‹eos›.')};
   $('reset').onclick=build;
   curKeys=PRESETS[curPreset].k;marks();build();
 })();

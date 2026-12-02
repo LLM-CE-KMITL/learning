@@ -34,6 +34,7 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 - [**RNN**](https://llm-ce-kmitl.github.io/learning/dl/rnn.html) — See how recurrent networks process sequences
 - [**Seq2Seq**](https://llm-ce-kmitl.github.io/learning/seq2seq/rnn.html) — Explore encoder-decoder sequence modeling
 - [**Seq2Seq Translation**](https://llm-ce-kmitl.github.io/learning/seq2seq/mtrans.html) — RNN encoder passing hidden states for English→Japanese translation, with unequal input lengths and padding
+- [**Seq2Seq Attention**](https://llm-ce-kmitl.github.io/learning/seq2seq/mtrans-attn.html) — Same translation model with attention: each decoder step weights all encoder hidden states
 - [**DQN**](https://llm-ce-kmitl.github.io/learning/dl/dqn.html) — Demonstrate deep reinforcement learning through a game
 
 

@@ -12,6 +12,7 @@
     'dl/rnn':['Deep Learning','RNN'],
     'seq2seq/rnn':['Deep Learning','Seq2Seq'],
     'seq2seq/mtrans':['Deep Learning','Seq2Seq Translation'],
+    'seq2seq/mtrans-attn':['Deep Learning','Seq2Seq Attention'],
     'dl/dqn':['Deep Learning','DQN'],
     'token/cbow':['Language Models','Word2Vec (CBOW)'],
     'token/bpe':['Language Models','BPE Tokenizer'],
