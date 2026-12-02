@@ -2,17 +2,17 @@
 (function(){
   var HUB='https://llm-ce-kmitl.github.io/learning/';
   var PAGES={
-    'ml-viz/linear':['Machine Learning','Linear Regression'],
-    'ml-viz/mlp':['Machine Learning','Multilayer Perceptron'],
-    'ml-viz/activations':['Machine Learning','Activation Functions'],
-    'agent-viz/rag':['Agents','RAG'],
-    'agent-viz/react':['Agents','ReAct Agent'],
-    'dl-viz/rnn':['Deep Learning','RNN'],
-    'seq2seq-viz/rnn':['Deep Learning','Seq2Seq'],
-    'dl-viz/dqn':['Deep Learning','DQN'],
-    'word2vec-viz/cbow':['Language Models','Word2Vec (CBOW)'],
-    'transformer-viz/text-gen':['Language Models','Transformer (Text)'],
-    'transformer-viz/line-gen':['Language Models','Transformer (Line)']
+    'ml/linear':['Machine Learning','Linear Regression'],
+    'ml/mlp':['Machine Learning','Multilayer Perceptron'],
+    'ml/activations':['Machine Learning','Activation Functions'],
+    'agent/rag':['Agents','RAG'],
+    'agent/react':['Agents','ReAct Agent'],
+    'dl/rnn':['Deep Learning','RNN'],
+    'seq2seq/rnn':['Deep Learning','Seq2Seq'],
+    'dl/dqn':['Deep Learning','DQN'],
+    'token/cbow':['Language Models','Word2Vec (CBOW)'],
+    'transformer/text-gen':['Language Models','Transformer (Text)'],
+    'transformer/line-gen':['Language Models','Transformer (Line)']
   };
   var m=location.pathname.match(/([^\/]+\/[^\/]+?)(?:\.html)?$/);
   var info=(m&&PAGES[m[1]])||['',document.title];

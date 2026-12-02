@@ -25,27 +25,27 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 
 ## Machine Learning
 
-- [**Linear Regression**](https://llm-ce-kmitl.github.io/learning/ml-viz/linear.html) — Watch a model fit a line to data in real time
-- [**Multilayer Perceptron**](https://llm-ce-kmitl.github.io/learning/ml-viz/mlp.html) — Explore how neurons and layers combine to learn
-- [**Activation Functions**](https://llm-ce-kmitl.github.io/learning/ml-viz/activations.html) — Visualize ReLU, Sigmoid, Tanh and more
+- [**Linear Regression**](https://llm-ce-kmitl.github.io/learning/ml/linear.html) — Watch a model fit a line to data in real time
+- [**Multilayer Perceptron**](https://llm-ce-kmitl.github.io/learning/ml/mlp.html) — Explore how neurons and layers combine to learn
+- [**Activation Functions**](https://llm-ce-kmitl.github.io/learning/ml/activations.html) — Visualize ReLU, Sigmoid, Tanh and more
 
 ## Deep Learning
 
-- [**RNN**](https://llm-ce-kmitl.github.io/learning/dl-viz/rnn.html) — See how recurrent networks process sequences
-- [**Seq2Seq**](https://llm-ce-kmitl.github.io/learning/seq2seq-viz/rnn.html) — Explore encoder-decoder sequence modeling
-- [**DQN**](https://llm-ce-kmitl.github.io/learning/dl-viz/dqn.html) — Demonstrate deep reinforcement learning through a game
+- [**RNN**](https://llm-ce-kmitl.github.io/learning/dl/rnn.html) — See how recurrent networks process sequences
+- [**Seq2Seq**](https://llm-ce-kmitl.github.io/learning/seq2seq/rnn.html) — Explore encoder-decoder sequence modeling
+- [**DQN**](https://llm-ce-kmitl.github.io/learning/dl/dqn.html) — Demonstrate deep reinforcement learning through a game
 
 
 ## Language Models
 
-- [**Word2Vec (CBOW)**](https://llm-ce-kmitl.github.io/learning/word2vec-viz/cbow.html) — Understand how words become vectors
-- [**Transformer (Text)**](https://llm-ce-kmitl.github.io/learning/transformer-viz/text-gen.html) — Step through text generation, token by token
-- [**Transformer (Line)**](https://llm-ce-kmitl.github.io/learning/transformer-viz/line-gen.html) — Visualize transformer attention on sequences
+- [**Word2Vec (CBOW)**](https://llm-ce-kmitl.github.io/learning/token/cbow.html) — Understand how words become vectors
+- [**Transformer (Text)**](https://llm-ce-kmitl.github.io/learning/transformer/text-gen.html) — Step through text generation, token by token
+- [**Transformer (Line)**](https://llm-ce-kmitl.github.io/learning/transformer/line-gen.html) — Visualize transformer attention on sequences
 
 ## Agents
 
-- [**RAG**](https://llm-ce-kmitl.github.io/learning/agent-viz/rag.html) — Follow retrieval-augmented generation: embed, search, top-k, augment, generate
-- [**ReAct Agent**](https://llm-ce-kmitl.github.io/learning/agent-viz/react.html) — Watch an agent with intent, memory, loop guard and MCP tools think and act step by step
+- [**RAG**](https://llm-ce-kmitl.github.io/learning/agent/rag.html) — Follow retrieval-augmented generation: embed, search, top-k, augment, generate
+- [**ReAct Agent**](https://llm-ce-kmitl.github.io/learning/agent/react.html) — Watch an agent with intent, memory, loop guard and MCP tools think and act step by step
 
 ---
 
