@@ -1,0 +1,52 @@
+/* Injects the same header and footer into every page. Edit here to change all pages. */
+(function(){
+  var HUB='https://llm-ce-kmitl.github.io/learning/';
+  var PAGES={
+    'ml-viz/linear':['Machine Learning','Linear Regression'],
+    'ml-viz/mlp':['Machine Learning','Multilayer Perceptron'],
+    'ml-viz/activations':['Machine Learning','Activation Functions'],
+    'dl-viz/rnn':['Deep Learning','RNN'],
+    'seq2seq-viz/rnn':['Deep Learning','Seq2Seq'],
+    'dl-viz/dqn':['Deep Learning','DQN'],
+    'word2vec-viz/cbow':['Language Models','Word2Vec (CBOW)'],
+    'transformer-viz/text-gen':['Language Models','Transformer (Text)'],
+    'transformer-viz/line-gen':['Language Models','Transformer (Line)']
+  };
+  var m=location.pathname.match(/([^\/]+\/[^\/]+?)(?:\.html)?$/);
+  var info=(m&&PAGES[m[1]])||['',document.title];
+  var base=(document.currentScript&&document.currentScript.src||'').replace(/site\.js.*$/,'');
+  var logo=base+'logo.svg';
+
+  function el(html){var d=document.createElement('div');d.innerHTML=html.trim();return d.firstChild;}
+  var header=el(
+    '<header class="site-header">'+
+      '<a class="sh-logo" href="'+HUB+'"><img src="'+logo+'" alt="Rathachai logo"></a>'+
+      '<div class="sh-title"><a class="sh-hub" href="'+HUB+'">LLM Learning Hub</a>'+
+        (info[0]?'<span class="sh-sep">/</span><span class="sh-section">'+info[0]+'</span>':'')+
+        '<span class="sh-sep">/</span><span class="sh-page">'+info[1]+'</span></div>'+
+      '<nav class="sh-nav"><a href="'+HUB+'">Home</a>'+
+        '<a href="https://github.com/LLM-CE-KMITL/learning">GitHub</a></nav>'+
+    '</header>');
+  var footer=el(
+    '<footer class="site-footer">'+
+      '<a href="https://rathachai.creatier.pro/">Rathachai Chawuthai</a>'+
+      '<span class="sf-sep">&middot;</span>'+
+      '<a href="https://github.com/SAIG-KMITL">SAIG Lab</a>'+
+      '<span class="sf-sep">&middot;</span>'+
+      '<a href="https://www.ce.kmitl.ac.th/">KMITL CE</a>'+
+      '<span class="sf-sep">&middot;</span>'+
+      '<span>Powered by Claude</span>'+
+    '</footer>');
+
+  function mount(){
+    var b=document.body, cs=getComputedStyle(b);
+    var pt=parseFloat(cs.paddingTop)||0, pr=parseFloat(cs.paddingRight)||0,
+        pb=parseFloat(cs.paddingBottom)||0, pl=parseFloat(cs.paddingLeft)||0;
+    // cancel the page's own body padding so header/footer span edge to edge identically
+    header.style.margin='-'+pt+'px -'+pr+'px 20px -'+pl+'px';
+    footer.style.margin='40px -'+pr+'px -'+pb+'px -'+pl+'px';
+    b.insertBefore(header,b.firstChild);
+    b.appendChild(footer);
+  }
+  if(document.body) mount(); else document.addEventListener('DOMContentLoaded',mount);
+})();

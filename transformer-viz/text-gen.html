@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Transformer Signal Lab</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
 <style>
   :root{
     --bg:#0b0f0e;
@@ -166,8 +169,7 @@
   .probbar-row.top .angleval{color:var(--amber);}
 
   .empty-note{color:var(--ink-dim); font-size:12.5px; text-align:center; padding:30px 0;}
-  footer{text-align:center; color:var(--ink-dim); font-size:11px; padding-top:10px;}
-  .credit{margin-top:8px; font-size:10.5px; color:var(--signal-dim); letter-spacing:0.04em;}
+  .page-note{text-align:center; color:var(--ink-dim); font-size:11px; padding-top:10px;}
 
   @media (max-width: 640px){
     .head-card{min-width:100%;}
@@ -213,10 +215,7 @@
 
   <div id="output"></div>
 
-  <footer>Every weight matrix below is fixed (seeded), so the same prompt always produces the same signal path. Vectors are 2D purely so the whole computation can be plotted and read directly.
-    <div class="credit">by SAIG lab from CE-KMITL · Powered by Claude</div>
-    <div style="padding-top:5px;"><a style="color:#8a93a8;" target="_blank" href="https://github.com/LLM-CE-KMITL/learning/">https://github.com/LLM-CE-KMITL/learning</a> </div>
-  </footer>
+  <div class="page-note">Every weight matrix below is fixed (seeded), so the same prompt always produces the same signal path. Vectors are 2D purely so the whole computation can be plotted and read directly.</div>
 </div>
 
 <script>
