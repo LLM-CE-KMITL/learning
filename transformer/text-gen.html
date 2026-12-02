@@ -49,7 +49,7 @@
   .bar{display:grid;grid-template-columns:110px 1fr 52px;gap:8px;align-items:center;margin:4px 0;font:13px var(--mono)}
   .bar .tr{height:16px;background:#ececec;border-radius:4px;overflow:hidden}
   .bar .fi{display:block;height:100%;background:var(--c)}
-  .bar.a4{grid-template-columns:110px 1fr 52px 52px} .bar.hd{font:11px var(--mono);color:var(--ink-dim);margin-bottom:0} .bar .ag{color:#E35205;text-align:right}
+  .bar.a4{grid-template-columns:100px 1fr 44px 50px 52px} .bar.hd{font:11px var(--mono);color:var(--ink-dim);margin-bottom:0} .bar .ag{color:#E35205;text-align:right}
   .bar.top .nm{font-weight:700;color:var(--signal)} .bar .v{text-align:right;color:var(--ink-dim)}
   .bar .nm small{font-size:10px;color:var(--c);margin-left:4px;text-transform:uppercase}
   .predict{background:#fff;border:2px solid var(--signal);border-radius:10px;padding:10px 14px;font-size:15px;margin-top:10px}
@@ -63,7 +63,7 @@
 <body>
 <div class="wrap">
   <h1>Next-Word <span>Generation Lab</span></h1>
-  <div class="subtitle">A language model writes by <b>predicting one next word at a time</b>. Every word (token) is a <b>vector</b> of 2 numbers. The transformer reads the sentence so far and outputs one <b>final vector h</b>. To choose the next word, we <b>compare h with the vector of every token</b>: the token with the largest <b>dot product</b> wins: it points in nearly the same direction as h (small angle) and its vector is long enough. It is a tiny hand-made model, small enough to read every number.</div>
+  <div class="subtitle">A language model writes by <b>predicting one next word at a time</b>. Every word (token) is a <b>vector</b> of 2 numbers. The transformer reads the sentence so far and outputs one <b>final vector h</b>. To choose the next word, we <b>compare h with the vector of every token</b>: the token with the largest <b>dot product</b> wins: it points in nearly the same direction as h (small angle) and (the angle mainly decides; the small length differences only break near-ties). It is a tiny hand-made model, small enough to read every number.</div>
 
   <div class="panel">
     <div class="label"><span class="num">1</span>Write the start of a sentence</div>
@@ -79,6 +79,8 @@
       <button class="btn" id="clear">Clear</button>
       <span style="margin-left:10px;font-size:13px">Pick</span>
       <select id="mode"><option value="sample">random by probability</option><option value="max">highest score</option></select>
+      <span style="font-size:13px">Position embedding</span>
+      <select id="pe"><option value="on">on</option><option value="off">off</option></select>
       <label style="font-size:13px">Temperature <input type="range" id="temp" min="0.2" max="1.5" step="0.05" value="0.4" style="width:110px"> <b id="tv" style="font-family:var(--mono)">0.40</b></label>
     </div>
   </div>
@@ -87,8 +89,8 @@
 
   <div class="grid">
     <div>
-      <div class="step"><h3><span>1</span>Words become vectors</h3>
-        <div class="note">Each token is a point (2 numbers) with its own direction (angle) and length.</div>
+      <div class="step"><h3><span>1</span>Words become vectors, plus a position</h3>
+        <div class="note">Each token has a vector <b>e</b> (its meaning). A <b>position embedding p(i)</b> is added so the model knows <i>where</i> the word is in the sentence: <b>x = e + p</b>. p is a small vector (length 0.3) that turns 15° for every position, so the same word at position 1 and position 4 becomes a different vector.</div>
         <div id="vecs" style="margin-top:6px"></div></div>
       <div class="step"><h3><span>2</span>Attention: which earlier words matter?</h3>
         <div class="note" id="attnNote"></div>
@@ -98,14 +100,14 @@
         <div class="note">The attention-weighted mix of the sentence is multiplied by the trained weight matrix <b>W</b>. The result is the <b>final vector h</b>: the model's guess of <i>where the next token should be</i> on the map.</div>
         <div id="rot" style="margin-top:6px"></div></div>
       <div class="step"><h3><span>4</span>Compare h with every token vector</h3>
-        <div class="note">Each token is scored by the dot product <b>h · e(token)</b>: it is large when the token points the same way as <b>h</b> (small angle) and is long. Softmax turns the scores into probabilities. Top 8 shown.</div>
+        <div class="note">Each token is scored by the dot product <b>h · e(token)</b>. Token lengths are almost equal, so the score is decided mainly by the <b>angle</b> to <b>h</b>: the smaller the angle, the higher the score (the length only breaks near-ties). Softmax turns the scores into probabilities. Top 8 shown.</div>
         <div id="probs" style="margin-top:6px"></div>
         <div class="predict" id="predict"></div></div>
     </div>
     <div>
       <div class="panel" style="margin-bottom:12px"><div class="label">Word map (2D vector space)</div>
         <svg id="map" viewBox="0 0 560 560" role="img" aria-label="word vector map"></svg>
-        <div class="note" style="margin-top:6px"><b style="color:#1f5fbf">solid blue line</b> = <b>final vector h</b> after the transformer · <b>dashed dark line</b> = vector of the chosen token (the predicted next word) · <b>thin gray dashed lines</b> = earlier words pulling h (more opaque = more attention).</div>
+        <div class="note" style="margin-top:6px"><b style="color:#1f5fbf">solid blue line</b> = <b>final vector h</b> after the transformer · <b>dashed dark line</b> = vector of the chosen token (the predicted next word) · <b>thin gray dashed lines</b> = earlier words pulling h (more opaque = more attention) · <b>dark numbered circles</b> = the new place of each word after adding its position embedding (number = position); the faded dot is its original place, and the thin line shows how far it moved.</div>
       </div>
       <div class="step"><details open><summary>Under the hood: the numbers for this step</summary><div id="under"></div></details></div>
     </div>
@@ -117,11 +119,11 @@ const $=id=>document.getElementById(id);
 const R0=2.4, ROT=72;
 const pol=(d,m)=>[m*Math.cos(d*Math.PI/180),m*Math.sin(d*Math.PI/180)];
 const WORDS=[
- {w:'a',cat:'DET',d:0,m:2.2},
- {w:'poor',cat:'ADJ',d:52,m:2.1},{w:'happy',cat:'ADJ',d:62,m:2.5},{w:'big',cat:'ADJ',d:72,m:2.3},{w:'small',cat:'ADJ',d:82,m:2.2},{w:'white',cat:'ADJ',d:92,m:2.4},{w:'brown',cat:'ADJ',d:102,m:2.2},
- {w:'dog',cat:'NOUN',d:130,m:2.5},{w:'cat',cat:'NOUN',d:145,m:2.3},{w:'rat',cat:'NOUN',d:160,m:2.1},
- {w:'eats',cat:'VERB',d:204,m:2.4},{w:'hits',cat:'VERB',d:213,m:2.2},{w:'walks',cat:'VERB',d:222,m:2.5},{w:'talks',cat:'VERB',d:231,m:2.2},
- {w:'.',cat:'END',d:288,m:2.3}
+ {w:'a',cat:'DET',d:0,m:2.33},
+ {w:'poor',cat:'ADJ',d:52,m:2.3},{w:'happy',cat:'ADJ',d:62,m:2.36},{w:'big',cat:'ADJ',d:72,m:2.32},{w:'small',cat:'ADJ',d:82,m:2.31},{w:'white',cat:'ADJ',d:92,m:2.35},{w:'brown',cat:'ADJ',d:102,m:2.31},
+ {w:'dog',cat:'NOUN',d:130,m:2.36},{w:'cat',cat:'NOUN',d:145,m:2.32},{w:'rat',cat:'NOUN',d:160,m:2.3},
+ {w:'eats',cat:'VERB',d:204,m:2.34},{w:'hits',cat:'VERB',d:213,m:2.31},{w:'walks',cat:'VERB',d:222,m:2.36},{w:'talks',cat:'VERB',d:231,m:2.31},
+ {w:'.',cat:'END',d:288,m:2.34}
 ];
 WORDS.forEach(x=>{ x.v=pol(x.d,x.m); });
 const BYW={}; WORDS.forEach(x=>BYW[x.w]=x);
@@ -129,6 +131,8 @@ const CATNAME={DET:'article',ADJ:'adjective',NOUN:'noun',VERB:'verb',END:'full s
 const NEXT={DET:'an adjective',ADJ:'a noun',NOUN:'a verb',VERB:'a full stop',END:'a new sentence, so an article'};
 const CATCOL={DET:'#7a7a7a',ADJ:'#a8267a',NOUN:'#1f5fbf',VERB:'#b5470a',END:'#333'};
 const KAPPA=3;
+const PE_R=0.3, PE_PHI=15;   // position embedding: length 0.3, turns 15° per position (24 positions = one full turn)
+const peOf=i=>[PE_R*Math.cos(i*PE_PHI*Math.PI/180),PE_R*Math.sin(i*PE_PHI*Math.PI/180)];
 const c72=Math.cos(ROT*Math.PI/180), s72=Math.sin(ROT*Math.PI/180);
 const W=[[c72,-s72],[s72,c72]];
 const mv=(M,v)=>[M[0][0]*v[0]+M[0][1]*v[1], M[1][0]*v[0]+M[1][1]*v[1]];
@@ -146,13 +150,16 @@ function analyze(tk){
   const m=seq.length;
   const ex=seq.map((t,j)=>Math.exp(-KAPPA*(m-1-j)));
   const sm=ex.reduce((a,b)=>a+b,0), attn=ex.map(x=>x/sm);
-  const c=[0,0]; seq.forEach((t,j)=>{ c[0]+=attn[j]*BYW[t].v[0]; c[1]+=attn[j]*BYW[t].v[1]; });
+  const peOn=$('pe').value==='on';
+  const pes=seq.map((t,j)=>peOn?peOf(j):[0,0]);
+  const xs=seq.map((t,j)=>[BYW[t].v[0]+pes[j][0],BYW[t].v[1]+pes[j][1]]);   // x = e + p
+  const c=[0,0]; seq.forEach((t,j)=>{ c[0]+=attn[j]*xs[j][0]; c[1]+=attn[j]*xs[j][1]; });
   const h=mv(W,c);
   const scores=WORDS.map(x=>dot(h,x.v));
   const logits=scores.map(sc=>sc/temp);
   const mx=Math.max(...logits), e=logits.map(l=>Math.exp(l-mx)), z=e.reduce((a,b)=>a+b,0);
   const probs=e.map(v=>v/z);
-  return {seq,attn,c,h,scores,probs,empty:!tk.length};
+  return {seq,attn,c,h,scores,probs,empty:!tk.length,xs,pes,peOn};
 }
 function why(a){
   const last=BYW[a.seq[a.seq.length-1]];
@@ -164,7 +171,7 @@ function renderSentence(){
   $('sentence').innerHTML=tokens.length?tokens.map((t,i)=>'<span class="w c-N'+(i===newIdx?' new':'')+'">'+esc(t)+'</span>').join(''):'<span class="ph">(empty) click words above or press Next word to let the model start</span>';
 }
 function setBanner(a,top,st){
-  if(!st.rev){ $('predict').innerHTML='<span style="color:#999">Watching: earlier words pull h, h moves, then the vector of the chosen token stretches…</span>'; return; }
+  if(!st.rev){ $('predict').innerHTML='<span style="color:#999">Watching: positions are added, earlier words pull h, h moves, then the vector of the chosen token stretches…</span>'; return; }
   const w=WORDS[st.ti], near=WORDS[top[0]], nm=x=>x.w==='.'?'. (full stop)':x.w;
   $('predict').innerHTML=(st.ti===top[0]?'Best match for h: <b>'+esc(nm(w))+'</b> ('+angBetween(a.h,w.v).toFixed(0)+'° from h, h·e = '+f2(a.scores[st.ti])+', '+(a.probs[st.ti]*100).toFixed(0)+'%)':'Picked by probability: <b>'+esc(nm(w))+'</b> ('+(a.probs[st.ti]*100).toFixed(0)+'%). The best match was <b>'+esc(nm(near))+'</b> ('+(a.probs[top[0]]*100).toFixed(0)+'%).');
 }
@@ -173,19 +180,19 @@ function render(st){
   const a=analyze();
   renderSentence();
   $('why').innerHTML=why(a);
-  $('vecs').innerHTML=tokens.length?tokens.map(t=>'<span class="tok c-N">'+esc(t)+'<small>['+f2(BYW[t].v[0])+', '+f2(BYW[t].v[1])+'] '+BYW[t].d+'°</small></span>').join(''):'<span class="note">No words yet: the model uses a full stop as the start marker.</span>';
+  $('vecs').innerHTML=a.empty?'<span class="note">No words yet: the model uses a full stop as the start marker.</span>':'<table class="m"><tr><th>pos</th><th>word</th><th>e</th><th>+ p(pos)</th><th>= x</th><th>moved</th></tr>'+a.seq.map((t,j)=>{ const e=BYW[t].v, p=a.pes[j], x=a.xs[j]; let da=deg(x)-deg(e); while(da>180)da-=360; while(da<-180)da+=360; return '<tr><td>'+j+'</td><td style="text-align:left">'+esc(t)+'</td><td>['+f2(e[0])+', '+f2(e[1])+']</td><td>['+f2(p[0])+', '+f2(p[1])+']</td><td>['+f2(x[0])+', '+f2(x[1])+']</td><td>'+(a.peOn?f2(Math.hypot(p[0],p[1]))+' · '+(da>=0?'+':'')+da.toFixed(0)+'°':'off')+'</td></tr>'; }).join('')+'</table><div class="note">moved = how far x is from the original point e, and how much its direction turned.</div>';
   $('attnNote').innerHTML='A “previous-word” attention head: the newest word gets almost all the weight, older words get less (weights sum to 100%).';
   $('attn').innerHTML=a.seq.map((t,i)=>{ const c=BYW[t].cat, p=a.attn[i]*100; return '<div class="bar c-N"><span class="nm">'+esc(t)+'</span><span class="tr"><span class="fi" style="width:'+p+'%"></span></span><span class="v">'+p.toFixed(0)+'%</span></div>'; }).join('');
   $('ctxNote').innerHTML='The model mixes the earlier tokens using these weights, then passes the result through the weight matrix (next step).';
   $('rot').innerHTML='<div class="note"><b style="color:#1f5fbf">h</b> = <b style="font-family:var(--mono);color:#1f5fbf">['+f2(a.h[0])+', '+f2(a.h[1])+']</b> → angle <b>'+deg(a.h).toFixed(0)+'°</b>, length '+f2(Math.hypot(a.h[0],a.h[1]))+'</div>';
   const idx=WORDS.map((x,i)=>i).sort((x,y)=>a.scores[y]-a.scores[x]);
   const top=idx.slice(0,8);
-  $('probs').innerHTML='<div class="bar a4 hd"><span>word</span><span></span><span class="ag">h·e</span><span class="v">prob</span></div>'+top.map((i,k)=>{ const w=WORDS[i], p=a.probs[i]*100; return '<div class="bar a4 c-N'+(k===0?' top':'')+'"><span class="nm">'+esc(w.w)+'</span><span class="tr"><span class="fi" style="width:'+p+'%"></span></span><span class="ag">'+f2(a.scores[i])+'</span><span class="v">'+p.toFixed(1)+'%</span></div>'; }).join('');
+  $('probs').innerHTML='<div class="bar a4 hd"><span>word</span><span></span><span class="ag">angle</span><span class="ag" style="color:#666">h·e</span><span class="v">prob</span></div>'+top.map((i,k)=>{ const w=WORDS[i], p=a.probs[i]*100; return '<div class="bar a4 c-N'+(k===0?' top':'')+'"><span class="nm">'+esc(w.w)+'</span><span class="tr"><span class="fi" style="width:'+p+'%"></span></span><span class="ag">'+angBetween(a.h,w.v).toFixed(0)+'°</span><span class="ag" style="color:#666">'+f2(a.scores[i])+'</span><span class="v">'+p.toFixed(1)+'%</span></div>'; }).join('');
   st=st||{hp:1,tp:1,rev:true,ti:top[0]};
   setBanner(a,top,st);
   renderMap(a,top,st);
   let u='<table class="m"><tr><th>word</th><th>vector e</th><th>angle(h,e)</th><th>distance</th><th>h·e</th><th>prob</th></tr>'+top.map(i=>{ const w=WORDS[i]; return '<tr><td style="text-align:left">'+esc(w.w)+'</td><td>['+f2(w.v[0])+', '+f2(w.v[1])+']</td><td>'+angBetween(a.h,w.v).toFixed(0)+'°</td><td>'+f2(Math.hypot(a.h[0]-w.v[0],a.h[1]-w.v[1]))+'</td><td>'+f2(a.scores[i])+'</td><td>'+(a.probs[i]*100).toFixed(1)+'%</td></tr>'; }).join('')+'</table>'+
-   '<div class="note">h·e = |h|·|e|·cos(angle): both a small angle and a long token vector raise the score. Probability = softmax(h·e / temperature).</div>';
+   '<div class="note">h·e = |h|·|e|·cos(angle): all tokens have nearly the same length (2.30–2.36), so the angle mainly decides. Probability = softmax(h·e / temperature).</div>';
   u='<div class="note">Intermediate values: attention-weighted mix <b>c</b> = ['+f2(a.c[0])+', '+f2(a.c[1])+'] (angle '+deg(a.c).toFixed(0)+'°); weight matrix <b>W</b> = [['+f2(W[0][0])+', '+f2(W[0][1])+'], ['+f2(W[1][0])+', '+f2(W[1][1])+']] (a 72° rotation); <b>h = W·c</b> = ['+f2(a.h[0])+', '+f2(a.h[1])+'].</div>'+u;
   $('under').innerHTML=u;
 }
@@ -205,16 +212,21 @@ function renderMap(a,top,st){
   const lh=Math.hypot(a.h[0],a.h[1]); let ang=ah, len=lh*st.hp;
   if(st.from){ const af=Math.atan2(st.from[1],st.from[0]), lf=Math.hypot(st.from[0],st.from[1]); let dA=ah-af; while(dA>Math.PI)dA-=2*Math.PI; while(dA<-Math.PI)dA+=2*Math.PI; ang=af+dA*st.hp; len=lf+(lh-lf)*st.hp; }
   const hv=[len*Math.cos(ang),len*Math.sin(ang)];
-  if(st.pull>0){ a.seq.forEach((t,j)=>{ const tv=BYW[t].v, wg=a.attn[j], px=tv[0]+(hv[0]-tv[0])*st.pull, py=tv[1]+(hv[1]-tv[1])*st.pull;
+  if(st.pull>0){ a.seq.forEach((t,j)=>{ const tv=a.xs[j], wg=a.attn[j], px=tv[0]+(hv[0]-tv[0])*st.pull, py=tv[1]+(hv[1]-tv[1])*st.pull;
     h+='<line x1="'+X(tv[0])+'" y1="'+Y(tv[1])+'" x2="'+X(px)+'" y2="'+Y(py)+'" stroke="#7a7a7a" stroke-width="1.5" opacity="'+((0.12+0.78*wg)*(st.fade==null?1:st.fade))+'" stroke-dasharray="5 5" stroke-dashoffset="'+(-(st.clock||0)/25)+'" stroke-linecap="round"/>'; }); }
   h+=arr(hv,'#1f5fbf',3.5);
   if(st.tp>0){ const tv=WORDS[st.ti].v; h+=arr([tv[0]*st.tp,tv[1]*st.tp],'#333',2.5,'6 4'); }
   WORDS.forEach((w,i)=>{
     const best=st.rev&&i===st.ti, col=(best?'#E35205':'#555'), x=X(w.v[0]), y=Y(w.v[1]);
     const off=(i%2?44:24), lr=Math.hypot(w.v[0],w.v[1])*S+off, lxp=C+lr*Math.cos(w.d*Math.PI/180), lyp=C-lr*Math.sin(w.d*Math.PI/180), lx=lxp, anchor='middle';
-    h+=(inSeq.has(w.w)?'<circle cx="'+x+'" cy="'+y+'" r="13" fill="none" stroke="#111" stroke-width="2"/>':'')+(best?'<circle cx="'+x+'" cy="'+y+'" r="17" fill="none" stroke="#E35205" stroke-width="3"/>':'')+
-      '<circle cx="'+x+'" cy="'+y+'" r="7" fill="'+col+'"/><text x="'+lx+'" y="'+(lyp+5)+'" text-anchor="'+anchor+'" font-size="15" font-weight="'+(best?700:500)+'" fill="'+(best?'#E35205':'#222')+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+esc(w.w)+'</text>';
+    const peAll=(st.pe==null?1:st.pe), fd=(a.peOn&&!a.empty&&inSeq.has(w.w))?(1-0.75*peAll):1;
+    h+=(inSeq.has(w.w)?'<circle cx="'+x+'" cy="'+y+'" r="13" fill="none" stroke="#111" stroke-width="2" opacity="'+fd+'"/>':'')+(best?'<circle cx="'+x+'" cy="'+y+'" r="17" fill="none" stroke="#E35205" stroke-width="3"/>':'')+
+      '<circle cx="'+x+'" cy="'+y+'" r="7" fill="'+col+'" opacity="'+fd+'"/><text x="'+lx+'" opacity="'+Math.max(fd,0.55)+'" y="'+(lyp+5)+'" text-anchor="'+anchor+'" font-size="15" font-weight="'+(best?700:500)+'" fill="'+(best?'#E35205':'#222')+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+esc(w.w)+'</text>';
   });
+  if(!a.empty&&a.peOn){ const pe=(st.pe==null?1:st.pe);
+    a.seq.forEach((t,j)=>{ const e=BYW[t].v, x=a.xs[j], cx=e[0]+(x[0]-e[0])*pe, cy=e[1]+(x[1]-e[1])*pe;
+      h+='<line x1="'+X(e[0])+'" y1="'+Y(e[1])+'" x2="'+X(cx)+'" y2="'+Y(cy)+'" stroke="#444" stroke-width="1.2"/>';
+      if(pe>0.02){ h+='<g opacity="'+(0.3+0.7*pe)+'"><circle cx="'+X(cx)+'" cy="'+Y(cy)+'" r="11" fill="#222" stroke="#000" stroke-width="1.5"/><text x="'+X(cx)+'" y="'+(Y(cy)+4)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">'+j+'</text></g>'; } }); }
   h+='<text x="'+(X(hv[0])+8)+'" y="'+(Y(hv[1])-6)+'" font-size="17" font-weight="700" fill="#1f5fbf">h</text>';
   $('map').innerHTML=h;
 }
@@ -240,7 +252,9 @@ async function step(){
   const st={hp:0,tp:0,rev:false,ti:k,from:from};
   render(st);                                   // panels show this step; map starts with h at the context position
   await sleep(250);
-  st.pull=0; st.fade=1;
+  st.pull=0; st.fade=1; st.pe=0;
+  if(a.peOn&&!a.empty){ await anim(900,p=>{ st.pe=ease(p); st.clock=performance.now(); renderMap(a,top,st); }); await sleep(250); }   // 0) position embeddings move the words
+  st.pe=1;
   await anim(900,p=>{ st.pull=ease(p); st.clock=performance.now(); renderMap(a,top,st); });   // 1) earlier words reach for h
   await anim(1300,p=>{ st.hp=ease(p); st.clock=performance.now(); renderMap(a,top,st); });    // 2) they pull h to its new place
   await anim(400,p=>{ st.fade=1-p; st.clock=performance.now(); renderMap(a,top,st); });      // 3) lines fade
@@ -261,9 +275,10 @@ $('undo').onclick=()=>{ if(busy) return; stop(); tokens.pop(); newIdx=-1; render
 $('clear').onclick=()=>{ if(busy) return; stop(); tokens=[]; newIdx=-1; render(); };
 $('temp').oninput=()=>{ $('tv').textContent=(+$('temp').value).toFixed(2); if(!busy) render(); };
 $('mode').onchange=()=>{ if(!busy) render(); };
+$('pe').onchange=()=>{ if(!busy){ shownH=null; render(); } };
 $('bank').innerHTML=WORDS.map(w=>'<span class="tok c-N'+'" data-w="'+esc(w.w)+'">'+esc(w.w)+'</span>').join('');
 $('bank').querySelectorAll('.tok').forEach(el=>el.onclick=()=>{ if(busy) return; stop(); add(el.dataset.w); });
-const EX=[['a','small','dog'],['a','happy','cat','eats'],['a','poor','rat','walks'],['a','big','dog','hits','.'],['a'],[]];
+const EX=[['dog','a','small'],['a','small','dog'],['a','happy','cat','eats'],['a','poor','rat','walks'],['a','big','dog','hits','.'],['a'],[]];
 $('examples').innerHTML='<span class="note">Examples:</span>'+EX.map((e,i)=>'<button class="btn" data-i="'+i+'">'+(e.length?e.join(' '):'(empty)')+'</button>').join('');
 $('examples').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(busy) return; stop(); tokens=EX[+b.dataset.i].slice(); newIdx=-1; render(); });
 tokens=['a','small','dog']; render();
