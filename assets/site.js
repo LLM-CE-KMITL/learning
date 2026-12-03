@@ -19,6 +19,8 @@
     'transformer/text-gen':['Language Models','Transformer (Text)'],
     'transformer/line-gen':['Language Models','Transformer (Line)'],
     'transformer/qkv':['Language Models','Self-Attention (Q·K·V)'],
+    'hardware/gpu':['Hardware','GPU Inference Flow'],
+    'hardware/sm':['Hardware','GPU Core (SM)'],
     'transformer/qkv-layer':['Language Models','Transformer (Q·K·V · 2 layers)']
   };
   var m=location.pathname.match(/([^\/]+\/[^\/]+?)(?:\.html)?$/);

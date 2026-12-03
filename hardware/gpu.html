@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPU Inference Flow</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--panel:#f5f5f5;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--tint:#fdeee5;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px 24px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:13.5px;line-height:1.55;max-width:980px;margin-bottom:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+  .ctl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+  select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:13px var(--sans);background:#fff}
+  button.b{background:var(--signal);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:600 13px var(--sans);cursor:pointer}
+  button.b.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  button.b.on{background:#000;color:#fff;border-color:#000}
+  button.b:disabled{opacity:.45;cursor:default}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.5;margin-bottom:12px}
+  #stats{display:flex;flex-wrap:wrap;gap:6px 18px;font:12.5px var(--mono);margin-bottom:10px}
+  #stats span b{color:var(--signal)}
+  .dg{border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff;overflow-x:auto}
+  svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+  .flow{stroke-dasharray:7 6;animation:dash .45s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-13}}
+  @keyframes pulse{50%{opacity:.55}} .pulse{animation:pulse .8s ease-in-out infinite}
+  #log{margin-top:12px;font-size:13px;line-height:1.5}
+  #log div{padding:5px 10px;border-bottom:1px solid #eee}
+  #log div:first-child{background:var(--tint);border-left:4px solid var(--signal);font-weight:600}
+  #log i{font:11.5px var(--mono);color:var(--dim);font-style:normal;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>GPU <span>Inference Flow</span></h1>
+  <div class="sub">How a model runs on GPUs, and who is in charge. The <b>CPU</b> runs the program: it loads the weights from disk into <b>RAM</b>, decides where each part goes, copies them over <b>PCIe</b> into <b>VRAM</b>, and then <b>launches kernels</b> so the GPU cores (SMs) compute one layer group after another. The GPU never starts by itself. After every token the logits go back to the CPU, which samples the next word. Pick a model type and the number of GPUs, then press Step. Tile outline = SMs given to a kernel; tile fill = how busy they really are. With batch size 1 each token must wait for the weights to be read, so SMs are mostly idle; a bigger batch reuses the same weights for many sequences and fills the SMs (until the KV cache stops fitting). Numbers are simplified estimates (decoding is limited by memory bandwidth), not a benchmark.</div>
+  <div class="panel">
+    <div class="ctl">
+      <b>Scenario</b><div class="tabs" id="tabs"></div>
+    </div>
+    <div class="ctl" style="margin-top:10px">
+      <b>GPUs</b><select id="ng"></select>
+      <b>System RAM</b><select id="rm"><option value="64">64 GB</option><option value="128">128 GB</option><option value="256" selected>256 GB</option><option value="512">512 GB</option></select>
+      <b>Batch size</b><select id="bs"></select>
+      <b>VRAM per GPU</b><select id="vr"><option value="24">24 GB</option><option value="40">40 GB</option><option value="80">80 GB</option></select>
+      <span style="flex:1"></span>
+      <button class="b" id="step">Step ▸</button>
+      <button class="b alt" id="play">Auto-play</button>
+      <button class="b alt" id="all">Run to end ▸▸</button>
+      <button class="b alt" id="reset">Reset</button>
+    </div>
+  </div>
+  <div class="note" id="note"></div>
+  <div id="stats"></div>
+  <div class="note" style="background:#f5f5f5;border-color:#999;font-size:12.5px"><b>How to read the labels:</b> the model lives on <b>disk</b> as files, cut into layer groups. <b>A, B, C</b> = model A, B, C (several models in the last scenario). The number is its <b>layer group</b>: <b>A1</b> = the first group of layers of model A, <b>A2</b> = the second, and so on (a model is cut into consecutive groups of 8 layers, so a 7B with 32 layers has 4 groups, a 13B with 40 layers has 5 and a 70B with 80 layers has 10). <b>G1, G2…</b> under a RAM box = the <b>GPU</b> that group is copied to; <b>RAM</b> = it does not fit in VRAM and stays in system RAM. <b>E1–E8</b> (MoE) = experts. “Active parameters” of an MoE are the experts the router picked, shown by lit SMs.</div>
+  <div class="dg"><svg id="svg"></svg></div>
+  <div id="log"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const DISK=5,PER=5,CW=26,PCIE=25,BWV={24:1000,40:1500,80:2000},KV=0.1,SMN=16,T=3;
+const MC=[[227,82,5],[31,95,191],[46,125,50]],TAG='ABC';
+const bl=(c,a)=>`rgb(${c.map(x=>Math.round(255-(255-x)*a)).join(',')})`;
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const SC={
+ small:{label:'Small model (7B)',n:1,v:24,note:'A 7B model (32 layers) in fp16 is about 14 GB and fits in one GPU. The weights cross PCIe only once, at load time. After that every token reads weights from VRAM, which is much faster than PCIe.',
+   models:[{n:'7B dense',gb:14,G:4,L:32,kind:'dense',prompt:'The sky is',out:['blue','today','.']}]},
+ large:{label:'Large model (70B)',n:2,v:80,note:'A 70B model (80 layers) is about 140 GB. It does not fit in one GPU, so the CPU splits the layers across GPUs (pipeline): only small activations hop between GPUs. Try fewer GPUs or less VRAM: layer groups that do not fit stay in RAM and are streamed over PCIe for every token, and speed collapses.',
+   models:[{n:'70B dense',gb:140,G:10,L:80,kind:'dense',prompt:'Capital of Thailand?',out:['Bangkok','is','big']}]},
+ moe:{label:'Mixture of Experts',n:2,v:80,note:'An MoE model (8 experts, top-2, like Mixtral 8×7B) must keep ALL experts in VRAM (about 94 GB), but for each token the router picks only 2 experts, so only about 28% of the weights are read. Memory needs follow total size; speed follows active size.',
+   models:[{n:'MoE 8×7B',gb:94,G:4,L:32,kind:'moe',act:.28,prompt:'def add(a,b):',out:['return','a','+']}]},
+ multi:{label:'Several models in parallel',n:2,v:40,note:'The CPU scheduler places three models on the same GPUs and launches their kernels on separate streams. Models on the same GPU run at the same time on different SMs, but they share the same memory bandwidth, so each one is slower than when running alone.',
+   models:[{n:'7B chat',gb:14,G:4,L:32,kind:'dense',prompt:'Hi',out:['Hello','!','How']},{n:'7B coder',gb:14,G:4,L:32,kind:'dense',prompt:'def f(x):',out:['return','x','*']},{n:'13B writer',gb:26,G:5,L:40,kind:'dense',prompt:'Summarize:',out:['The','paper','shows']}]}
+};
+let RM=256,FAST=false,flyT=null,cur='small',N=1,V=24,B=1,S=null,PL=[],timer=null;
+// ---------- placement ----------
+function place(){
+  const sc=SC[cur],cap=Array(N).fill(V*(1-KV)),used=Array(N).fill(0);PL=[];
+  const multi=sc.models.length>1;
+  sc.models.forEach(md=>{
+    const gs=md.gb/md.G,pl=[];
+    let whole=-1;
+    if(multi){let best=-1,bf=-1;for(let g=0;g<N;g++){const f=cap[g]-used[g];if(f>bf){bf=f;best=g}}if(bf>=md.gb-1e-9)whole=best}
+    if(whole>=0){for(let k=0;k<md.G;k++){pl.push(whole);used[whole]+=gs}}
+    else{let p=0;for(let k=0;k<md.G;k++){while(p<N&&cap[p]-used[p]<gs-1e-9)p++;if(p<N){pl.push(p);used[p]+=gs}else pl.push(-1)}}
+    PL.push(pl);
+  });
+}
+function reset(){
+  stopPlay();const sc=SC[cur];place();
+  S={phase:'disk',ramSt:sc.models.map(m=>Array(m.G).fill('hid')),gSt:sc.models.map(m=>Array(m.G).fill('none')),showPlan:false,
+     cpu:'Waiting. Nothing has been loaded yet.',comp:new Set(),cmd:new Set(),data:new Set(),nv:new Set(),
+     smAct:Array.from({length:N},()=>Array(SMN).fill(-1)),smU:Array.from({length:N},()=>Array(SMN).fill(0)),gTxt:Array(N).fill(''),exp:Array(N).fill(null),
+     out:sc.models.map(()=>[]),pos:sc.models.map(()=>({tok:0,k:0})),tokCount:sc.models.map(()=>0),
+     alloc:false,clock:0,t0:null,log:[],n:0,loadQ:[]};
+  for(let g=0;g<N;g++){const q=[];sc.models.forEach((m,mi)=>PL[mi].forEach((gg,k)=>{if(gg===g)q.push([mi,k])}));S.loadQ.push(q)}
+  $('note').textContent=sc.note;render();$('step').disabled=false;
+}
+const dev=(m,k)=>{const g=PL[m][k];if(g>=0)return g;for(let j=k-1;j>=0;j--)if(PL[m][j]>=0)return PL[m][j];return 0};
+const bwv=()=>BWV[V];
+function clearFx(){S.fly=null;clearTimeout(flyT);S.comp=new Set();S.cmd=new Set();S.data=new Set();S.nv=new Set();S.smAct=Array.from({length:N},()=>Array(SMN).fill(-1));S.smU=Array.from({length:N},()=>Array(SMN).fill(0));S.gTxt=Array(N).fill('');S.exp=Array(N).fill(null);S.diskAct=false}
+function pushLog(txt,ms){S.n++;S.log.unshift({n:S.n,txt,ms});}
+// ---------- simulation ----------
+const jit=(a,b,c)=>{let h=Math.imul(a*73856093^b*19349663^c*83492791,2654435761);h^=h>>>13;h=Math.imul(h,1274126177);return((h^h>>>16)>>>0)/4294967296};
+function advance(){
+  const sc=SC[cur],M=sc.models;
+  if(S.phase==='done')return;
+  clearFx();
+  if(S.phase==='disk'){
+    const cap=RM*0.9;let used=0,nIn=0,tot=0;S.ramSt=M.map(m=>Array(m.G).fill('dsk'));S.fly=FAST?null:[];
+    const order=[];M.forEach((m,mi)=>{for(let k=0;k<m.G;k++)order.push([mi,k,PL[mi][k]<0?0:1])});order.sort((a,b)=>a[2]-b[2]);
+    order.forEach(([mi,k])=>{tot++;const gs=M[mi].gb/M[mi].G;if(used+gs<=cap+1e-9){used+=gs;nIn++;S.ramSt[mi][k]='ram';if(!FAST)S.fly.push({kind:'dr',mi,k,i:nIn})}});
+    S.diskAct=true;
+    S.cpu=nIn<tot?`Reading from disk. RAM is limited: only ${nIn} of ${tot} groups fit.`:'Reading model files from disk into system RAM.';
+    pushLog('CPU reads the model files from disk into system RAM (host memory), which is limited ('+RM+' GB, about '+cap.toFixed(0)+' GB usable). Weights are just huge arrays of numbers: fp16 uses 2 bytes per weight.'+(nIn<tot?` Only ${nIn} of ${tot} layer groups fit in RAM; the rest stay on disk and are read later, one at a time, over the slower disk link (about ${DISK} GB/s).`:' Everything fits in RAM.'),null);S.phase='plan';
+  }else if(S.phase==='plan'){
+    S.showPlan=true;const off=PL.flat().filter(g=>g<0).length;
+    S.cpu='Planning placement: which layer group goes to which GPU.';
+    pushLog('CPU plans placement. Rule: fill each GPU’s VRAM (about 90% of VRAM is used, like vLLM’s gpu_memory_utilization=0.9) and put the layer groups in order.'+(off?` ${off} group(s) do not fit anywhere and stay in RAM (offload).`:' Everything fits in VRAM.'));S.phase='alloc';
+  }else if(S.phase==='alloc'){
+    S.alloc=true;S.gSt=M.map((m,mi)=>PL[mi].map(g=>g>=0?'planned':'none'));
+    for(let g=0;g<N;g++)S.cmd.add(g);
+    S.cpu='cudaMalloc on every GPU to reserve VRAM.';
+    pushLog('CPU calls cudaMalloc on each GPU to reserve VRAM for the weights. It also reserves the KV cache pool: all the VRAM left after the weights (the hatched block). A small model leaves a big pool, a model that almost fills the GPU leaves a tiny one. The pool size is fixed, but how much of it is used grows with every token and every sequence in the batch.');S.phase='load';
+  }else if(S.phase==='load'){
+    let ms=0,any=false;const parts=[];
+    S.gSt.forEach(r=>r.forEach((s,k)=>{}));
+    for(let mi=0;mi<M.length;mi++)for(let k=0;k<M[mi].G;k++)if(S.gSt[mi][k]==='copying')S.gSt[mi][k]='vram';
+    for(let g=0;g<N;g++){
+      const q=S.loadQ[g];if(!q.length)continue;
+      const [mi,k]=q.shift();any=true;const gs=M[mi].gb/M[mi].G;let extra=0,dl=0;
+      if(S.ramSt[mi][k]!=='ram'){
+        let ev=null;
+        for(let a2=0;a2<M.length&&!ev;a2++)for(let b2=0;b2<M[a2].G&&!ev;b2++)if(S.ramSt[a2][b2]==='ram'&&S.gSt[a2][b2]==='vram'&&PL[a2][b2]>=0)ev=[a2,b2];
+        for(let a2=0;a2<M.length&&!ev;a2++)for(let b2=0;b2<M[a2].G&&!ev;b2++)if(S.ramSt[a2][b2]==='ram'&&PL[a2][b2]>=0&&S.gSt[a2][b2]!=='copying')ev=[a2,b2];
+        if(ev){S.ramSt[ev[0]][ev[1]]=S.gSt[ev[0]][ev[1]]==='vram'?'gone':'dsk';parts.push(`(RAM full: ${TAG[ev[0]]}${ev[1]+1} evicted)`)}
+        S.ramSt[mi][k]='ram';extra=gs/DISK*1000;dl=600;
+        if(!FAST)(S.fly=S.fly||[]).push({kind:'dr',mi,k,i:0});parts.push(`${TAG[mi]}${k+1} read from disk`);
+      }
+      if(!FAST)(S.fly=S.fly||[]).push({kind:'rv',mi,k,g,i:0,dl});S.gSt[mi][k]='copying';S.cmd.add(g);S.data.add(g);S.comp.add(mi+','+k);
+      ms=Math.max(ms,gs/PCIE*1000+extra);parts.push(`${TAG[mi]}${k+1}→GPU ${g+1}`);
+    }
+    if(any){
+      S.clock+=ms;S.cpu='cudaMemcpyAsync: '+parts.filter(x=>x.includes('→')).join(', ');
+      pushLog(`CPU issues cudaMemcpyAsync: ${parts.join(', ')}. Weights travel RAM → PCIe → VRAM. Every GPU has its own DMA engine, so the GPUs load in parallel.${parts.some(x=>x.includes('disk'))?' System RAM is full, so the CPU first frees space and reads the next group from disk.':''}`,ms);
+    }else{
+      S.cpu='All weights resident. Ready for requests.';
+      const off=PL.flat().filter(g=>g<0).length;
+      pushLog('Loading finished: the weights are resident in VRAM. '+(off?`${off} group(s) stay in RAM and will be streamed during inference. `:'')+'The CPU now accepts requests, one prompt per model.');
+      S.phase='infer';
+    }
+  }else if(S.phase==='infer'){
+    if(S.t0===null)S.t0=S.clock;
+    const bw=bwv(),vt=Array(N).fill(0);let dk=0,pc=0,sampled=false;const lines=[],per=Array.from({length:N},()=>[]);
+    M.forEach((md,mi)=>{
+      const p=S.pos[mi];if(p.tok>=T)return;const G=md.G,gs=md.gb/G;
+      if(p.k<G){
+        const k=p.k,g=dev(mi,k),off=PL[mi][k]<0,bytes=gs*(md.kind==='moe'?.06+.94*0.125*0:1);
+        S.comp.add(mi+','+k);S.cmd.add(g);
+        let sel=null;if(md.kind==='moe'){const u=new Set();for(let j=0;j<B;j++){const e1=(p.tok*3+k*5+j*5)%8;u.add(e1);u.add((e1+3+(p.tok+k+j)%4)%8)}sel=[...u].sort((a,b)=>a-b)}
+        let bytes2=bytes;if(sel)bytes2=gs*(.06+.94*sel.length/8);
+        const ct=gs*(md.kind==='moe'?md.act:1)*B/120;
+        per[g].push({mi,k,sel,u:off?.03:Math.min(1,.05+B*(sel?md.act:1)/120)});
+        if(off){S.data.add(g);pc+=bytes2;if(S.ramSt[mi][k]!=='ram')dk+=bytes2}else vt[g]+=Math.max(bytes2,ct)/bw;
+        let hop='';
+        if(k>0){const a=dev(mi,k-1);if(a!==g){for(let i=Math.min(a,g);i<Math.max(a,g);i++)S.nv.add(i);hop=` Activations hop GPU ${a+1} → GPU ${g+1} over NVLink.`}}
+        let tx=`${TAG[mi]} ${md.n}, group ${k+1}/${G} (layers ${k*md.L/G+1}–${(k+1)*md.L/G}, token ${p.tok+1}${B>1?', batch of '+B:''}): CPU launches the kernels for this group on GPU ${g+1}.`;
+        if(off)tx+=` The weights are not in VRAM, so the CPU first streams ${bytes2.toFixed(1)} GB over PCIe (slow!)${S.ramSt[mi][k]!=='ram'?' after reading it from disk, because it did not even fit in RAM':''}.`;
+        else if(sel)tx+=` The router picks expert${sel.length>1?'s':''} ${sel.map(e=>e+1).join(', ')} of 8${B>1?' (the union over the '+B+' sequences)':''}, so only ${bytes2.toFixed(1)} GB of the ${gs.toFixed(1)} GB are read from VRAM.`;
+        else tx+=` The SMs read ${bytes2.toFixed(1)} GB of weights from VRAM, compute, and append this token’s keys/values to the KV cache.`;
+        lines.push(tx+hop);p.k++;
+      }else{
+        const g=dev(mi,G-1),w=md.out[p.tok];S.cmd.add(g);S.out[mi].push(w);S.tokCount[mi]+=B;p.tok++;p.k=0;sampled=true;
+        lines.push(`${TAG[mi]} ${md.n}: the last GPU sends the logits to the CPU. The CPU samples the next token “${w}”${B>1?' for each of the '+B+' sequences (one is shown)':''}, appends it, and launches the next iteration.`);
+      }
+    });
+    for(let g=0;g<N;g++){
+      const it=per[g];if(!it.length)continue;
+      if(it.length===1&&it[0].sel){const e=it[0].sel;for(let t=0;t<SMN;t++){S.smAct[g][t]=e.includes(t>>1)?it[0].mi:-1;S.smU[g][t]=it[0].u}S.exp[g]=e}
+      else{const len=Math.floor(SMN/it.length);it.forEach((x,i)=>{for(let t=i*len;t<(i===it.length-1?SMN:(i+1)*len);t++){S.smAct[g][t]=x.mi;S.smU[g][t]=x.u}})}
+      S.gTxt[g]=it.map(x=>`${TAG[x.mi]}${x.k+1}`).join(' + ');
+    }
+    for(let g=0;g<N;g++)for(let t=0;t<SMN;t++)if(S.smAct[g][t]>=0){const u=S.smU[g][t],r=jit(S.n+1,g,t);S.smU[g][t]=r<.12&&u<.5?0:Math.min(1,u*(.35+1.3*jit(S.n+7,g,t)))}
+    const ms=Math.max(Math.max(...vt)*1000,pc/PCIE*1000+dk/DISK*1000,sampled?0.2:0);S.clock+=ms;
+    S.cpu=lines.length>1?'Launching kernels for '+M.length+' models in parallel.':lines[0].split(':').slice(0,1)[0]+'…';
+    if(M.length===1)S.cpu=lines[0].length>120?lines[0].slice(0,118)+'…':lines[0];
+    pushLog(lines.join('  ◆  '),ms);
+    if(S.pos.every(p=>p.tok>=T)){S.phase='done';$('step').disabled=true;stopPlay();
+      S.cpu='Done: '+M.map((m,i)=>`${TAG[i]} ${rate(i)} tok/s`).join(', ')+'.'}
+  }
+  render();
+  if(S.fly&&S.fly.length){clearTimeout(flyT);flyT=setTimeout(()=>{S.fly=null;render()},1600)}
+}
+const rate=i=>{const dt=(S.clock-(S.t0??S.clock))/1000;return dt>0?(S.tokCount[i]/dt).toFixed(1):'0'};
+// ---------- render ----------
+const wrap=(t,n)=>{const w=t.split(' '),o=[];let l='';w.forEach(x=>{if((l+' '+x).trim().length>n){o.push(l);l=x}else l=(l+' '+x).trim()});if(l)o.push(l);return o};
+function render(){
+  const sc=SC[cur],M=sc.models,gh=150,gap=22,gx=345,gw=715,bw=bwv();
+  const rowsOf=m=>Math.ceil(m.G/PER),ramOff=[],diskOff=[];let ro=0,dof=0;M.forEach(m=>{ramOff.push(ro);ro+=rowsOf(m)*36+8;diskOff.push(dof);dof+=rowsOf(m)*28+8});
+  const ramY=270,ramBase=ramY+58,ramH=58+ro+4,diskY=ramY+ramH+26,diskBase=diskY+32,diskH=32+dof+4,H=Math.max(10+N*(gh+gap),diskY+diskH+20);
+  const ramPos=(mi,k)=>({x:66+(k%PER)*(CW+3),y:ramBase+ramOff[mi]+((k/PER)|0)*36,w:CW,h:22}),diskPos=(mi,k)=>({x:66+(k%PER)*(CW+3),y:diskBase+diskOff[mi]+((k/PER)|0)*28,w:CW,h:22});
+  const gy=i=>10+i*(gh+gap),rmid=ramY+ramH/2;
+  const VP={};
+  let s=`<svg viewBox="0 0 1075 ${H}" id="svg"><defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f0f0f0"/><line x1="0" y1="0" x2="0" y2="6" stroke="#ccc" stroke-width="2"/></pattern></defs>`;
+  // links
+  for(let g=0;g<N;g++){
+    const c=`M260,40 H285 V${gy(g)+30} H${gx}`,d=`M260,${rmid} H315 V${gy(g)+gh-30} H${gx}`;
+    s+=`<path d="${c}" fill="none" stroke="#c8c8c8" stroke-width="1.6"/><path d="${d}" fill="none" stroke="#e3e3e3" stroke-width="5"/>`;
+    if(S.cmd.has(g))s+=`<path class="flow" d="${c}" fill="none" stroke="#000" stroke-width="2.2"/>`;
+    if(S.data.has(g))s+=`<path class="flow" d="${d}" fill="none" stroke="#E35205" stroke-width="5"/>`;
+    if(g<N-1){const y1=gy(g)+gh,x=gx+gw-60;s+=`<rect x="${x-3}" y="${y1}" width="6" height="${gap}" fill="${S.nv.has(g)?'#E35205':'#ddd'}"/>`;if(S.nv.has(g))s+=`<rect class="flow" x="${x-1}" y="${y1}" width="2" height="${gap}" fill="#fff"/>`;if(g===0||true)s+=`<text x="${x+10}" y="${y1+15}" font-size="10" fill="#888">NVLink</text>`}
+  }
+  s+=`<text x="288" y="${gy(0)-1}" font-size="9" fill="#888">control</text><text x="318" y="${rmid-8}" font-size="9" fill="#888">PCIe data</text>`;
+  // CPU
+  s+=`<rect x="10" y="10" width="250" height="250" rx="10" fill="#fff" stroke="#000" stroke-width="2"/><rect x="10" y="10" width="250" height="38" rx="10" fill="#000"/><text x="22" y="34" font-size="15" font-weight="700" fill="#fff">CPU</text><text x="64" y="34" font-size="11" fill="#ddd">program · scheduler · driver</text>`;
+  s+=`<text x="22" y="68" font-size="10.5" font-weight="700" fill="#E35205">DOING NOW</text>`;
+  wrap(S.cpu,38).slice(0,6).forEach((l,i)=>s+=`<text x="22" y="${84+i*14}" font-size="11.5">${esc(l)}</text>`);
+  s+=`<text x="22" y="180" font-size="10.5" font-weight="700" fill="#E35205">OUTPUT</text>`;
+  M.forEach((m,i)=>{const t=`${TAG[i]}: ${m.prompt} ${S.out[i].join(' ')}`;s+=`<text x="22" y="${196+i*16}" font-size="11" fill="rgb(${MC[i]})">${esc(t.length>40?t.slice(0,39)+'…':t)}</text>`});
+  s+=`<text x="22" y="${196+M.length*16+6}" font-size="10" fill="#888">CPU decides; GPU only executes.</text>`;
+  // RAM
+  let ramUsed=0;M.forEach((m,mi)=>S.ramSt[mi].forEach(st=>{if(st==='ram')ramUsed+=m.gb/m.G}));
+  s+=`<rect x="10" y="${ramY}" width="250" height="${ramH}" rx="10" fill="#f7f7f7" stroke="#888" stroke-width="1.5"/><text x="22" y="${ramY+22}" font-size="13" font-weight="700">System RAM</text><text x="112" y="${ramY+22}" font-size="10.5" fill="#777">${RM} GB total (limited)</text>`;
+  s+=`<rect x="22" y="${ramY+30}" width="226" height="9" fill="#fff" stroke="#999"/><rect x="22" y="${ramY+30}" width="${226*Math.min(1,ramUsed/RM)}" height="9" fill="${ramUsed>RM*.9?'#c0392b':'#8fb3e0'}"/><rect x="${22+226*.9}" y="${ramY+30}" width="${226*.1}" height="9" fill="url(#hat)" stroke="#999"/><text x="22" y="${ramY+51}" font-size="9.5" fill="#444" font-family="monospace">${ramUsed.toFixed(1)} GB in RAM · ${(RM*.9).toFixed(0)} GB usable</text>`;
+  M.forEach((m,mi)=>{
+    const p0=ramPos(mi,0);
+    s+=`<text x="20" y="${p0.y+15}" font-size="11" font-weight="700" fill="rgb(${MC[mi]})">${TAG[mi]}</text><text x="20" y="${p0.y+28}" font-size="8.5" fill="#777">${esc(m.n.split(' ')[0])}</text><text x="20" y="${p0.y+38}" font-size="8" fill="#999">${m.L} layers</text>`;
+    for(let k=0;k<m.G;k++){
+      const {x,y:ry}=ramPos(mi,k),cw=CW,st=S.ramSt[mi][k],tg=PL[mi][k],stream=S.comp.has(mi+','+k)&&tg<0;
+      let fill='#fff',stroke='#bbb',dash=' stroke-dasharray="3 3"',sw=1;
+      const flyDR=S.fly&&S.fly.some(f=>f.kind==='dr'&&f.mi===mi&&f.k===k);
+      if(st==='ram'&&!flyDR){fill=S.showPlan&&tg<0?'url(#hat)':bl(MC[mi],.3);stroke=`rgb(${MC[mi]})`;dash=''}
+      if(S.gSt[mi][k]==='copying'||stream){stroke='#E35205';sw=3;dash=''}
+      s+=`<rect x="${x}" y="${ry}" width="${cw}" height="22" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dash}/>`;
+      if(st==='ram'&&!flyDR)s+=`<text x="${x+cw/2}" y="${ry+10}" font-size="8" text-anchor="middle" font-weight="700" fill="#333">${TAG[mi]}${k+1}</text>`;
+      if(S.gSt[mi][k]==='vram'&&st==='ram')s+=`<text x="${x+cw/2}" y="${ry+20}" font-size="10" text-anchor="middle" fill="#444">✓</text>`;
+      if(S.showPlan)s+=`<text x="${x+cw/2}" y="${ry+34}" font-size="8.5" text-anchor="middle" fill="${tg<0?'#c0392b':'#555'}">${tg<0?'RAM':'G'+(tg+1)}</text>`;
+    }
+  });
+  // Disk
+  s+=`<path d="M135,${diskY} V${ramY+ramH}" fill="none" stroke="#e3e3e3" stroke-width="5"/>`;
+  if(S.diskAct||(S.fly&&S.fly.some(f=>f.kind==='dr')))s+=`<path class="flow" d="M135,${diskY} V${ramY+ramH}" fill="none" stroke="#E35205" stroke-width="5"/>`;
+  s+=`<rect x="10" y="${diskY}" width="250" height="${diskH}" rx="10" fill="#fff" stroke="#888" stroke-width="1.5" stroke-dasharray="5 3"/><text x="22" y="${diskY+22}" font-size="13" font-weight="700">Disk (SSD)</text><text x="94" y="${diskY+22}" font-size="10.5" fill="#777">model files, kept permanently</text>`;
+  M.forEach((m,mi)=>{
+    const p0=diskPos(mi,0);
+    s+=`<text x="20" y="${p0.y+15}" font-size="11" font-weight="700" fill="rgb(${MC[mi]})">${TAG[mi]}</text>`;
+    for(let k=0;k<m.G;k++){const {x,y:ry}=diskPos(mi,k),act=S.fly&&S.fly.some(f=>f.kind==='dr'&&f.mi===mi&&f.k===k);
+      s+=`<rect x="${x}" y="${ry}" width="${CW}" height="22" rx="3" fill="${bl(MC[mi],.3)}" stroke="${act?'#E35205':`rgb(${MC[mi]})`}" stroke-width="${act?3:1}"/><text x="${x+CW/2}" y="${ry+15}" font-size="8.5" text-anchor="middle" font-weight="700" fill="#333">${TAG[mi]}${k+1}</text>`}
+  });
+  // GPUs
+  for(let g=0;g<N;g++){
+    const y=gy(g),act=S.gTxt[g]!=='';
+    s+=`<rect x="${gx}" y="${y}" width="${gw}" height="${gh}" rx="10" fill="#fafafa" stroke="${act?'#E35205':'#777'}" stroke-width="${act?3:1.5}"/>`;
+    s+=`<text x="${gx+16}" y="${y+26}" font-size="14" font-weight="700">GPU ${g+1}</text><text x="${gx+78}" y="${y+26}" font-size="11" fill="#666">${V} GB VRAM · ${bw} GB/s memory bandwidth</text>`;
+    s+=`<text x="${gx+16}" y="${y+50}" font-size="10.5" font-weight="700" fill="#E35205">VRAM (weights + KV cache)</text><text x="${gx+440}" y="${y+50}" font-size="10.5" font-weight="700" fill="#E35205">GPU CORES (SMs)</text><text x="${gx+560}" y="${y+50}" font-size="9" fill="#888">outline = running · fill = busy</text>`;
+    const bx=gx+16,by=y+58,BW=400,bh=36,ub=BW*(1-KV);
+    let wG=0,nG=0;M.forEach((m,mi)=>PL[mi].forEach(x=>{if(x===g){wG+=m.gb/m.G;nG++}}));
+    const pool=Math.max(0,V*(1-KV)-wG),wz=BW*wG/V,kz=BW*pool/V,cwv=nG?Math.min(CW,(wz-4)/nG-3):CW;
+    s+=`<rect x="${bx}" y="${by}" width="${BW}" height="${bh}" fill="#fff" stroke="#999"/>`;
+    if(S.alloc)s+=`<rect x="${bx+wz}" y="${by}" width="${kz}" height="${bh}" fill="url(#hat)" stroke="#999"/><rect x="${bx+ub}" y="${by}" width="${BW-ub}" height="${bh}" fill="#ddd" stroke="#999"/><text x="${bx+ub+(BW-ub)/2}" y="${by+22}" font-size="8" text-anchor="middle" fill="#777">sys</text><rect x="${bx}" y="${by}" width="${wz}" height="${bh}" fill="#fafafa" stroke="#bbb"/>`;
+    let kvU=0;if(S.t0!==null)M.forEach((m,mi)=>{const share=PL[mi].filter(x=>x===g).length/m.G,pr=Math.min(1,(S.pos[mi].tok+S.pos[mi].k/m.G)/T);kvU+=B*m.gb*0.004*share*(.25+.75*pr)});
+    const kvR=pool,kvF=kvR>0?Math.min(1,kvU/kvR):(kvU>0?1:0),kvBad=kvU>kvR;
+    if(S.alloc&&kvU>0)s+=`<rect x="${bx+wz}" y="${by+bh*(1-kvF)}" width="${kz}" height="${bh*kvF}" fill="${kvBad?'#e57373':'#8fb3e0'}" stroke="none"/>`;
+    if(S.alloc&&kz>=22)s+=`<text x="${bx+wz+kz/2}" y="${by+22}" font-size="9" text-anchor="middle" font-weight="700" fill="#335">KV</text>`;
+    let off=0,loaded=0;
+    M.forEach((m,mi)=>{const gs=m.gb/m.G;for(let k=0;k<m.G;k++){
+      if(PL[mi][k]!==g)continue;const w=cwv+3,st=S.gSt[mi][k],act2=S.comp.has(mi+','+k)&&st==='vram',x=bx+off;off+=w;
+      if(st==='none'||st==='planned')continue;
+      VP[mi+','+k]={x:x+.5,y:by+.5,w:cwv,h:bh-1};
+      if(S.fly&&S.fly.some(f=>f.kind==='rv'&&f.mi===mi&&f.k===k))continue;
+      let fill='#fff',stroke=`rgb(${MC[mi]})`,dash=' stroke-dasharray="3 3"',sw=1,tc='#333';
+      if(st==='copying'){fill=bl(MC[mi],.25);dash='';stroke='#E35205';sw=3}
+      if(st==='vram'){fill=bl(MC[mi],.4);dash='';loaded+=gs}
+      if(act2){fill=`rgb(${MC[mi]})`;tc='#fff';sw=2}
+      s+=`<rect x="${x+.5}" y="${by+.5}" width="${cwv}" height="${bh-1}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dash}${st==='copying'?' class="pulse"':''}/>`;
+      if(cwv>=18&&st!=='planned')s+=`<text x="${x+w/2}" y="${by+22}" font-size="10.5" text-anchor="middle" font-weight="700" fill="${tc}">${TAG[mi]}${k+1}</text>`;
+    }});
+    s+=`<rect x="${bx}" y="${by+bh+3}" width="${ub}" height="4" fill="#fff" stroke="#bbb" stroke-width=".7"/><rect x="${bx}" y="${by+bh+3}" width="${ub*Math.min(1,loaded/(V*(1-KV)))}" height="4" fill="#8fb3e0"/>`;
+    s+=`<text x="${bx}" y="${by+bh+17}" font-size="11" fill="#444" font-family="monospace">${loaded.toFixed(1)} GB weights · KV cache ${kvU.toFixed(1)}/${kvR.toFixed(1)} GB${kvBad?' (too full!)':''}</text>`;
+    // SMs
+    const tx=gx+440,ty=y+58;
+    for(let t=0;t<SMN;t++){
+      const c=t%8,r=t>>3,a=S.smAct[g][t];
+      s+=`<rect x="${tx+c*29}" y="${ty+r*29}" width="25" height="25" rx="4" fill="${a>=0?bl(MC[a],.18):'#ececec'}" stroke="${a>=0?`rgb(${MC[a]})`:'#ccc'}" stroke-width="${a>=0?1.5:1}"/>`;
+      if(a>=0){const u=S.smU[g][t],hh=u>0?Math.max(2,25*u):0;if(hh)s+=`<rect x="${tx+c*29+1}" y="${ty+r*29+25-hh}" width="23" height="${hh}" rx="2" fill="rgb(${MC[a]})"/>`}
+    }
+    if(S.exp[g])for(let e=0;e<8;e++){s+=`<text x="${tx+e*29+12}" y="${ty+66}" font-size="9" text-anchor="middle" fill="${S.exp[g].includes(e)?'#000':'#999'}" font-weight="${S.exp[g].includes(e)?700:400}">E${e+1}</text>`}
+    else s+=`<text x="${tx}" y="${ty+66}" font-size="9" fill="#999">weights stay in VRAM; SMs stream tiles from it</text>`;
+    const st=S.gTxt[g]?`computing ${S.gTxt[g]}`:(S.data.has(g)?'receiving weights by DMA':'idle');
+    s+=`<text x="${gx+16}" y="${y+gh-12}" font-size="11.5" fill="${act?'#E35205':'#888'}" font-weight="${act?700:400}">${esc(st)}</text>`;
+  }
+  if(S.fly)S.fly.forEach(f=>{
+    const lab=TAG[f.mi]+(f.k+1);let src,dst;
+    if(f.kind==='dr'){src=diskPos(f.mi,f.k);dst=ramPos(f.mi,f.k)}
+    else{src=ramPos(f.mi,f.k);dst=VP[f.mi+','+f.k]||src}
+    s+=`<g class="fly" data-sx="${src.x}" data-sy="${src.y}" data-sw="${src.w}" data-sh="${src.h}" data-dl="${(f.i||0)*45+(f.dl||0)}"><rect x="${dst.x}" y="${dst.y}" width="${dst.w}" height="${dst.h}" rx="3" fill="${bl(MC[f.mi],.45)}" stroke="#E35205" stroke-width="3"/><text x="${dst.x+dst.w/2}" y="${dst.y+dst.h/2+4}" font-size="${dst.w<16?7:9}" font-weight="700" text-anchor="middle" fill="#222">${lab}</text></g>`;
+  });
+  s+='</svg>';
+  const d=document.createElement('div');d.innerHTML=s;$('svg').replaceWith(d.firstChild);
+  document.querySelectorAll('#svg .fly').forEach(g=>{
+    const b=g.getBBox(),sx=+g.dataset.sx,sy=+g.dataset.sy,sw=+g.dataset.sw,sh=+g.dataset.sh;
+    g.style.transformBox='fill-box';g.style.transformOrigin='0 0';
+    g.animate([{transform:`translate(${sx-b.x}px,${sy-b.y}px) scale(${sw/b.width},${sh/b.height})`,opacity:.9},{transform:'none',opacity:1}],{duration:750,delay:+g.dataset.dl,easing:'ease-in-out',fill:'backwards'});
+  });
+  // stats
+  const tot=M.reduce((a,m)=>a+m.gb,0),cap=N*V*(1-KV),offGB=M.reduce((a,m,mi)=>a+PL[mi].filter(g=>g<0).length*m.gb/m.G,0);
+  const kvN=M.reduce((a,m)=>a+B*m.gb*0.004,0);
+  let poolT=0;for(let g=0;g<N;g++){let w=0;M.forEach((m,mi)=>PL[mi].forEach(x=>{if(x===g)w+=m.gb/m.G}));poolT+=Math.max(0,V*(1-KV)-w)}
+  let h=`<span>Models: <b>${tot} GB</b></span><span>VRAM usable: <b>${cap.toFixed(0)} GB</b></span><span>${offGB?`Offloaded to RAM: <b style="color:#c0392b">${offGB.toFixed(1)} GB</b>`:'Fits in VRAM ✓'}</span><span>Batch: <b>${B}</b></span><span>KV cache need: <b style="color:${kvN>poolT?'#c0392b':'inherit'}">${kvN.toFixed(1)} GB</b> / ${poolT.toFixed(0)} GB KV pool</span><span>RAM: <b>${RM} GB</b></span><span>Simulated time: <b>${S.clock.toFixed(S.clock<100?2:0)} ms</b></span>`;
+  M.forEach((m,i)=>{h+=`<span style="color:rgb(${MC[i]})">${TAG[i]} ${esc(m.n)}: <b style="color:inherit">${S.tokCount[i]} tok · ${rate(i)} tok/s (all sequences)</b></span>`});
+  $('stats').innerHTML=h;
+  $('log').innerHTML=S.log.slice(0,8).map(l=>`<div><i>#${l.n}${l.ms!=null?' · '+(l.ms<100?l.ms.toFixed(2):l.ms.toFixed(0))+' ms':''}</i>${esc(l.txt)}</div>`).join('');
+}
+// ---------- controls ----------
+function stopPlay(){if(timer){clearInterval(timer);timer=null}$('play').classList.remove('on');$('play').textContent='Auto-play'}
+(function init(){
+  [1,2,4,8,16,32,64,128].forEach(b=>{const o=document.createElement('option');o.value=b;o.textContent=b;$('bs').append(o)});
+  for(let i=1;i<=8;i++){const o=document.createElement('option');o.value=i;o.textContent=i+(i===1?' GPU':' GPUs');$('ng').append(o)}
+  Object.keys(SC).forEach(k=>{const b=document.createElement('button');b.className='b alt';b.textContent=SC[k].label;b.dataset.k=k;b.onclick=()=>{cur=k;N=SC[k].n;V=SC[k].v;$('ng').value=N;$('vr').value=V;tabs();reset()};$('tabs').append(b)});
+  const tabs=()=>[...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.k===cur));
+  $('ng').onchange=()=>{N=+$('ng').value;reset()};$('vr').onchange=()=>{V=+$('vr').value;reset()};$('rm').onchange=()=>{RM=+$('rm').value;reset()};$('bs').onchange=()=>{B=+$('bs').value;reset()};
+  $('step').onclick=advance;$('reset').onclick=reset;
+  $('all').onclick=()=>{stopPlay();FAST=true;let g=0;while(S.phase!=='done'&&g++<500)advance();FAST=false;S.fly=null;render()};
+  $('play').onclick=()=>{if(timer){stopPlay();return}if(S.phase==='done')return;$('play').classList.add('on');$('play').textContent='Pause';timer=setInterval(advance,1400)};
+  N=SC[cur].n;V=SC[cur].v;$('ng').value=N;$('vr').value=V;tabs();reset();
+})();
+</script>
+</body>
+</html>

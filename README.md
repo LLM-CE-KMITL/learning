@@ -54,6 +54,11 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 - [**Planning Agent**](https://llm-ce-kmitl.github.io/learning/agent/plan.html) — Watch a planner write a step plan, an executor run it in parallel, and the planner re-plan on failure
 - [**ReAct Agent**](https://llm-ce-kmitl.github.io/learning/agent/react.html) — Watch an agent with intent, memory, loop guard and MCP tools think and act step by step
 
+## Hardware
+
+- [**GPU Inference Flow**](https://llm-ce-kmitl.github.io/learning/hardware/gpu.html) — CPU loads weights from RAM into VRAM and launches GPU kernels; simulate small, large, MoE and several models in parallel on 1–8 GPUs
+- [**GPU Core (SM)**](https://llm-ce-kmitl.github.io/learning/hardware/sm.html) — How a kernel is cut into tiles for SMs, the life of one tile with VRAM, L2, shared memory, registers and tensor cores, and how warps hide memory latency
+
 ---
 
 ## Credits

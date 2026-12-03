@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPU Core (SM) Inside</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--panel:#f5f5f5;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--tint:#fdeee5;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px 24px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:13.5px;line-height:1.55;max-width:980px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+  .card h2{margin:0 0 2px;font-size:16px} .card h2 i{display:inline-block;background:#000;color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;text-align:center;font-size:13px;font-style:normal;margin-right:7px}
+  .desc{font-size:13px;color:var(--dim);line-height:1.55;margin-bottom:8px;max-width:1000px}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:10px}
+  .ctl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+  select,input[type=range]{font:13px var(--sans)} select{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  button.b{background:var(--signal);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:600 13px var(--sans);cursor:pointer}
+  button.b.alt{background:#fff;color:var(--ink);border:1px solid var(--line)} button.b.on{background:#000;color:#fff;border-color:#000}
+  button.b:disabled{opacity:.45;cursor:default}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.5;margin-top:8px}
+  .mono{font-family:var(--mono)}
+  /* section 1 */
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,34px));gap:4px;margin:6px 0 10px}
+  .tile{height:30px;border:1.5px solid #bbb;border-radius:5px;font:11px var(--mono);display:flex;align-items:center;justify-content:center;background:#fff}
+  .tile.run{background:var(--signal);color:#fff;border-color:#000;font-weight:700}
+  .tile.done{background:#e6e6e6;color:#888;border-color:#ccc}
+  .sms{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,64px));gap:6px;margin:6px 0}
+  .sm{border:2px solid #999;border-radius:8px;height:54px;padding:4px 6px;font-size:11px;background:#fafafa}
+  .sm b{display:block;font-size:11px;color:#444}
+  .sm.on{border-color:var(--signal);background:var(--tint)} .sm.on span{color:var(--signal);font-weight:700}
+  .sm.idle span{color:#aaa}
+  svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+  .flow{stroke-dasharray:7 6;animation:dash .45s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-13}}
+  table{border-collapse:collapse;width:100%;font-size:13px} th,td{border:1px solid var(--line);padding:6px 10px;text-align:left} th{background:var(--panel);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  #stepTxt{margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>GPU Core <span>(SM) Inside</span></h1>
+  <div class="sub">A GPU is not one big brain: it is a few dozen to over a hundred small processors called <b>SMs</b> (streaming multiprocessors). Each SM has its own registers, a small fast memory (shared memory / L1), schedulers and compute units (CUDA cores and tensor cores). The weights stay in <b>VRAM</b>; an SM never “loads a layer”. It takes small <b>tiles</b> of work, pulls the matching tile of weights from VRAM, multiplies, and writes the result back. This page shows (1) how one kernel is cut into tiles for the SMs, (2) the life of one tile inside an SM, and (3) why an SM keeps many warps in flight. Numbers are A100-class and approximate.</div>
+
+  <div class="card">
+    <h2><i>1</i>A kernel is cut into tiles and handed to SMs</h2>
+    <div class="desc">When the CPU launches a kernel (for example one matrix multiply in a layer), the GPU splits the output into equal <b>tiles</b> (thread blocks). A block scheduler gives each free SM one tile at a time. When all SMs are busy, the other tiles wait; when an SM finishes, it takes the next tile. Step through the waves.</div>
+    <div class="ctl"><b>SMs</b><select id="nsm"><option>4</option><option selected>8</option><option>12</option><option>16</option></select>
+      <b>Tiles in the kernel</b><select id="ntile"><option>8</option><option>16</option><option selected>20</option><option>32</option><option>50</option></select>
+      <span style="flex:1"></span><button class="b" id="s1step">Next wave ▸</button><button class="b alt" id="s1reset">Reset</button></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="sms" id="sms"></div>
+    <div class="note" id="s1txt"></div>
+  </div>
+
+  <div class="card">
+    <h2><i>2</i>The life of one tile inside an SM</h2>
+    <div class="desc">One SM computes its tile as a loop over small pieces of the shared dimension (k-tiles): fetch a piece of the weights from VRAM, move it close to the compute units, multiply-accumulate, repeat. The running sum stays in registers until the tile is finished.</div>
+    <div class="ctl"><button class="b" id="s2step">Next ▸</button><button class="b alt" id="s2prev">◂ Back</button><button class="b alt" id="s2play">Auto-play</button><button class="b alt" id="s2reset">Reset</button><span class="mono" id="s2k" style="font-size:12.5px"></span></div>
+    <svg id="s2svg"></svg>
+    <div class="note" id="stepTxt"></div>
+  </div>
+
+  <div class="card">
+    <h2><i>3</i>Why an SM keeps many warps: hiding memory latency</h2>
+    <div class="desc">Threads run in groups of 32 called <b>warps</b>. Reading VRAM takes hundreds of cycles, so a warp that asked for data must wait. The SM scheduler simply switches to another warp that is ready, at no cost. Each row is a warp: gray = waiting for memory, light orange = ready but the compute units are busy, orange = computing. The bottom row shows whether the compute units were busy. With few warps (or little math per byte, like batch size 1) they sit idle; more warps or a bigger batch fill them. This is why decoding with batch 1 leaves SMs mostly idle.</div>
+    <div class="ctl"><b>Warps per SM</b><input type="range" id="nw" min="1" max="8" value="2"><span id="nwv" class="mono"></span>
+      <b>Batch size (math per loaded tile)</b><select id="nb"><option value="1">1</option><option value="4">4</option><option value="16">16</option><option value="64">64</option></select></div>
+    <svg id="s3svg"></svg>
+    <div class="note" id="s3txt"></div>
+  </div>
+
+  <div class="card">
+    <h2><i>4</i>The memory an SM can use</h2>
+    <div class="desc">Closer to the compute units means faster but smaller. That is why tiles are used: a piece of data is loaded once into fast memory and reused many times.</div>
+    <table>
+      <tr><th>Level</th><th>Size (A100-class)</th><th>Latency</th><th>Who can use it</th></tr>
+      <tr><td><b>Registers</b></td><td>256 KB per SM</td><td>~1 cycle</td><td>One thread (private). Holds the running sums.</td></tr>
+      <tr><td><b>Shared memory / L1</b></td><td>up to 164 KB per SM</td><td>~20–30 cycles</td><td>All threads of one block on that SM. Holds the current tile.</td></tr>
+      <tr><td><b>L2 cache</b></td><td>40 MB per GPU</td><td>~200 cycles</td><td>All SMs.</td></tr>
+      <tr><td><b>VRAM (HBM)</b></td><td>40–80 GB</td><td>~400–600 cycles</td><td>All SMs, and where the model weights and KV cache live. ~2 TB/s shared by every SM.</td></tr>
+    </table>
+    <div class="note"><b>Tensor cores</b> are units inside the SM that multiply small matrices (for example 16×16) in one instruction, far faster than ordinary <b>CUDA cores</b> doing one multiply-add per lane. LLM matrix multiplies run mostly on tensor cores.</div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+// ---------- section 1 ----------
+let w1=-1;
+function s1(){
+  const S=+$('nsm').value,T=+$('ntile').value,W=Math.ceil(T/S);
+  $('tiles').innerHTML=Array.from({length:T},(_,i)=>{const w=Math.floor(i/S);const c=w1<0||w>w1?'':w===w1?'run':'done';return `<div class="tile ${c}">${i+1}</div>`}).join('');
+  $('sms').innerHTML=Array.from({length:S},(_,j)=>{let t=-1;if(w1>=0){const i=w1*S+j;if(i<T)t=i}return `<div class="sm ${t>=0?'on':'idle'}"><b>SM ${j+1}</b><span>${w1<0?'—':t>=0?'tile '+(t+1):'idle'}</span></div>`}).join('');
+  const busy=w1<0?0:Math.min(S,T-w1*S);
+  let tx;
+  if(w1<0)tx=`${T} tiles, ${S} SMs, so ${W} wave${W>1?'s':''} are needed. Press “Next wave”.`;
+  else{tx=`Wave ${w1+1} of ${W}: ${busy} of ${S} SMs are busy.`;
+    if(w1===W-1)tx+=` Finished. Overall utilization = ${T} tiles / (${W} waves × ${S} SMs) = ${(T/(W*S)*100).toFixed(0)}%.`+(busy<S?` The last wave only had ${busy} tile${busy>1?'s':''}, so ${S-busy} SM${S-busy>1?'s sit':' sits'} idle (the “tail effect”).`:' Every wave was full.')}
+  $('s1txt').textContent=tx;$('s1step').disabled=w1>=W-1;
+}
+$('s1step').onclick=()=>{w1++;s1()};$('s1reset').onclick=()=>{w1=-1;s1()};$('nsm').onchange=$('ntile').onchange=()=>{w1=-1;s1()};
+// ---------- section 2 ----------
+const K=4,steps=[{t:'start'}];for(let k=1;k<=K;k++){steps.push({t:'fetch',k},{t:'ops',k},{t:'mac',k})}steps.push({t:'write'});
+let i2=0,tm2=null;
+const TXT={
+ start:'The block scheduler hands this tile (a thread block, here 4 warps = 128 threads) to the SM. The SM reserves registers and shared memory for it. Nothing has been read from VRAM yet.',
+ fetch:k=>`k-tile ${k}/${K} · Fetch: the weights for this tile travel VRAM → L2 → shared memory (and the matching piece of the input vector). This is the slow part: hundreds of cycles, and all SMs share the VRAM bandwidth. The warps wait.`,
+ ops:k=>`k-tile ${k}/${K} · Operands: the data is now close. Each thread copies the numbers it needs from shared memory into its own registers (~1 cycle to read).`,
+ mac:k=>`k-tile ${k}/${K} · Compute: the tensor cores multiply the small matrices and add the result into the accumulators in the registers. ${k<K?'Then the loop continues with the next k-tile.':'The sum for this tile is now complete.'}`,
+ write:'Write-back: the finished output tile goes from registers back to VRAM (through L2). The block is done; the SM takes the next tile from the queue (section 1).'
+};
+const st=()=>steps[i2];
+function arrow(id,d,on,col){return `<path d="${d}" fill="none" stroke="#ccc" stroke-width="5"/>${on?`<path class="flow" d="${d}" fill="none" stroke="${col||'#E35205'}" stroke-width="5"/>`:''}`}
+function box(x,y,w,h,title,sub,on,fill){return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${on?'#fdeee5':(fill||'#fff')}" stroke="${on?'#E35205':'#888'}" stroke-width="${on?3:1.5}"/><text x="${x+12}" y="${y+22}" font-size="13" font-weight="700">${title}</text>${sub?`<text x="${x+12}" y="${y+39}" font-size="10.5" fill="#666">${sub}</text>`:''}`}
+function s2(){
+  const t=st().t,k=st().k||0;
+  const f=t==='fetch',o=t==='ops',m=t==='mac',w=t==='write',a=t==='start';
+  let s=`<svg viewBox="0 0 1000 500" id="s2svg"><defs><pattern id="hatS" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f0f0f0"/><line x1="0" y1="0" x2="0" y2="6" stroke="#ccc" stroke-width="2"/></pattern></defs>`;
+  // VRAM: matrix W with this tile's row strip, input x, KV cache, output Y
+  s+=`<rect x="20" y="20" width="960" height="118" rx="9" fill="${f||w?'#fdeee5':'#fff'}" stroke="${f||w?'#E35205':'#888'}" stroke-width="${f||w?3:1.5}"/><text x="32" y="42" font-size="13" font-weight="700">VRAM (HBM)</text><text x="118" y="42" font-size="10.5" fill="#666">weights, KV cache and outputs live here · ~2 TB/s shared by all SMs · ~500 cycles</text>`;
+  s+=`<text x="40" y="60" font-size="10.5" fill="#555">Weights W of one layer (each cell = a piece)</text>`;
+  for(let r=0;r<4;r++)for(let c=0;c<12;c++){const kk=Math.floor(c/3)+1,mine=r===1;let fill='#f0f0f0',str='#ddd',sw=1;
+    if(mine){fill='#fde3d2';str='#E35205'; if(k&&kk<k)fill='#f4b48f'; if(k&&kk===k){fill=f?'#E35205':'#f4b48f';sw=1.5}; if(w)fill='#f4b48f'}
+    s+=`<rect x="${40+c*35}" y="${66+r*18}" width="34" height="16" rx="2" fill="${fill}" stroke="${str}" stroke-width="${sw}"/>`}
+  s+=`<text x="465" y="95" font-size="10" fill="#E35205" font-weight="700">← this tile’s rows</text><text x="465" y="119" font-size="9.5" fill="#999">other rows = other tiles (other SMs)</text>`;
+  s+=`<text x="640" y="60" font-size="10.5" fill="#555">Input x</text>`;
+  for(let c=0;c<12;c++){const kk=Math.floor(c/3)+1;s+=`<rect x="${640+c*14}" y="66" width="13" height="16" rx="2" fill="${k&&kk===k?(f?'#2e6fd0':'#9db9e6'):(k&&kk<k?'#b9cdec':'#eee')}" stroke="#ccc"/>`}
+  s+=`<text x="640" y="104" font-size="10.5" fill="#555">KV cache (used by attention)</text><rect x="640" y="109" width="168" height="16" rx="2" fill="url(#hatS)" stroke="#bbb"/>`;
+  s+=`<text x="830" y="60" font-size="10.5" fill="#555">Output Y</text>`;
+  for(let r=0;r<4;r++)s+=`<rect x="830" y="${66+r*18}" width="38" height="16" rx="2" fill="${r===1&&w?'#E35205':'#f0f0f0'}" stroke="${r===1?'#E35205':'#ddd'}"/>`;
+  s+=`<text x="878" y="79" font-size="9.5" fill="#E35205">${w?'written':'tile result'}</text>`;
+  s+=`<text x="878" y="100" font-size="9" fill="#888">Other SMs read/write</text><text x="878" y="112" font-size="9" fill="#888">other pieces at the</text><text x="878" y="124" font-size="9" fill="#888">same time</text>`;
+  // SM
+  s+=`<g transform="translate(0,60)">`;
+  s+=box(20,100,960,44,'L2 cache','40 MB, shared by all SMs · ~200 cycles',f||w);
+  s+=`<rect x="10" y="165" width="980" height="265" rx="12" fill="${a?'#fdeee5':'#fafafa'}" stroke="${a?'#E35205':'#555'}" stroke-width="${a?3:2}"/><text x="26" y="188" font-size="14" font-weight="800">One SM</text>`;
+  // arrows between layers
+  s+=arrow('v2',"M150,144 V210",f);
+  // shared memory
+  s+=box(30,210,230,200,'Shared memory / L1','~20 cycles · holds the current tile',f||o);
+  s+=`<text x="46" y="272" font-size="10.5" fill="#666">weight tile</text>`;
+  for(let r=0;r<3;r++)for(let c=0;c<6;c++)s+=`<rect x="${46+c*26}" y="${278+r*20}" width="22" height="16" rx="2" fill="${f||o?'#fbd9c6':'#eee'}" stroke="#ccc"/>`;
+  s+=`<text x="46" y="352" font-size="10.5" fill="#666">input piece</text>`;
+  for(let c=0;c<6;c++)s+=`<rect x="${46+c*26}" y="358" width="22" height="16" rx="2" fill="${f||o?'#cfe0f5':'#eee'}" stroke="#ccc"/>`;
+  // registers
+  s+=arrow('v3',"M260,310 H310",o)+arrow('v4',"M500,310 H540",m);
+  s+=box(310,210,190,200,'Registers','256 KB · private per thread',o||m||w);
+  s+=`<text x="326" y="272" font-size="10.5" fill="#666">operands</text>`;
+  for(let c=0;c<6;c++)s+=`<rect x="${326+c*26}" y="278" width="22" height="16" rx="2" fill="${o||m?'#fbd9c6':'#eee'}" stroke="#ccc"/>`;
+  s+=`<text x="326" y="326" font-size="10.5" fill="#666">running sum (accumulators)</text>`;
+  for(let c=0;c<6;c++)s+=`<rect x="${326+c*26}" y="332" width="22" height="16" rx="2" fill="${m||w?'#E35205':(k>1?'#f4b48f':'#eee')}" stroke="#ccc"/>`;
+  // compute
+  s+=box(540,210,220,200,'Compute units',m?'tensor cores working':'tensor cores + CUDA cores',m);
+  for(let c=0;c<4;c++)s+=`<rect x="${556+c*48}" y="258" width="42" height="44" rx="5" fill="${m?'#E35205':'#eee'}" stroke="#888"/><text x="${577+c*48}" y="285" font-size="9.5" text-anchor="middle" fill="${m?'#fff':'#666'}" font-weight="700">Tensor</text>`;
+  for(let r=0;r<2;r++)for(let c=0;c<12;c++)s+=`<rect x="${556+c*16}" y="${318+r*18}" width="12" height="12" rx="2" fill="${m?'#f4b48f':'#eee'}" stroke="#bbb"/>`;
+  s+=`<text x="556" y="372" font-size="10" fill="#666">CUDA cores (FP32 lanes)</text>`;
+  // scheduler
+  s+=arrow('v5',"M780,310 H760",m);
+  s+=box(780,210,200,200,'Warp scheduler','picks a ready warp each cycle',a||o||m);
+  const wc=(i)=>f?'#ddd':o?'#f9c9ac':m?(i===0?'#E35205':'#f9c9ac'):w?'#ddd':'#eee';
+  for(let i=0;i<4;i++)s+=`<rect x="796" y="${256+i*32}" width="168" height="26" rx="4" fill="${wc(i)}" stroke="#999"/><text x="808" y="${273+i*32}" font-size="11" font-weight="700" fill="${m&&i===0?'#fff':'#333'}">Warp ${i}</text><text x="954" y="${273+i*32}" font-size="9.5" text-anchor="end" fill="${m&&i===0?'#fff':'#666'}">${f?'waiting for memory':o?'ready':m?(i===0?'computing':'ready'):'—'}</text>`;
+  s+=arrow('w2',"M400,210 V144",w,'#E35205');
+  s+=`</g>`;
+  // arrows between VRAM and L2 (drawn on top): the piece being read, or the result being written
+  if(f){const px=40+105*(k-1)+52;s+=arrow('r1',`M${px},82 V168`,true)}
+  if(w)s+=arrow('r2',"M848,168 V86",true);
+  s+=`</svg>`;
+  const d=document.createElement('div');d.innerHTML=s;$('s2svg').replaceWith(d.firstChild);
+  $('stepTxt').textContent=`Step ${i2+1}/${steps.length}: `+(typeof TXT[t]==='function'?TXT[t](k):TXT[t]);
+  $('s2k').textContent=k?`k-tile ${k} / ${K}`:'';
+  $('s2prev').disabled=i2===0;$('s2step').disabled=i2===steps.length-1;
+}
+$('s2step').onclick=()=>{if(i2<steps.length-1){i2++;s2()}else stop2()};$('s2prev').onclick=()=>{if(i2>0){i2--;s2()}};
+$('s2reset').onclick=()=>{stop2();i2=0;s2()};
+function stop2(){clearInterval(tm2);tm2=null;$('s2play').textContent='Auto-play';$('s2play').classList.remove('on')}
+$('s2play').onclick=()=>{if(tm2){stop2();return}if(i2>=steps.length-1)i2=0;$('s2play').textContent='Pause';$('s2play').classList.add('on');s2();tm2=setInterval(()=>{if(i2<steps.length-1){i2++;s2()}else stop2()},1300)};
+// ---------- section 3 ----------
+const TT=48,LAT=8;
+function sim(nw,C){
+  const W=Array.from({length:nw},()=>({st:'wait',rem:LAT,run:0})),rows=W.map(()=>[]);let run=null,busy=0;
+  for(let t=0;t<TT;t++){
+    if(run===null){const i=W.findIndex(w=>w.st==='ready');if(i>=0){run=i;W[i].st='run';W[i].run=C}}
+    W.forEach((w,i)=>rows[i].push(w.st));
+    if(run!==null){busy++;W[run].run--;if(W[run].run===0){W[run].st='wait';W[run].rem=LAT+1;run=null}}
+    W.forEach(w=>{if(w.st==='wait'){w.rem--;if(w.rem<=0)w.st='ready'}});
+  }
+  return{rows,busy};
+}
+function s3(){
+  const nw=+$('nw').value,B=+$('nb').value,C={1:1,4:2,16:4,64:8}[B];$('nwv').textContent=nw;
+  const {rows,busy}=sim(nw,C),cw=19,x0=90,rh=22,H=40+nw*rh+50,col={wait:'#ddd',ready:'#f9c9ac',run:'#E35205'};
+  let s=`<svg viewBox="0 0 1010 ${H}" id="s3svg">`;
+  rows.forEach((r,i)=>{s+=`<text x="10" y="${34+i*rh}" font-size="12" font-weight="700">Warp ${i}</text>`;r.forEach((c,t)=>{s+=`<rect x="${x0+t*cw}" y="${20+i*rh}" width="${cw-1}" height="${rh-3}" fill="${col[c]}"/>`})});
+  const y=30+nw*rh;
+  s+=`<text x="10" y="${y+16}" font-size="12" font-weight="700">Compute</text>`;
+  for(let t=0;t<TT;t++){const on=rows.some(r=>r[t]==='run');s+=`<rect x="${x0+t*cw}" y="${y}" width="${cw-1}" height="${rh-3}" fill="${on?'#E35205':'#fff'}" stroke="#bbb"/>`}
+  s+=`<text x="${x0}" y="${y+rh+16}" font-size="11" fill="#666">time →  (each square = a few cycles; memory latency = ${LAT} squares)</text>`;
+  s+=`</svg>`;
+  const d=document.createElement('div');d.innerHTML=s;$('s3svg').replaceWith(d.firstChild);
+  const u=busy/TT*100;
+  $('s3txt').innerHTML=`Compute units busy: <b>${u.toFixed(0)}%</b> with ${nw} warp${nw>1?'s':''} and batch ${B} (each warp computes ${C} square${C>1?'s':''} per tile it loads). `+(u<45?'The compute units mostly wait for VRAM: this is memory-bound, like decoding one token at a time. Add warps or raise the batch size.':u<90?'Better: other warps fill the waiting time.':'The compute units are almost always busy: this is compute-bound.');
+}
+$('nw').oninput=s3;$('nb').onchange=s3;
+s1();s2();s3();
+</script>
+</body>
+</html>
