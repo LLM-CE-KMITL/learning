@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Why Softmax</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--panel:#f5f5f5;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--tint:#fdeee5;--neg:#1f5fbf;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px 24px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:13.5px;line-height:1.55;max-width:980px;margin-bottom:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+  .ctl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+  button.b{background:var(--signal);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:600 13px var(--sans);cursor:pointer}
+  button.b.alt{background:#fff;color:var(--ink);border:1px solid var(--line)} button.b.on{background:#000;color:#fff;border-color:#000}
+  button.b:disabled{opacity:.45;cursor:default}
+  .sl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:10px}
+  .sl div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:12.5px var(--mono)}
+  .sl input{width:100%;-webkit-appearance:none;appearance:none;height:8px;border-radius:4px;outline:none;margin:8px 0 2px;background:#ddd}
+  .sl input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--c,#E35205);border:3px solid #fff;box-shadow:0 0 0 1.5px var(--c,#E35205),0 1px 4px rgba(0,0,0,.3);cursor:pointer}
+  .sl input::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--c,#E35205);border:3px solid #fff;box-shadow:0 0 0 1.5px var(--c,#E35205);cursor:pointer}
+  .sl b{font-family:var(--sans)} .sl .v{font-weight:700}
+  .pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .pill{border:2px solid #888;border-radius:20px;padding:5px 12px;font:600 12.5px var(--sans);background:#fff;cursor:pointer}
+  .pill.on{background:#000;color:#fff;border-color:#000} .pill.done{border-color:var(--signal);color:var(--signal)} .pill.on.done{color:#fff}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .card h2{margin:0 0 4px;font-size:17px} .card p{margin:4px 0 8px;font-size:13.5px;line-height:1.55;color:#333}
+  .goal{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.55;margin:8px 0}
+  .bad{background:#fdecec;border-left:4px solid #c0392b;border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.55;margin:8px 0}
+  .good{background:#e9f6ec;border-left:4px solid #2e7d32;border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.55;margin:8px 0}
+  .row{display:grid;gap:12px;margin:8px 0} .r2{grid-template-columns:repeat(2,minmax(0,1fr))} .r3{grid-template-columns:repeat(3,minmax(0,1fr))} .r4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  @media(max-width:860px){.r2,.r3,.r4{grid-template-columns:minmax(0,1fr)}.sl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .ch{border:1px solid #eee;border-radius:8px;padding:6px 8px;background:#fff;min-width:0}
+  .ch h4{margin:0 0 2px;font-size:12.5px} .ch h4 span{font-weight:400;color:var(--dim)}
+  svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+  .eq{font:15px/1.7 'Times New Roman',Georgia,serif;background:#fafafa;border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0}
+  .eq .mono{font:13px var(--mono)} .frac{display:inline-block;vertical-align:middle;text-align:center;margin:0 4px} .frac>span{display:block;padding:0 4px} .frac>span:first-child{border-bottom:1.5px solid #333}
+  table{border-collapse:collapse;width:100%;font-size:12.5px} th,td{border:1px solid var(--line);padding:5px 8px;text-align:center} th{background:var(--panel);font-size:11.5px}
+  td.l,th.l{text-align:left} .ok{color:#2e7d32;font-weight:700} .no{color:#c0392b;font-weight:700}
+  .seg{display:inline-flex;gap:0}.seg button{border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}
+  .logit{background:#fdeee5;border:1.5px solid #E35205;border-radius:5px;padding:0 6px;font-weight:700;color:#b33f00}
+  .prob{background:#e9f6ec;border:1.5px solid #2e7d32;border-radius:5px;padding:0 6px;font-weight:700;color:#1b5e20}
+  .die{display:inline-block;font-size:34px;line-height:1}.die.spin{animation:spin .7s ease-in-out}
+  @keyframes spin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(540deg) scale(1.4)}100%{transform:rotate(1080deg) scale(1)}}
+  .dbar{position:relative;height:38px;margin:16px 0 8px}
+  #segs{position:absolute;inset:0;overflow:hidden;border-radius:6px;border:1px solid #999;background:#eee}
+  #mk{position:absolute;top:-9px;width:3px;height:56px;background:#000;left:0;display:none;transition:left .7s cubic-bezier(.2,.8,.2,1);border-radius:2px}
+  #mk::after{content:'r';position:absolute;top:-13px;left:-3px;font:700 11px var(--mono)}
+  .hist{display:grid;grid-template-columns:50px 1fr 200px;gap:4px 8px;align-items:center;font:12px var(--mono)}
+  .hbar{height:14px;background:#eee;border-radius:3px;position:relative} .hbar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px} .hbar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#000}
+  .tok{display:inline-block;padding:2px 8px;border-radius:12px;border:1.5px solid #888;font:600 12px var(--mono);cursor:pointer;margin-right:4px;background:#fff} .tok.on{background:var(--signal);color:#fff;border-color:var(--signal)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Why <span>Softmax?</span></h1>
+  <div class="sub">A neural network ends with raw scores, called <span class="logit">logits</span>, for example one score per possible next word. They can be positive, negative or zero. To pick a word we need <b>probabilities</b>. This page tries the obvious ideas one by one, shows how each one breaks, and ends with softmax and its temperature. Edit the five scores below and watch every step change. Orange bars point up (positive), blue bars point down (negative).</div>
+
+  <div class="panel">
+    <div class="ctl"><b><span class="logit">Logits z</span> (the raw scores)</b><span id="presets" style="display:flex;gap:6px;flex-wrap:wrap"></span></div>
+    <div class="sl" id="sliders"></div>
+  </div>
+
+  <div class="pills" id="pills"></div>
+  <div class="card" id="stage"></div>
+  <div class="ctl" style="margin-bottom:6px"><button class="b alt" id="back">◂ Back</button><button class="b" id="next">Next ▸</button><span style="font-size:12.5px;color:var(--dim)" id="hint"></span></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const W=['cat','dog','pie','sun','run'],PRE=[['Mixed',[3,1,-1,.5,-2]],['Negative total',[-1,-2,.5,-3,1]],['All negative',[-1,-2,-.5,-3,-1.5]],['Close scores',[1,.9,1.1,.8,1]],['One winner',[5,1,0,-1,-2]]];
+let z=[3,1,-1,.5,-2],step=0,fn='abs',nm='sum',T=1,sel=0,maxStep=0;
+const sum=a=>a.reduce((x,y)=>x+y,0),f2=v=>(Math.abs(v)<1e-9?0:v).toFixed(2),pct=v=>(v*100).toFixed(1)+'%';
+const bl=(c,a)=>`rgb(${c.map(x=>Math.round(255-(255-x)*a)).join(',')})`;
+const OR=[227,82,5],BL=[31,95,191];
+// ---------- charts ----------
+function bars(vals,o={}){
+  const w=o.w||360,h=o.h||190,n=vals.length,lo=o.lo!==undefined?o.lo:Math.min(0,...vals),hi=o.hi!==undefined?o.hi:Math.max(0,...vals),top=18,bot=h-40,span=(hi-lo)||1,y=v=>top+(hi-v)/span*(bot-top),y0=y(0),bw=(w-40)/n*.62;
+  let s=`<svg viewBox="0 0 ${w} ${h}">`;
+  s+=`<line x1="24" x2="${w-6}" y1="${y0}" y2="${y0}" stroke="#555" stroke-width="1.5"/>`;
+  vals.forEach((v,i)=>{
+    const cx=30+(i+.5)*(w-40)/n,yy=y(Math.max(-1e9,Math.min(1e9,Math.max(lo,Math.min(hi,v))))),clip=v>hi||v<lo;
+    const col=o.pos?bl(OR,.8):(v>=0?bl(OR,.8):bl(BL,.8)),st=v>=0?'rgb(227,82,5)':'rgb(31,95,191)';
+    s+=`<rect x="${cx-bw/2}" y="${Math.min(yy,y0)}" width="${bw}" height="${Math.max(1,Math.abs(yy-y0))}" fill="${col}" stroke="${st}" stroke-width="1.5"/>`;
+    const ty=v>=0?Math.min(yy,y0)-4:Math.max(yy,y0)+12;
+    s+=`<text x="${cx}" y="${ty}" font-size="11" font-weight="700" text-anchor="middle" fill="${v>=0?'#c24300':'#1f5fbf'}">${o.fmt?o.fmt(v):f2(v)}${clip?'↑':''}</text>`;
+    s+=`<text x="${cx}" y="${h-8}" font-size="11" text-anchor="middle" fill="#444">${W[i]}</text>`;
+  });
+  return s+`</svg>`;
+}
+function curve(f,name,note){
+  const w=250,h=160,x0=-3.5,x1=3.5,ys=[];for(let x=x0;x<=x1;x+=.1)ys.push(f(x));
+  const mx=Math.max(...ys,...z.map(f).map(v=>isFinite(v)?v:0).filter(v=>v<Math.max(...ys)*2)),mn=Math.min(0,...ys),X=x=>20+(x-x0)/(x1-x0)*(w-30),Y=v=>10+(mx-v)/((mx-mn)||1)*(h-36);
+  let s=`<svg viewBox="0 0 ${w} ${h}"><line x1="20" x2="${w-10}" y1="${Y(0)}" y2="${Y(0)}" stroke="#999"/><line x1="${X(0)}" x2="${X(0)}" y1="6" y2="${h-26}" stroke="#999"/>`;
+  s+=`<polyline fill="none" stroke="#111" stroke-width="2" points="${ys.map((v,i)=>`${X(x0+i*.1).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/>`;
+  z.forEach((v,i)=>{const xx=Math.max(x0,Math.min(x1,v)),yy=f(xx);s+=`<line x1="${X(xx)}" x2="${X(xx)}" y1="${Y(0)}" y2="${Y(yy)}" stroke="${v>=0?'#E35205':'#1f5fbf'}" stroke-dasharray="3 3"/><circle cx="${X(xx)}" cy="${Y(yy)}" r="4.5" fill="${v>=0?'#E35205':'#1f5fbf'}"/><text x="${X(xx)}" y="${Y(yy)-7}" font-size="9" text-anchor="middle" fill="#333">${W[i]}</text>`});
+  s+=`<text x="${w/2}" y="${h-8}" font-size="11" text-anchor="middle" fill="#555">${name}</text></svg>`;
+  return `<div class="ch"><h4>${name} <span>${note||''}</span></h4>${s}</div>`;
+}
+const FN={abs:{n:'|z|  (abs)',f:Math.abs},sq:{n:'z²  (square)',f:x=>x*x},relu:{n:'max(0, z)  (ReLU)',f:x=>Math.max(0,x)},exp:{n:'eᶻ  (exp)',f:Math.exp}};
+const norm=a=>{const s=sum(a);return a.map(v=>s===0?NaN:v/s)};
+const chart=(t,sub,svg)=>`<div class="ch"><h4>${t} <span>${sub||''}</span></h4>${svg}</div>`;
+const sm=(a,T)=>{const m=Math.max(...a),e=a.map(v=>Math.exp((v-m)/T)),s=sum(e);return e.map(v=>v/s)};
+// ---------- steps ----------
+const TITLES=['1 · Raw scores','2 · Just divide?','3 · Make them positive','4 · Use eˣ','5 · Softmax + temperature'];
+const tdesc=()=>T<.5?'low T: sharp, almost always the top word':T>5?'very high T: almost uniform, every word nearly equally likely':T>2?'high T: flat, close to random':'T = 1 is plain softmax';
+function s5dyn(){
+  const m=Math.max(...z),e=z.map(v=>Math.exp((v-m)/T)),S=sum(e),p=e.map(v=>v/S),i=sel;
+  const eRaw=z.map(v=>Math.exp(v/T)),SR=sum(eRaw);
+  const ex=isFinite(SR)&&SR<1e9?`<span class="mono">p<sub>${W[i]}</sub> = e<sup>${f2(z[i])}/${f2(T)}</sup> ÷ (${eRaw.map((v,k)=>`e<sup>${f2(z[k])}/${f2(T)}</sup>`).join(' + ')})<br>= ${eRaw[i].toFixed(3)} ÷ (${eRaw.map(v=>v.toFixed(3)).join(' + ')})<br>= ${eRaw[i].toFixed(3)} ÷ ${SR.toFixed(3)} = <b>${pct(p[i])}</b></span>`:`<span class="mono">(the numbers are huge, so real code first subtracts max z: p = e^((z−max)/T) ÷ Σ e^((z−max)/T), which gives the same result) = <b>${pct(p[i])}</b></span>`;
+  const mini=t=>chart('T = '+t,'',bars(sm(z,t),{w:240,h:130,lo:0,hi:1,fmt:v=>Math.round(v*100)+'%',pos:1}));
+  return `<div class="row r3">${chart('<span class="logit">z</span> ÷ T','logits scaled',bars(z.map(v=>v/T),{lo:Math.min(-5,-5/T),hi:Math.max(5,5/T)}))}${chart('e^(z÷T)','all > 0',bars(eRaw.map(v=>isFinite(v)?v:1e9),{lo:0,hi:Math.max(1,...eRaw.filter(isFinite)),pos:1,fmt:v=>v>=1000?v.toExponential(0):v>=100?v.toFixed(0):v.toFixed(1)}))}${chart(PP+' = softmax','probabilities · Σp = 100%',bars(p,{lo:0,hi:1,fmt:pct,pos:1}))}</div>
+  <div class="eq"><div style="font:12px var(--sans);color:#666;margin-bottom:4px">Worked example for the word: ${W.map((w,k)=>`<span class="tok ${k===i?'on':''}" data-sel="${k}">${w}</span>`).join('')}</div>${ex}</div>
+  <p><b>Temperature at a glance</b> (same scores):</p><div class="row r3">${mini(.3)}${mini(1)}${mini(3)}</div>`;
+}
+const LG='<span class="logit">logits z</span>',PP='<span class="prob">p</span>';
+const STEPS=[
+ ()=>`<h2>Step 1 · The network gives raw scores: the <span class="logit">logits</span></h2><p>These five numbers are the <span class="logit">logits</span>, one score for each of five possible next words. The higher a score, the more the network likes that word, but the numbers are not probabilities: they can be negative and do not add up to 1.</p>
+  <div class="row r2">${chart(LG,'raw scores · Σz = '+f2(sum(z)),bars(z,{lo:-5,hi:5}))}<div><div class="goal"><b>What we need</b> (a probability distribution):<br>① every value is <b>≥ 0</b> (no negative probability)<br>② all values <b>add up to 1</b><br>③ a <b>bigger score</b> must give a <b>bigger probability</b></div><p>Try the simplest idea next: divide each score by something.</p></div></div>`,
+ ()=>{
+  const S=sum(z),M=Math.max(...z),d=nm==='sum'?S:M,r=z.map(v=>v/d);
+  const flips=d<0,neg=r.filter(v=>v<0).length,big=r.filter(v=>v>1).length;
+  let msg=[];
+  if(Math.abs(d)<.3)msg.push(`The divisor is only <b>${f2(d)}</b>: dividing by a number close to 0 <b>blows the values up</b> (largest is ${f2(Math.max(...r.map(Math.abs)))}).`);
+  if(flips)msg.push(`The divisor is <b>negative</b> (${f2(d)}), so <b>every sign is flipped</b>: the best score (${W[z.indexOf(M)]}, z=${f2(M)}) becomes <b>${f2(r[z.indexOf(M)])}</b>, and the worst becomes the biggest.`);
+  if(neg)msg.push(`<b>${neg}</b> value${neg>1?'s are':' is'} negative: a negative probability makes no sense.`);
+  if(big)msg.push(`<b>${big}</b> value${big>1?'s are':' is'} bigger than 1.`);
+  if(!msg.length)msg.push(`With these scores nothing looks wrong, but pick the preset <i>Mixed</i> or <i>Negative total</i> above and it breaks.`);
+  return `<h2>Step 2 · Idea: divide by the total (or by the max)</h2><p>Normalizing by the sum is the first thing most people try: <span class="mono" style="font:13px var(--mono)">rᵢ = zᵢ / Σz</span>. Dividing by the max is another. Both are fine only when every score is positive.</p>
+  <div class="ctl" style="margin:6px 0"><span class="seg"><button class="b ${nm==='sum'?'on':'alt'}" data-nm="sum">÷ sum</button><button class="b ${nm==='max'?'on':'alt'}" data-nm="max">÷ max</button></span><span style="font:12.5px var(--mono)">divisor = ${nm==='sum'?'Σz':'max z'} = <b>${f2(d)}</b></span></div>
+  <div class="row r2">${chart(LG,'before',bars(z,{lo:-5,hi:5}))}${chart('r = z ÷ '+(nm==='sum'?'sum':'max'),'after',bars(r,{lo:Math.min(-1,...r),hi:Math.max(1,...r)}))}</div>
+  <div class="bad"><b>Problems</b><br>${msg.join('<br>')}</div><p>We need a function that makes every score <b>positive first</b>. Next: abs, square, ReLU.</p>`},
+ ()=>{
+  const F=FN[fn].f,a=z.map(F),p=norm(a),S=sum(a);let msg='';
+  if(!isFinite(S)||S===0)msg=`All values became 0, so Σ = 0 and the division is <b>0 ÷ 0: undefined</b>.`;
+  else{const bad=[];z.forEach((vi,i)=>z.forEach((vj,j)=>{if(vi<vj-1e-9&&p[i]>=p[j]-1e-9)bad.push([i,j])}));
+    if(bad.length){bad.sort((x,y)=>z[x[0]]-z[y[0]]);const [i,j]=bad[0];msg=`<b>${W[i]}</b> has a <i>lower</i> score (${f2(z[i])}) than <b>${W[j]}</b> (${f2(z[j])}) but gets ${pct(p[i])} versus ${pct(p[j])}: <b>the order is wrong</b>. The sign was thrown away, so a very negative score looks just as strong as a very positive one: the effect is a <b>sign flip</b> in meaning.`}
+    else msg=`With these scores the order survives, but the idea is still fragile: a score of −2 and +2 are indistinguishable for abs and square, and ReLU gives exactly 0% to everything ≤ 0 so those words can never be chosen.`}
+  const tied=fn==='relu'&&a.filter(v=>v===0).length>1?`<br>Also ${a.filter(v=>v===0).length} words are tied at exactly 0.`:'';
+  return `<h2>Step 3 · Make the scores positive first, then divide</h2><p>Apply a function f to every score so the result is never negative, then divide by the sum: <span style="font:13px var(--mono)">pᵢ = f(zᵢ) / Σ f(z)</span>. Pick a function:</p>
+  <div class="ctl" style="margin:6px 0"><span class="seg">${['abs','sq','relu'].map(k=>`<button class="b ${fn===k?'on':'alt'}" data-fn="${k}">${FN[k].n}</button>`).join('')}</span></div>
+  <div class="row r3">${chart(LG,'',bars(z,{lo:-5,hi:5}))}${chart('f(z) = '+FN[fn].n,'all ≥ 0 ✓',bars(a,{lo:0,hi:Math.max(1,...a.filter(isFinite)),pos:1}))}${chart(PP+' = f(z) ÷ Σ f(z)','probabilities · Σp = '+(isFinite(S)&&S!==0?'1':'?'),bars(p.map(v=>isNaN(v)?0:v),{lo:0,hi:1,fmt:pct,pos:1}))}</div>
+  <div class="row r2">${curve(F,FN[fn].n,'the dots are your scores')}<div class="bad"><b>What goes wrong</b><br>${msg}${tied}</div></div>
+  <p>Try the preset <i>All negative</i> or <i>Mixed</i> and switch between the three functions. We need a function that is <b>always positive</b> <i>and</i> <b>keeps the order</b>.</p>`},
+ ()=>{
+  const a=z.map(Math.exp),p=norm(a);
+  const prop=(t,ok)=>`<td class="${ok?'ok':'no'}">${ok?'✓':'✗'}</td>`;
+  return `<h2>Step 4 · Use eˣ: positive for every input, and order-preserving</h2><p>The exponential <b>eˣ</b> is never negative and never zero, and it is strictly increasing, so a bigger score always gives a bigger value. A negative score just becomes a small positive number instead of being flipped.</p>
+  <div class="row r3">${chart(LG,'',bars(z,{lo:-5,hi:5}))}${chart('eᶻ','all > 0 ✓',bars(a,{lo:0,hi:Math.max(...a),pos:1,fmt:v=>v>=100?v.toFixed(0):v.toFixed(1)}))}${chart(PP+' = eᶻ ÷ Σ eᶻ','probabilities · Σp = 1 ✓',bars(p,{lo:0,hi:Math.max(.5,...p),fmt:pct,pos:1}))}</div>
+  <div class="good"><b>Now all three requirements hold:</b> every p ≥ 0 · Σp = ${f2(sum(p))} · the order of the scores is kept (${[...z.keys()].sort((i,j)=>z[j]-z[i]).map(i=>W[i]).join(' > ')}).</div>
+  <p><b>Compare the functions</b> (dots = your scores):</p>
+  <div class="row r4">${curve(Math.abs,'|z|')}${curve(x=>x*x,'z²')}${curve(x=>Math.max(0,x),'ReLU')}${curve(Math.exp,'eᶻ','← only smooth & strictly positive')}</div>
+  <table><tr><th class="l">Property</th><th>|z|</th><th>z²</th><th>ReLU</th><th>eᶻ</th></tr>
+   <tr><td class="l">never negative</td>${prop(0,1)}${prop(0,1)}${prop(0,1)}${prop(0,1)}</tr>
+   <tr><td class="l">bigger score → bigger value (keeps order)</td>${prop(0,0)}${prop(0,0)}${prop(0,0)}${prop(0,1)}</tr>
+   <tr><td class="l">−2 and +2 are different</td>${prop(0,0)}${prop(0,0)}${prop(0,1)}${prop(0,1)}</tr>
+   <tr><td class="l">every word keeps a chance (never exactly 0)</td>${prop(0,0)}${prop(0,0)}${prop(0,0)}${prop(0,1)}</tr>
+   <tr><td class="l">smooth (good for learning with gradients)</td>${prop(0,0)}${prop(0,1)}${prop(0,0)}${prop(0,1)}</tr></table>
+  <p>Normalizing <b>eᶻ ÷ Σ eᶻ</b> is exactly what is called <b>softmax</b>.</p>`},
+ ()=>`<h2>Step 5 · Softmax, with a temperature knob</h2><p>Softmax is eᶻ normalized so everything adds up to 1. Dividing the scores by a <b>temperature T</b> first controls how sure the model sounds. Drag the slider:</p>
+  <div style="font-size:13px;margin:4px 0"><span class="logit">z</span> = logits (raw scores) &nbsp;·&nbsp; <span class="prob">p</span> = probabilities (what we sample from)</div><div class="eq">softmax(z)<sub>i</sub> = <span class="frac"><span>e<sup>zᵢ / T</sup></span><span>Σⱼ e<sup>zⱼ / T</sup></span></span></div>
+  <div class="ctl" style="margin:6px 0"><b>Temperature T</b><input type="range" id="tt" min="0.1" max="10" step="0.01" value="${T}" style="width:300px;accent-color:#E35205"><b id="tval" style="font:700 14px var(--mono);color:var(--ink);min-width:42px">${f2(T)}</b><span id="tdesc" style="font-size:12.5px;color:var(--dim)">${tdesc()}</span></div>
+  <div id="tdyn">${s5dyn()}</div>
+  ${diceBox()}
+  <div class="good"><b>Why this works for language models:</b> softmax gives positive probabilities that sum to 1, keeps the ranking of the scores, never gives an exact 0 to any word, and is smooth, so a model can be trained with gradients. Low T makes it greedy, high T makes it creative (see the Transformer text-generation page).</div>`
+];
+// ---------- ui ----------
+const wcol=i=>`hsl(${[20,210,130,280,45][i]} 70% 80%)`,wcolS=i=>`hsl(${[20,210,130,280,45][i]} 55% 40%)`;
+let counts=[0,0,0,0,0],picks=[],lastR=null,rolling=false;
+function probs(){const m=Math.max(...z),e=z.map(v=>Math.exp((v-m)/T)),s=sum(e);return e.map(v=>v/s)}
+function segsHTML(){const p=probs();let c=0;return p.map((v,i)=>{const l=c*100;c+=v;return `<div style="position:absolute;left:${l}%;width:${v*100}%;top:0;bottom:0;background:${wcol(i)};border-right:1px solid #fff;display:flex;align-items:center;justify-content:center;font:11px var(--mono);overflow:hidden;white-space:nowrap">${v>.07?W[i]+' '+Math.round(v*100)+'%':''}</div>`}).join('')}
+function histHTML(){const p=probs(),n=sum(counts);return W.map((w,i)=>`<b style="color:${wcolS(i)}">${w}</b><div class="hbar"><i style="width:${n?counts[i]/n*100:0}%;background:${wcol(i)};border:1px solid ${wcolS(i)}"></i><u style="left:${p[i]*100}%"></u></div><span>${counts[i]} picks (${n?Math.round(counts[i]/n*100):0}%) · p ${Math.round(p[i]*100)}%</span>`).join('')}
+function diceBox(){return `<div class="eq" style="font:13px var(--sans)"><div class="ctl" style="margin-bottom:4px"><b style="font-size:13px;letter-spacing:0;text-transform:none;color:#111">Pick the next token: roll the dice by <span class="prob">p</span></b><button class="b" id="roll"><span class="die" id="die">🎲</span> Roll</button><button class="b alt" id="roll100">Roll ×100</button><button class="b alt" id="clr">Clear</button></div>
+  <div style="color:#555;margin-bottom:2px">Each word owns a slice of the bar as wide as its probability. The dice picks a random number <b>r</b> between 0 and 1; the slice where r lands is the next token. Change T and roll again: low T lands on the top word almost every time.</div>
+  <div class="dbar"><div id="segs">${segsHTML()}</div><div id="mk"></div></div>
+  <div id="dres" style="min-height:22px;font:600 14px var(--sans)">${lastR===null?'Press Roll.':''}</div>
+  <div style="margin:6px 0 2px;font-size:12px;color:#666">Last picks: <span id="picks">${picks.slice(-10).map(i=>`<span class="tok" style="background:${wcol(i)};border-color:${wcolS(i)}">${W[i]}</span>`).join('')}</span></div>
+  <div class="hist" id="hist">${histHTML()}</div><div style="font-size:11.5px;color:#777;margin-top:4px">Bars = how often each word was picked; the black tick = its probability p. With many rolls the bars approach the ticks.</div></div>`}
+function pick(r){const p=probs();let c=0;for(let i=0;i<p.length;i++){c+=p[i];if(r<c)return i}return p.length-1}
+function dicePaint(){const sg=$('segs');if(sg)sg.innerHTML=segsHTML();const h=$('hist');if(h)h.innerHTML=histHTML();const pk=$('picks');if(pk)pk.innerHTML=picks.slice(-10).map(i=>`<span class="tok" style="background:${wcol(i)};border-color:${wcolS(i)}">${W[i]}</span>`).join('')}
+function resetDice(){counts=[0,0,0,0,0];picks=[];lastR=null;const m=$('mk');if(m)m.style.display='none';const d=$('dres');if(d)d.textContent='Press Roll.'}
+function bindDice(){
+  const r1=$('roll');if(!r1)return;
+  r1.onclick=()=>{if(rolling)return;rolling=true;const die=$('die');die.classList.remove('spin');void die.offsetWidth;die.classList.add('spin');
+    setTimeout(()=>{const r=Math.random(),i=pick(r),m=$('mk');lastR=r;m.style.display='block';m.style.left=(r*100)+'%';$('dres').textContent='…';
+      setTimeout(()=>{counts[i]++;picks.push(i);$('dres').innerHTML=`r = ${r.toFixed(3)} lands in the slice of <span class="tok" style="background:${wcol(i)};border-color:${wcolS(i)}">${W[i]}</span> (p = ${pct(probs()[i])}) → next token: <b>${W[i]}</b>`;dicePaint();rolling=false},700)},650)};
+  $('roll100').onclick=()=>{for(let k=0;k<100;k++){const i=pick(Math.random());counts[i]++;picks.push(i)}$('dres').textContent='Rolled 100 times. Compare each bar with its black tick.';dicePaint()};
+  $('clr').onclick=()=>{resetDice();dicePaint()};
+}
+let tRaf=0;
+function bindSel(){document.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{sel=+b.dataset.sel;$('tdyn').innerHTML=s5dyn();bindSel()})}
+function render(){
+  $('stage').innerHTML=STEPS[step]();
+  $('pills').innerHTML=TITLES.map((t,i)=>`<button class="pill ${i===step?'on':''} ${i<=maxStep?'done':''}" data-s="${i}">${t}</button>`).join('');
+  $('back').disabled=step===0;$('next').disabled=step===STEPS.length-1;
+  $('hint').textContent=`Step ${step+1} of ${STEPS.length}`;
+  document.querySelectorAll('[data-nm]').forEach(b=>b.onclick=()=>{nm=b.dataset.nm;render()});
+  document.querySelectorAll('[data-fn]').forEach(b=>b.onclick=()=>{fn=b.dataset.fn;render()});
+  bindSel();bindDice();
+  const tt=$('tt');if(tt)tt.oninput=()=>{T=+tt.value;if(tRaf)return;tRaf=requestAnimationFrame(()=>{tRaf=0;$('tdyn').innerHTML=s5dyn();$('tval').textContent=f2(T);$('tdesc').textContent=tdesc();bindSel();resetDice();dicePaint()})};
+  document.querySelectorAll('.pill').forEach(b=>b.onclick=()=>{step=+b.dataset.s;maxStep=Math.max(maxStep,step);render()});
+}
+function paint(el){
+  const v=+el.value,pos=v>=0,c=pos?'#E35205':'#1f5fbf',lt=pos?'#f4b48f':'#9db9e6',a=50,b=(v+5)/10*100,lo=Math.min(a,b),hi=Math.max(a,b);
+  el.style.setProperty('--c',c);
+  el.style.background=`linear-gradient(to right,#ddd 0,#ddd ${lo}%,${lt} ${lo}%,${lt} ${hi}%,#ddd ${hi}%,#ddd 100%)`;
+  const lab=$('zv'+el.dataset.z);if(lab){lab.style.color=c;lab.textContent=f2(v)}
+}
+function sliders(){
+  $('sliders').innerHTML=W.map((w,i)=>`<div><b>${w}</b> <span class="v" id="zv${i}">${f2(z[i])}</span><input type="range" min="-5" max="5" step="0.1" value="${z[i]}" data-z="${i}"></div>`).join('');
+  document.querySelectorAll('[data-z]').forEach(s=>{paint(s);s.oninput=()=>{z[+s.dataset.z]=+s.value;paint(s);resetDice();render()}});
+}
+$('presets').innerHTML=PRE.map((p,i)=>`<button class="b alt" data-p="${i}">${p[0]}</button>`).join('');
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{z=PRE[+b.dataset.p][1].slice();resetDice();sliders();render()});
+$('next').onclick=()=>{if(step<STEPS.length-1){step++;maxStep=Math.max(maxStep,step);render()}};$('back').onclick=()=>{if(step>0){step--;render()}};
+sliders();render();
+</script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slurm Job Scheduler</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--panel:#f5f5f5;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--tint:#fdeee5;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px 24px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:13.5px;line-height:1.55;max-width:1000px;margin-bottom:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+  .ctl+.ctl{margin-top:9px}
+  .ctl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+  select,input[type=number]{padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:13px var(--sans);background:#fff}
+  button.b{background:var(--signal);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:600 13px var(--sans);cursor:pointer}
+  button.b.alt{background:#fff;color:var(--ink);border:1px solid var(--line)} button.b.on{background:#000;color:#fff;border-color:#000}
+  button.b:disabled{opacity:.45;cursor:default}
+  button.job{background:#fff;border:2px solid #333;border-radius:8px;padding:6px 10px;font:600 12.5px var(--sans);cursor:pointer;text-align:left;line-height:1.3}
+  button.job small{display:block;font-weight:400;color:var(--dim);font-size:11px}
+  button.job:hover{background:var(--tint);border-color:var(--signal)}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.5;margin-bottom:12px}
+  .flowrow{display:flex;align-items:stretch;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .st{flex:1;min-width:180px;background:#fff;border:2px solid #888;border-radius:10px;padding:8px 12px}
+  .st.act{border-color:var(--signal);background:var(--tint)}
+  .st h3{margin:0;font-size:13.5px} .st p{margin:3px 0 0;font-size:12px;color:var(--dim);line-height:1.4} .st .n{font:700 20px var(--mono);color:var(--signal)}
+  .ar{align-self:center;font-size:20px;color:var(--signal)}
+  .cmd{font:12.5px/1.5 var(--mono);background:#111;color:#eee;border-radius:8px;padding:8px 12px;margin-bottom:12px;white-space:pre-wrap;word-break:break-all;min-height:42px}
+  .cmd b{color:#f4b48f}
+  .qbox{background:#fff;border:2px solid #333;border-radius:10px;padding:8px 12px;margin-bottom:12px}
+  .qbox h2{margin:0 0 6px;font-size:14px} .qbox h2 span{font-weight:400;color:var(--dim);font-size:12px}
+  .qrow{display:flex;gap:8px;align-items:stretch;overflow-x:auto;padding:2px 0 4px;min-height:74px}
+  .qend{align-self:center;font:700 12px var(--mono);color:var(--signal);white-space:nowrap}
+  .qj{border:2px solid #888;border-radius:8px;padding:5px 8px;font:12px var(--mono);line-height:1.35;flex:0 0 auto;position:relative}
+  .qj b{font-size:13px} .qj small{display:block;color:#555;font-size:10.5px}
+  .qj.head{border-width:3px;border-color:#E35205;box-shadow:0 0 0 3px #fdeee5}
+  .qj .tag{position:absolute;top:-9px;left:6px;background:#E35205;color:#fff;font:700 10px var(--sans);padding:1px 6px;border-radius:8px;white-space:nowrap}
+  .cluster{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+  .node{border:2px solid #777;border-radius:10px;padding:6px 10px;background:#fafafa;min-width:140px}
+  .node h4{margin:0 0 5px;font:700 12.5px var(--sans)} .node h4 span{font-weight:400;color:var(--dim);margin-left:4px}
+  .node.alloc{border-color:var(--signal)} .node.mix{border-color:#c98a1b}
+  .gpus{display:flex;gap:4px;flex-wrap:wrap}
+  .g{width:28px;height:28px;border-radius:5px;border:1.5px solid #ccc;background:#fff;font:600 11px var(--mono);display:flex;align-items:center;justify-content:center;color:#222}
+  .two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+  @media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+  .card h2{margin:0 0 6px;font-size:14px} .card h2 span{font-weight:400;color:var(--dim);font-size:12px}
+  table{border-collapse:collapse;width:100%;font:12px var(--mono)} th,td{padding:3px 6px;text-align:left;border-bottom:1px solid #eee;white-space:nowrap} th{color:#666;font-size:11px}
+  td.c{width:6px;padding:0} tr.pd td{color:#777} tr.r td{font-weight:600} tr.cd td{color:#aaa}
+  #log div{padding:3px 0;border-bottom:1px solid #f0f0f0;font-size:12.5px;line-height:1.45} #log div:first-child{font-weight:600}
+  #log i{font:11px var(--mono);color:var(--dim);font-style:normal;margin-right:6px}
+  .stats{display:flex;flex-wrap:wrap;gap:6px 18px;font:12.5px var(--mono);margin-bottom:10px} .stats b{color:var(--signal)}
+  svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+  .gantt{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Slurm <span>Job Scheduler</span></h1>
+  <div class="sub"><b>Slurm</b> is the scheduler that shares a GPU cluster between many users. You write a batch script and submit it with <code>sbatch</code>; the controller (<b>slurmctld</b>) puts it in a queue, repeatedly decides which waiting job may start (by priority, and by filling gaps with small jobs, called <b>backfill</b>), then tells the daemon (<b>slurmd</b>) on the chosen nodes to start it. Submit jobs of different sizes with the buttons, or let the page submit random jobs. One tick = one minute of cluster time. The scheduler and numbers are simplified.</div>
+
+  <div class="panel">
+    <div class="ctl">
+      <b>Cluster</b><select id="nn"><option>2</option><option selected>3</option><option>4</option><option>6</option></select> nodes ×
+      <select id="gp"><option selected>4</option><option>8</option></select> GPUs
+      <b>Policy</b><select id="pol"><option value="bf">Backfill (Slurm default)</option><option value="fifo">Strict priority (no backfill)</option></select>
+      <span style="flex:1"></span>
+      <button class="b" id="step">Step ▸</button><button class="b alt" id="play">Auto-play</button>
+      <select id="spd"><option value="1200">slow</option><option value="600" selected>normal</option><option value="250">fast</option></select>
+      <button class="b alt" id="reset">Reset</button>
+    </div>
+    <div class="ctl">
+      <b>Submit a job (sbatch)</b><span id="presets" style="display:flex;gap:8px;flex-wrap:wrap"></span>
+    </div>
+    <div class="ctl">
+      <b>Custom</b><select id="cg"></select> GPUs for <select id="cd"><option>2</option><option>4</option><option>6</option><option>8</option><option>12</option></select> min
+      <button class="b alt" id="csub">sbatch</button>
+      <label style="font-size:13px;margin-left:12px"><input type="checkbox" id="auto" checked> Also submit random jobs automatically</label>
+      <button class="b alt" id="demo">Load backfill demo</button>
+    </div>
+  </div>
+
+  <div class="flowrow" id="flow"></div>
+  <div class="cmd" id="cmd"></div>
+  <div class="stats" id="stats"></div>
+  <div class="qbox"><h2>Queue in slurmctld <span>(pending jobs, highest priority first. The leftmost job is next in line.)</span></h2><div class="qrow" id="queue"></div></div>
+  <div style="font:700 12px var(--sans);color:#666;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Nodes (slurmd)</div>
+  <div class="cluster" id="cluster"></div>
+
+  <div class="two">
+    <div class="card"><h2>squeue <span>(the queue: PD = pending, R = running, CD = completed)</span></h2><div style="overflow-x:auto"><table id="tbl"></table></div></div>
+    <div class="card"><h2>What the scheduler just did</h2><div id="log"></div></div>
+  </div>
+  <div class="card"><h2>Timeline <span>(each row is one GPU, each column one minute; gaps are idle GPUs)</span></h2><div class="gantt"><svg id="gantt"></svg></div></div>
+  <div class="note" style="margin-top:12px"><b>Why backfill?</b> A big job (say 2 whole nodes) may have to wait until enough GPUs free up. Slurm calculates when that will be and <b>reserves</b> it. While waiting, small jobs are allowed to jump ahead <b>only if they would not delay the big job</b>: they must be done before the reservation, or use GPUs the big job does not need. Compare “Backfill” with “Strict priority” using the demo, and watch the idle gaps in the timeline.</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let resv=null,NN=3,GPN=4,policy='bf',t=0,jobs=[],nextId=1,hist=[],logs=[],nodes=[],timer=null,script=[],rndS=7,sb='',lastEv={sub:false,start:false,done:false};
+const rnd=()=>{rndS|=0;rndS=rndS+0x6D2B79F5|0;let x=Math.imul(rndS^rndS>>>15,1|rndS);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296};
+const total=()=>NN*GPN,nname=i=>'node'+String(i+1).padStart(2,'0');
+const col=id=>`hsl(${(id*47)%360} 70% 80%)`,colS=id=>`hsl(${(id*47)%360} 55% 38%)`;
+const USERS=['alice','bob','carol','dave'];
+function sizes(){return [1,2,4,8,16,32].filter(g=>g<=total()&&(g<=GPN||g%GPN===0))}
+function jobName(g){return g===1?'debug':g===2?'finetune':g<=GPN?'train':'pretrain'}
+function reset(){
+  stop();NN=+$('nn').value;GPN=+$('gp').value;policy=$('pol').value;
+  nodes=Array.from({length:NN},()=>({slots:Array(GPN).fill(0)}));jobs=[];nextId=1;hist=[];logs=[];t=0;script=[];rndS=7;sb='';lastEv={};
+  buildPresets();schedule([]);render();
+}
+function buildPresets(){
+  const P=[[1,4,'debug / notebook'],[2,6,'fine-tune'],[GPN,8,'1 full node'],[GPN*2,10,'2 nodes'],[GPN*4,12,'4 nodes']].filter(p=>p[0]<=total()&&(p[0]<=GPN||p[0]%GPN===0));
+  const seen=new Set(),Q=P.filter(p=>!seen.has(p[0])&&seen.add(p[0]));
+  $('presets').innerHTML=Q.map(p=>`<button class="job" data-g="${p[0]}" data-d="${p[1]}">${p[0]} GPU · ${p[1]} min<small>${p[2]}</small></button>`).join('');
+  document.querySelectorAll('#presets .job').forEach(b=>b.onclick=()=>{submit(+b.dataset.g,+b.dataset.d,null,[]);const ev=[];schedule(ev);addLog(ev);render()});
+  $('cg').innerHTML=sizes().map(g=>`<option>${g}</option>`).join('');
+}
+// ---------- core scheduler ----------
+const freeArr=()=>nodes.map(n=>n.slots.filter(x=>!x).length);
+function fit(g,free){
+  if(g<=GPN){let b=-1;for(let i=0;i<free.length;i++)if(free[i]>=g&&(b<0||free[i]<free[b]))b=i;return b<0?null:[{n:b,c:g}]}
+  const k=g/GPN,sel=[];for(let i=0;i<free.length&&sel.length<k;i++)if(free[i]===GPN)sel.push({n:i,c:GPN});return sel.length===k?sel:null;
+}
+const prio=j=>1000+2*(t-j.submit)+10*j.g;
+function earliest(j,free0,ends){
+  let free=free0.slice();if(fit(j.g,free))return t;
+  for(const e of ends.slice().sort((a,b)=>a.end-b.end)){e.alloc.forEach(x=>free[x.n]+=x.c);if(fit(j.g,free))return e.end}
+  return Infinity;
+}
+const runEnds=()=>jobs.filter(j=>j.st==='R').map(j=>({end:j.end,alloc:j.alloc.map(x=>({n:x.n,c:x.slots.length}))}));
+function startJob(j,a,bf){
+  j.alloc=a.map(x=>{const sl=[];for(let i=0;i<GPN&&sl.length<x.c;i++)if(!nodes[x.n].slots[i]){nodes[x.n].slots[i]=j.id;sl.push(i)}return{n:x.n,slots:sl}});
+  j.st='R';j.start=t;j.end=t+j.d;j.bf=bf;j.reason='';
+}
+function schedule(ev){
+  const P=jobs.filter(j=>j.st==='PD').sort((a,b)=>prio(b)-prio(a)||a.id-b.id);
+  let head=null,tres=Infinity;resv=null;
+  for(const j of P){
+    const free=freeArr(),a=fit(j.g,free);
+    if(!head){
+      if(a){startJob(j,a,false);ev.push(`job ${j.id} (${j.g} GPU) starts on ${nl(j)}.`);lastEv.start=true}
+      else{head=j;j.reason='Resources';tres=earliest(j,free,runEnds());
+        ev.push(`job ${j.id} (${j.g} GPU) is the top-priority job but does not fit now. `+(tres<Infinity?`It is expected to start at t=${tres}: that time is reserved for it.`:''));
+        resv=tres<Infinity?{id:j.id,t:tres}:null;
+        if(policy==='fifo'){P.slice(P.indexOf(j)+1).forEach(x=>x.reason='Priority');break}}
+    }else{
+      if(!a){j.reason='Priority';continue}
+      const f2=free.slice();a.forEach(x=>f2[x.n]-=x.c);
+      const ends=runEnds();ends.push({end:t+j.d,alloc:a});
+      const t2=earliest(head,f2,ends);
+      if(t2<=tres){startJob(j,a,true);ev.push(`job ${j.id} (${j.g} GPU, ${j.d} min) is BACKFILLED on ${nl(j)}: it fits in a gap and will not delay job ${head.id}.`);lastEv.start=true}
+      else{j.reason='Priority';ev.push(`job ${j.id} would fit now but would delay job ${head.id} (it needs ${j.d} min), so it keeps waiting.`)}
+    }
+  }
+}
+function nl(j){const ns=[...new Set(j.alloc.map(x=>x.n))];return ns.map(nname).join(', ')}
+function submit(g,d,user,ev){
+  const j={id:nextId++,name:jobName(g),user:user||'you',g,d,submit:t,st:'PD',reason:'Priority',alloc:[],start:null,end:null};
+  jobs.push(j);lastEv.sub=true;
+  sb=`$ <b>sbatch</b> --job-name=${j.name} --gres=gpu:${g} --nodes=${Math.ceil(g/GPN)} --time=00:${String(d).padStart(2,'0')}:00 train.sh\nSubmitted batch job ${j.id}   (queued in slurmctld, state PD)`;
+  return j;
+}
+function addLog(ev){ev.reverse().forEach(e=>logs.unshift({t,txt:e}));logs=logs.slice(0,40)}
+function step(){
+  lastEv={};const ev=[];
+  hist.push(nodes.flatMap(n=>n.slots.slice()));
+  t++;
+  jobs.filter(j=>j.st==='R'&&j.end<=t).forEach(j=>{j.alloc.forEach(x=>x.slots.forEach(s=>nodes[x.n].slots[s]=0));j.st='CD';lastEv.done=true;ev.push(`job ${j.id} finished (ran ${j.d} min); its GPUs are free.`)});
+  script.filter(s=>s.at===t).forEach(s=>{submit(s.g,s.d,s.u,ev);ev.push(`${s.u||'you'} submits job ${nextId-1} (${s.g} GPU, ${s.d} min).`)});
+  if($('auto').checked&&!script.length&&rnd()<0.55){const S=sizes(),w=S.map((g,i)=>g<=1?.4:g===2?.22:g<=GPN?.2:.1/(i||1));let r=rnd()*w.reduce((a,b)=>a+b,0),k=0;for(;k<S.length-1&&r>w[k];k++)r-=w[k];
+    const D=[2,3,4,6,8,10],u=USERS[Math.floor(rnd()*4)];submit(S[k],D[Math.floor(rnd()*D.length)],u,ev);ev.push(`${u} submits job ${nextId-1} (${S[k]} GPU).`)}
+  schedule(ev);addLog(ev);if(!ev.length)logs.unshift({t,txt:'Nothing changed.'});render();
+}
+// ---------- render ----------
+function render(){
+  const pd=jobs.filter(j=>j.st==='PD').length,rn=jobs.filter(j=>j.st==='R').length,cd=jobs.filter(j=>j.st==='CD').length;
+  $('flow').innerHTML=`<div class="st ${lastEv.sub?'act':''}"><h3>1 · User: sbatch</h3><p>A batch script asks for GPUs and a time limit.</p><div class="n">${jobs.length}</div><p>jobs submitted</p></div><div class="ar">→</div>
+  <div class="st ${pd?'act':''}"><h3>2 · slurmctld (controller)</h3><p>Keeps the queue, sorts by priority, finds free GPUs, backfills gaps.</p><div class="n">${pd}</div><p>pending (PD)</p></div><div class="ar">→</div>
+  <div class="st ${lastEv.start?'act':''}"><h3>3 · slurmd on the nodes</h3><p>Starts the job on the chosen nodes and binds the GPUs.</p><div class="n">${rn}</div><p>running (R)</p></div><div class="ar">→</div>
+  <div class="st ${lastEv.done?'act':''}"><h3>4 · Done</h3><p>GPUs return to the pool.</p><div class="n">${cd}</div><p>completed (CD)</p></div>`;
+  $('cmd').innerHTML=sb||'$ Click a job button above to submit a job with <b>sbatch</b>, or press Step to let time run.';
+  const tot=total(),busyNow=nodes.reduce((a,n)=>a+n.slots.filter(x=>x).length,0),bt=hist.reduce((a,c)=>a+c.filter(x=>x).length,0),started=jobs.filter(j=>j.start!==null);
+  $('stats').innerHTML=`<span>Time: <b>t=${t} min</b></span><span>GPUs busy now: <b>${busyNow}/${tot}</b></span><span>Utilization so far: <b>${hist.length?(bt/(hist.length*tot)*100).toFixed(0):0}%</b></span><span>Average wait: <b>${started.length?(started.reduce((a,j)=>a+j.start-j.submit,0)/started.length).toFixed(1):0} min</b></span>`;
+  const PQ=jobs.filter(j=>j.st==='PD').sort((a,b)=>prio(b)-prio(a)||a.id-b.id);
+  $('queue').innerHTML=PQ.length?`<span class="qend">sbatch →</span>`+PQ.map((j,i)=>`<div class="qj ${i===0?'head':''}" style="background:${col(j.id)};border-color:${i===0?'':colS(j.id)};min-width:${74+Math.min(j.g,16)*4}px">${i===0?`<span class="tag">next in line</span>`:''}<b>#${j.id}</b> ${j.g} GPU<small>${j.d} min · prio ${prio(j)}</small><small>waiting ${t-j.submit} min</small><small>${i===0&&resv&&resv.id===j.id?'reserved: starts t='+resv.t:'(' +j.reason+')'}</small></div>`).join('')+`<span class="qend">→ nodes</span>`:'<span style="color:#999;font-size:13px;align-self:center">The queue is empty: every submitted job is already running or finished.</span>';
+  $('cluster').innerHTML=nodes.map((n,i)=>{const used=n.slots.filter(x=>x).length,s=used===0?'idle':used===GPN?'alloc':'mix';
+    return `<div class="node ${s}"><h4>${nname(i)}<span>${s} · ${used}/${GPN}</span></h4><div class="gpus">${n.slots.map(id=>`<div class="g" style="${id?`background:${col(id)};border-color:${colS(id)}`:''}">${id||''}</div>`).join('')}</div></div>`}).join('');
+  const show=[...jobs.filter(j=>j.st==='PD').sort((a,b)=>prio(b)-prio(a)||a.id-b.id),...jobs.filter(j=>j.st==='R'),...jobs.filter(j=>j.st==='CD').slice(-5)];
+  $('tbl').innerHTML=`<tr><th></th><th>JOBID</th><th>NAME</th><th>USER</th><th>ST</th><th>TIME</th><th>GPUS</th><th>NODELIST(REASON)</th></tr>`+(show.length?show.map(j=>{
+    const el=j.st==='PD'?0:(j.st==='R'?t-j.start:j.d),nl2=j.st==='PD'?`(${j.reason})`:j.st==='R'?nl(j)+(j.bf?' (backfill)':''):'—';
+    return `<tr class="${j.st.toLowerCase()}"><td class="c" style="background:${colS(j.id)}"></td><td>${j.id}</td><td>${j.name}</td><td>${j.user}</td><td>${j.st}</td><td>${el}/${j.d}</td><td>${j.g}</td><td>${nl2}</td></tr>`}).join(''):'<tr><td colspan="8" style="color:#999;padding:10px">queue is empty</td></tr>');
+  $('log').innerHTML=logs.slice(0,10).map(l=>`<div><i>t=${l.t}</i>${l.txt}</div>`).join('')||'<div style="color:#999">No events yet. Press Step, or submit a job.</div>';
+  gantt();
+}
+function gantt(){
+  const W=72,cur=nodes.flatMap(n=>n.slots.slice()),cols=[...hist,cur],first=Math.max(0,cols.length-W),vis=cols.slice(first);
+  const tot=total(),rh=tot<=16?14:tot<=32?10:7,gap=5,x0=64,cw=12,H=24+tot*rh+(NN-1)*gap+18;
+  let s=`<svg viewBox="0 0 ${x0+W*cw+10} ${H}" id="gantt">`;
+  const yOf=g=>20+g*rh+Math.floor(g/GPN)*gap;
+  for(let g=0;g<tot;g++){
+    if(g%GPN===0)s+=`<text x="4" y="${yOf(g)+10}" font-size="10" fill="#666" font-weight="700">${nname(g/GPN)}</text>`;
+    s+=`<rect x="${x0}" y="${yOf(g)}" width="${W*cw}" height="${rh-1}" fill="#f6f6f6"/>`;
+    let k=0;while(k<vis.length){const id=vis[k][g];if(!id){k++;continue}let e=k;while(e+1<vis.length&&vis[e+1][g]===id)e++;
+      const isNow=first+e===cols.length-1;
+      s+=`<rect x="${x0+k*cw}" y="${yOf(g)}" width="${(e-k+1)*cw-1}" height="${rh-1}" fill="${col(id)}" stroke="${colS(id)}" stroke-width=".8" ${isNow?'stroke-dasharray="3 2"':''}/>`;
+      if((e-k+1)*cw>=16&&rh>=10)s+=`<text x="${x0+k*cw+3}" y="${yOf(g)+rh-3}" font-size="${rh>=14?10:8}" fill="#222">${id}</text>`;k=e+1}
+  }
+  for(let i=0;i<vis.length;i++){const tt=first+i;if(tt%10===0)s+=`<text x="${x0+i*cw}" y="${H-4}" font-size="10" fill="#666">${tt}</text><line x1="${x0+i*cw}" x2="${x0+i*cw}" y1="14" y2="${H-14}" stroke="#ddd"/>`}
+  s+=`<text x="${x0+(vis.length-1)*cw-4}" y="12" font-size="10" fill="#E35205" font-weight="700">now</text>`;
+  s+=`</svg>`;const d=document.createElement('div');d.innerHTML=s;$('gantt').replaceWith(d.firstChild);
+}
+// ---------- controls ----------
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Auto-play';$('play').classList.remove('on')}
+$('step').onclick=step;$('reset').onclick=reset;
+$('play').onclick=()=>{if(timer){stop();return}$('play').textContent='Pause';$('play').classList.add('on');step();timer=setInterval(step,+$('spd').value)};
+$('spd').onchange=()=>{if(timer){clearInterval(timer);timer=setInterval(step,+$('spd').value)}};
+$('nn').onchange=$('gp').onchange=reset;$('pol').onchange=()=>{policy=$('pol').value;const ev=[];schedule(ev);addLog(ev);render()};
+$('csub').onclick=()=>{submit(+$('cg').value,+$('cd').value,null,[]);const ev=[];schedule(ev);addLog(ev);render()};
+$('demo').onclick=()=>{
+  $('nn').value=2;$('gp').value=4;$('auto').checked=false;$('pol').value='bf';reset();
+  const D=[[0,3,6,'alice'],[0,3,6,'bob'],[1,8,4,'carol'],[1,1,3,'dave'],[1,1,10,'alice'],[2,2,2,'bob']];
+  D.filter(d=>d[0]===0).forEach(d=>submit(d[1],d[2],d[3],[]));
+  script=D.filter(d=>d[0]>0).map(d=>({at:d[0],g:d[1],d:d[2],u:d[3]}));
+  const ev=['Demo: 2 nodes × 4 GPUs. Two 3-GPU jobs start; at t=1 a job needing both whole nodes (8 GPUs) arrives. Press Step and watch the small jobs.'];schedule(ev);addLog(ev);render();
+};
+reset();
+</script>
+</body>
+</html>
