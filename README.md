@@ -61,6 +61,7 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 ## Evaluation
 
 - [**Vector Distance**](https://llm-ce-kmitl.github.io/learning/eval/distance.html) — Drag a reference and two candidate vectors across 4 quadrants and compare cosine, dot product and Euclidean distance; normalize to unit length
+- [**BERTScore**](https://llm-ce-kmitl.github.io/learning/eval/bert.html) — Split reference and candidates into words, embed them (toy lexicon, no real model), match each word to its most similar word, and average into Precision, Recall and F1
 
 ## Hardware
 

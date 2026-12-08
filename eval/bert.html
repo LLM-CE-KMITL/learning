@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BERTScore</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--panel:#f5f5f5;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--tint:#fdeee5;
+    --cr:#777;--ca:#C2410C;--cb:#F2A33A;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px 28px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:13.5px;line-height:1.55;max-width:980px;margin-bottom:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+  .ctl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+  button.b{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font:600 12.5px var(--sans);cursor:pointer}
+  button.b:hover{border-color:var(--signal)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .card h2{margin:0 0 4px;font-size:16px} .card h2 i{font-style:normal;color:var(--signal);margin-right:6px}
+  .card p{margin:4px 0 8px;font-size:13.5px;line-height:1.55;color:#333}
+  .pick{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;align-items:center;margin-bottom:8px}
+  .pick .nm{font-weight:700;font-size:13px}
+  .pick .f{display:flex;gap:6px;flex-wrap:wrap}
+  .pick select{font:13px var(--sans);padding:5px 6px;border:1px solid var(--line);border-radius:6px;max-width:260px}
+  .pick input{flex:1;min-width:220px;font:13px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px}
+  .sent{margin:6px 0 10px}
+  .sent .nm{font-weight:700;font-size:13px;margin-bottom:3px}
+  .chips{display:flex;gap:5px;flex-wrap:wrap}
+  .chip{border:2px solid var(--c);color:var(--c);border-radius:6px;padding:3px 9px;font:600 13px var(--mono);background:#fff}
+  .chip.oov{border-style:dashed}
+  .chip small{color:#999;font-size:10px;margin-left:4px}
+  .emb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+  table.vt{border-collapse:collapse;font:12.5px var(--mono)} table.vt td{padding:2px 14px 2px 0}table.vt td:first-child{min-width:84px}
+  @media(max-width:900px){.emb{grid-template-columns:minmax(0,1fr)}}
+  .mx{overflow-x:auto;margin:6px 0}
+  table.m{border-collapse:separate;border-spacing:2px;font-family:var(--mono);font-size:12px}
+  table.m th{font:600 12px var(--mono);padding:3px 6px;white-space:nowrap}
+  table.m td{min-width:46px;height:30px;text-align:center;border-radius:4px}
+  table.m td.rm{box-shadow:inset -5px 0 0 #111;font-weight:700}
+  table.m td.cm{box-shadow:inset 0 -5px 0 #1f5fbf;font-weight:700}
+  table.m td.rm.cm{box-shadow:inset -5px 0 0 #111,inset 0 -5px 0 #1f5fbf}
+  .hv{cursor:help;border-bottom:1px dotted #888;border-radius:2px}.hv:hover{background:#fde3d2}
+  td.hl{outline:3px solid var(--hc);outline-offset:-1px;position:relative}
+  table.m td.mx1{background:#fff;font-weight:700;color:#111}
+  .lg{font-size:12px;color:var(--dim);display:flex;gap:16px;flex-wrap:wrap;margin:2px 0 4px}
+  .lg i{display:inline-block;width:14px;height:14px;vertical-align:-3px;margin-right:4px;border-radius:3px}
+  table.s{border-collapse:collapse;width:100%;font-size:13px}
+  table.s th,table.s td{border-bottom:1px solid #eee;padding:6px 8px;text-align:right;font-family:var(--mono)}
+  table.s th:first-child,table.s td:first-child{text-align:left;font-family:var(--sans)}
+  table.s th{font:600 12px var(--sans);color:var(--dim)}
+  td.win{background:#e9f6ec;font-weight:700}
+  .fm{font:12.5px/1.75 var(--mono);color:#333;margin:4px 0;word-break:break-word}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.55;margin:8px 0}
+  .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  @media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+  .tag{display:inline-block;padding:1px 7px;border-radius:10px;font:600 11.5px var(--sans);color:#fff}
+  small.d{color:#888;font-weight:400}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BERT<span>Score</span></h1>
+  <div class="sub">How do we score a candidate answer against a reference with a BERT-style model? Each word becomes a vector, every candidate word is matched to its most similar reference word, and the best-match similarities are averaged into <b>Precision</b>, <b>Recall</b> and <b>F1</b>. No real model runs here: the word vectors come from a tiny hand-made lexicon so you can see every number.</div>
+
+  <div class="panel ctl"><b>Scenarios</b>
+    <button class="b" data-s="0">Paraphrase</button>
+    <button class="b" data-s="1">Unrelated</button>
+    <button class="b" data-s="2">Synonym</button>
+    <button class="b" data-s="3">Opposite meaning</button>
+    <button class="b" data-s="4">High word overlap</button>
+  </div>
+
+  <div class="card"><h2><i>1</i>Pick the data</h2>
+    <p>Choose a reference and a candidate sentence from the list, or type your own. Words missing from the toy lexicon get a random direction (dashed chips below).</p>
+    <div id="pick"></div>
+  </div>
+
+  <div class="card"><h2><i>2</i>Split into words (by spaces)</h2>
+    <p>Lowercase, remove punctuation, then cut at every space. A real BERT would use WordPiece sub-words (for example <code>playing → play ##ing</code>); here one word = one token to keep it readable.</p>
+    <div id="tok"></div>
+  </div>
+
+  <div class="card"><h2><i>3</i>Turn each word into a vector</h2>
+    <p>The real model gives 768 numbers per token that depend on the whole sentence. This toy version uses just 2 numbers (x, y) per word, so you can draw them. Words with similar meaning point in similar directions (cat / kitten, sofa / couch); opposite meanings point opposite ways.</p>
+    <div class="emb" id="emb"></div>
+  </div>
+
+  <div class="card"><h2><i>4</i>Compare every word pair (cosine similarity)</h2>
+    <p>Rows are reference words, columns are candidate words. Each cell is the cosine similarity of two word vectors.</p>
+    <div class="lg"><span><i style="box-shadow:inset -5px 0 0 #111;background:#eee"></i>thick right edge = best match in the row → used for <b>Recall</b></span>
+      <span><i style="box-shadow:inset 0 -5px 0 #1f5fbf;background:#eee"></i>thick bottom edge = best match in the column → used for <b>Precision</b></span></div>
+    <div id="mats"></div>
+  </div>
+
+  <div class="card"><h2><i>5</i>Average the best matches</h2>
+    <div id="calc"></div>
+    <div id="sum" style="margin-top:10px"></div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const L={};
+const add=(words,deg)=>words.split(' ').forEach(w=>L[w]=deg);
+add('the a an is was of to',0);
+add('on upon atop',15);
+add('in across',28);
+add('park garden',55);
+add('cat kitten feline',80);
+add('dog puppy hound',100);
+add('mat rug carpet',120);
+add('sofa couch chair',134);
+add('terrible awful bad',150);
+add('sat sits rested rests lay',185);
+add('not',210);
+add('ran sprinted runs jumped',235);
+add('pizza pasta bread',275);
+add('ate eats',298);
+add('delicious tasty yummy good great nice',330);
+const hs=(s,i)=>{let h=2166136261^i;for(let k=0;k<s.length;k++){h^=s.charCodeAt(k);h=Math.imul(h,16777619)}h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return (h>>>0)/4294967296};
+function vec(w){
+  const oov=!(w in L);
+  const deg=oov?hs(w,1)*360:L[w]+(hs(w,2)-.5)*34;
+  const r=.8+hs(w,3)*.4,t=deg*Math.PI/180;
+  return {v:[r*Math.cos(t),r*Math.sin(t)],oov,deg};
+}
+const cosv=(a,b)=>{let d=0,x=0,y=0;for(let i=0;i<a.length;i++){d+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i]}return d/Math.sqrt(x*y)};
+const tokenize=s=>s.toLowerCase().replace(/[^a-z0-9'\s-]/g,' ').split(/\s+/).filter(Boolean).slice(0,12);
+
+const POOL=['the cat sat on the mat','a kitten rested on the rug','the cat sat on the sofa','the dog ran in the park','a puppy sprinted across the park','the cat ate pizza','the pizza was delicious','the pizza was tasty','the pizza was terrible','the pizza was not good','stock prices fell sharply today'];
+const SC=[[0,1],[0,10],[6,7],[6,8],[0,2]];
+const ROLE=['R','A'],NAME={R:'Reference',A:'Candidate'},COL={R:'#777',A:'#C2410C'};
+let T={R:POOL[0],A:POOL[1]};
+
+function pick(){
+  $('pick').innerHTML=ROLE.map(k=>`<div class="pick"><span class="nm" style="color:${COL[k]}">${NAME[k]}</span>
+    <div class="f"><select data-k="${k}"><option value="-1">(custom)</option>${POOL.map((p,i)=>`<option value="${i}"${T[k]===p?' selected':''}>${p}</option>`).join('')}</select>
+    <input data-k="${k}" value="${T[k]}" maxlength="90"></div></div>`).join('');
+  document.querySelectorAll('#pick select').forEach(s=>s.onchange=()=>{if(+s.value>=0){T[s.dataset.k]=POOL[+s.value];pick();render()}});
+  document.querySelectorAll('#pick input').forEach(i=>i.oninput=()=>{T[i.dataset.k]=i.value;
+    const sel=i.parentNode.querySelector('select');const ix=POOL.indexOf(i.value);sel.value=ix;render()});
+}
+const bg=s=>`rgba(227,82,5,${Math.max(0,Math.min(1,s))*.5})`;
+const f2=x=>x.toFixed(2);
+
+function render(){
+  const tk={},ev={};
+  ROLE.forEach(k=>{tk[k]=tokenize(T[k]);ev[k]=tk[k].map(vec)});
+  $('tok').innerHTML=ROLE.map(k=>`<div class="sent"><div class="nm" style="color:${COL[k]}">${NAME[k]}</div><div class="chips" style="--c:${COL[k]}">${
+    tk[k].length?tk[k].map((w,i)=>`<span class="chip${ev[k][i].oov?' oov':''}">${w}<small>${i+1}</small></span>`).join(''):'<span style="color:#999;font-size:13px">(empty)</span>'}</div></div>`).join('');
+  const row=k=>`<div style="--c:${COL[k]}"><div style="font-weight:700;font-size:13px;color:${COL[k]};margin-bottom:4px">${NAME[k]}</div><table class="vt">${
+    tk[k].map((w,i)=>`<tr><td style="color:${COL[k]};font-weight:600">${w}${ev[k][i].oov?'*':''}</td><td>(${f2(ev[k][i].v[0])}, ${f2(ev[k][i].v[1])})</td></tr>`).join('')}</table></div>`;
+  const SZ=300,SC2=92,cx=SZ/2;
+  const arrows=ROLE.map(k=>tk[k].map((w,i)=>{const v=ev[k][i].v,x=cx+v[0]*SC2,y=cx-v[1]*SC2;
+    return `<line x1="${cx}" y1="${cx}" x2="${x}" y2="${y}" stroke="${COL[k]}" stroke-width="2" stroke-opacity=".55"/><circle cx="${x}" cy="${y}" r="3.5" fill="${COL[k]}"/>`}).join('')).join('');
+  const labels=ROLE.map(k=>tk[k].map((w,i)=>{const v=ev[k][i].v,x=cx+v[0]*SC2,y=cx-v[1]*SC2;
+    return `<text x="${x+(v[0]>=0?6:-6)}" y="${y+(v[1]>=0?-6:13)}" text-anchor="${v[0]>=0?'start':'end'}" font-size="11" font-weight="700" fill="${COL[k]}" stroke="#fff" stroke-width="3" paint-order="stroke">${w}</text>`}).join('')).join('');
+  $('emb').innerHTML=`<div>${row('R')}<div style="height:10px"></div>${row('A')}<div style="font-size:12px;color:var(--dim);margin-top:6px">* = word not in the toy lexicon (random direction).</div></div>
+    <svg viewBox="0 0 ${SZ} ${SZ}" style="width:100%;max-width:360px;background:#fff;border:1px solid var(--line);border-radius:10px">
+      <line x1="0" y1="${cx}" x2="${SZ}" y2="${cx}" stroke="#ccc"/><line x1="${cx}" y1="0" x2="${cx}" y2="${SZ}" stroke="#ccc"/>
+      <circle cx="${cx}" cy="${cx}" r="${SC2}" fill="none" stroke="#ddd" stroke-dasharray="4 3"/>${arrows}${labels}</svg>`;
+  const res={};
+  ['A'].forEach(k=>{
+    const rv=ev.R,cv=ev[k];
+    const M=rv.map(a=>cv.map(b=>cosv(a.v,b.v)));
+    const rowMax=M.map(r=>r.length?Math.max(...r):NaN);
+    const colMax=cv.map((_,j)=>M.length?Math.max(...M.map(r=>r[j])):NaN);
+    const rowIx=M.map(r=>r.indexOf(Math.max(...r))),colIx=cv.map((_,j)=>{const c=M.map(r=>r[j]);return c.indexOf(Math.max(...c))});
+    const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
+    const P=mean(colMax),Rc=mean(rowMax),F=2*P*Rc/(P+Rc);
+    const rs=new Set(tk.R),cs=new Set(tk[k]);
+    const eP=tk[k].length?tk[k].filter(w=>rs.has(w)).length/tk[k].length:NaN,eR=tk.R.length?tk.R.filter(w=>cs.has(w)).length/tk.R.length:NaN,eF=(eP+eR)?2*eP*eR/(eP+eR):0;
+    res[k]={M,rowMax,colMax,rowIx,colIx,P,R:Rc,F,eP,eR,eF};
+  });
+  $('mats').innerHTML=['A'].map(k=>{
+    const r=res[k],cw=tk[k];
+    if(!tk.R.length||!cw.length)return `<div><b style="color:${COL[k]}">${NAME[k]}</b><div style="color:#999;font-size:13px">Need at least one word in the reference and in this candidate.</div></div>`;
+    return `<div style="--c:${COL[k]}"><b style="color:${COL[k]}">${NAME[k]}</b> <small class="d">vs Reference</small><div class="mx"><table class="m">
+      <tr><th></th>${cw.map(w=>`<th style="color:${COL[k]}">${w}</th>`).join('')}<th style="color:#111">max →<br><small class="d">Recall</small></th></tr>
+      ${tk.R.map((w,i)=>`<tr><th style="color:#777;text-align:right">${w}</th>${r.M[i].map((s,j)=>`<td data-c="${i},${j}" class="${r.rowIx[i]===j?'rm ':''}${r.colIx[j]===i?'cm':''}" style="background:${bg(s)};color:#111">${f2(s)}</td>`).join('')}<td class="mx1" data-mr="${i}">${f2(r.rowMax[i])}</td></tr>`).join('')}
+      <tr><th style="color:#111;text-align:right">max ↓<br><small class="d">Precision</small></th>${r.colMax.map((x,j)=>`<td class="mx1" data-mc="${j}">${f2(x)}</td>`).join('')}<td></td></tr></table></div></div>`}).join('');
+  $('calc').innerHTML=['A'].map(k=>{
+    const r=res[k];if(!tk.R.length||!tk[k].length)return '<div></div>';
+    const lst=(a,kd)=>a.map((x,i)=>`<span class="hv" data-kd="${kd}" data-i="${i}">${f2(x)}</span>`).join(' + ');
+    return `<div class="fm" style="--c:${COL[k]}"><b style="color:${COL[k]}">${NAME[k]}</b><br>
+      <b>Precision</b> = average over candidate words of the best match<br>
+      = (${lst(r.colMax,'P')}) / ${r.colMax.length} = <b>${f2(r.P)}</b><br>
+      <b>Recall</b> = average over reference words of the best match<br>
+      = (${lst(r.rowMax,'R')}) / ${r.rowMax.length} = <b>${f2(r.R)}</b><br>
+      <b>F1</b> = 2·P·R / (P + R) = 2·${f2(r.P)}·${f2(r.R)} / (${f2(r.P)} + ${f2(r.R)}) = <b>${f2(r.F)}</b></div>`}).join('');
+  if(!tk.R.length||!tk.A.length){$('sum').innerHTML='';return}
+  const r=res.A,up='<span style="color:#999;font-weight:700">↑</span> ';
+  const lvl=x=>x>=.9?'very close':x>=.75?'fairly close':x>=.5?'only loosely related':'far from the reference';
+  $('sum').innerHTML=`<table class="s"><tr><th></th><th><span style="color:var(--ca)">Candidate</span><span style="color:#999">/R</span></th></tr>
+    <tr><td>${up}BERTScore Precision <small class="d">(higher = better)</small></td><td>${f2(r.P)}</td></tr>
+    <tr><td>${up}BERTScore Recall <small class="d">(higher = better)</small></td><td>${f2(r.R)}</td></tr>
+    <tr><td>${up}<b>BERTScore F1</b> <small class="d">(higher = better)</small></td><td class="win">${f2(r.F)}</td></tr>
+    <tr><td>${up}Exact-word match F1 <small class="d">(for contrast)</small></td><td>${f2(r.eF)}</td></tr></table>
+    <div class="note"><b>BERTScore F1 = ${f2(r.F)}</b>: the candidate is ${lvl(r.F)}.<br>
+    ${r.F-r.eF>.15?'BERTScore is much higher than exact matching because it rewards words with a similar meaning (cat ≈ kitten, mat ≈ rug), not only identical words.':r.eF-r.F>.15?'Exact matching is higher here because many identical words (such as <i>the</i>, <i>on</i>) match perfectly even though the key words differ.':'Both scores are close here. Try <b>Paraphrase</b> to see them split.'}
+    <br><small class="d">In a real model even unrelated text rarely scores near 0, which is why real BERTScore can rescale with a baseline and weight words by IDF; both are left out to keep the arithmetic visible.</small></div>`;
+}
+const SVGNS='http://www.w3.org/2000/svg';
+const ov=document.createElementNS(SVGNS,'svg');
+ov.setAttribute('style','position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:60;overflow:visible');
+ov.innerHTML='<defs><marker id="hvA" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M2,1.5 L9,6 L2,10.5" fill="none" stroke="context-stroke" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><path id="hvP" fill="none" stroke-width="2.5" display="none"/>';
+document.body.appendChild(ov);
+let hlEls=[];
+function hoff(){$('hvP')&&ov.querySelector('#hvP').setAttribute('display','none');hlEls.forEach(e=>e.classList.remove('hl'));hlEls=[]}
+document.addEventListener('mouseover',e=>{
+  const h=e.target.closest('.hv');if(!h){return}
+  const kd=h.dataset.kd,i=+h.dataset.i,mat=$('mats');
+  const tgt=mat.querySelector(kd==='P'?`[data-mc="${i}"]`:`[data-mr="${i}"]`);if(!tgt)return;
+  const col=kd==='P'?'#1f5fbf':'#111';
+  const best=kd==='P'?mat.querySelector('td.cm[data-c$=",'+i+'"]'):mat.querySelector('td.rm[data-c^="'+i+',"]');
+  hoff();[tgt,best].forEach(t=>{if(t){t.style.setProperty('--hc',col);t.classList.add('hl');hlEls.push(t)}});
+  const a=h.getBoundingClientRect(),b=tgt.getBoundingClientRect();
+  const x1=a.left+a.width/2,y1=a.top+a.height/2,x2=b.left+b.width/2,y2=b.top+b.height/2;
+  const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
+  const sx=x1+ux*8,sy=y1+uy*8,ex=x2-ux*Math.min(b.width,b.height)/2-ux*4,ey=y2-uy*Math.min(b.width,b.height)/2-uy*4;
+  const mx=(sx+ex)/2-uy*L*.18,my=(sy+ey)/2+ux*L*.18;
+  const pth=ov.querySelector('#hvP');
+  pth.setAttribute('d',`M${sx},${sy} Q${mx},${my} ${ex},${ey}`);pth.setAttribute('stroke',col);pth.setAttribute('marker-end','url(#hvA)');pth.removeAttribute('display');
+});
+document.addEventListener('mouseout',e=>{if(e.target.closest&&e.target.closest('.hv'))hoff()});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const s=SC[+b.dataset.s];T={R:POOL[s[0]],A:POOL[s[1]]};pick();render()});
+T={R:POOL[0],A:POOL[1]};
+pick();render();
+</script>
+</body>
+</html>
