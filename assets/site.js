@@ -22,6 +22,7 @@
     'math/softmax':['Math','Why Softmax'],
     'eval/distance':['Evaluation','Vector Distance'],
     'eval/bert':['Evaluation','BERTScore'],
+    'eval/rouge':['Evaluation','ROUGE'],
     'hardware/gpu':['Hardware','GPU Inference Flow'],
     'hardware/sm':['Hardware','GPU Core (SM)'],
     'hardware/slurm':['Hardware','Slurm Scheduler'],

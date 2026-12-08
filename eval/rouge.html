@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROUGE</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--panel:#f5f5f5;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--tint:#fdeee5;
+    --cr:#777;--ca:#C2410C;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px 28px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:13.5px;line-height:1.55;max-width:980px;margin-bottom:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+  .ctl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+  button.b{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font:600 12.5px var(--sans);cursor:pointer}
+  button.b:hover{border-color:var(--signal)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .card h2{margin:0 0 4px;font-size:16px} .card h2 i{font-style:normal;color:var(--signal);margin-right:6px}
+  .card p{margin:4px 0 8px;font-size:13.5px;line-height:1.55;color:#333}
+  .pick{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;align-items:center;margin-bottom:8px}
+  .pick .nm{font-weight:700;font-size:13px}
+  .pick .f{display:flex;gap:6px;flex-wrap:wrap}
+  .pick select{font:13px var(--sans);padding:5px 6px;border:1px solid var(--line);border-radius:6px;max-width:260px}
+  .pick input{flex:1;min-width:220px;font:13px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px}
+  .sent{margin:6px 0 10px}
+  .sent .nm{font-weight:700;font-size:13px;margin-bottom:3px}
+  .chips{display:flex;gap:5px;flex-wrap:wrap}
+  .chip{border:2px solid var(--c);color:var(--c);border-radius:6px;padding:3px 9px;font:600 13px var(--mono);background:#fff}
+  .chip small{color:#999;font-size:10px;margin-left:4px}
+  .chip.hit{background:var(--c);color:#fff} .chip.hit small{color:#fff;opacity:.7}
+  .chip.miss{opacity:.55}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .tab{border:2px solid #888;border-radius:20px;padding:6px 16px;font:700 13px var(--sans);background:#fff;cursor:pointer}
+  .tab.on{background:#000;color:#fff;border-color:#000}
+  table.s{border-collapse:collapse;width:100%;font-size:13px}
+  table.s th,table.s td{border-bottom:1px solid #eee;padding:5px 8px;text-align:right;font-family:var(--mono)}
+  table.s th:first-child,table.s td:first-child{text-align:left}
+  table.s th{font:600 12px var(--sans);color:var(--dim)}
+  table.s tr.cur td{background:var(--tint);font-weight:700}
+  table.s td.k{font-family:var(--mono);color:#222}
+  table.s tr.ok td{background:#e9f6ec}
+  .fm{font:12.5px/1.8 var(--mono);color:#333;margin:6px 0;word-break:break-word}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.55;margin:8px 0}
+  .mx{overflow-x:auto;margin:6px 0}
+  table.m{border-collapse:separate;border-spacing:2px;font:12px var(--mono)}
+  table.m th{font:600 12px var(--mono);padding:3px 6px;white-space:nowrap}
+  table.m td{min-width:40px;height:30px;text-align:center;border-radius:4px;background:#f4f4f4;color:#888}
+  table.m td.path{background:rgba(227,82,5,.18);color:#111;font-weight:700}
+  table.m td.hit{background:rgba(227,82,5,.55);color:#111;font-weight:700;box-shadow:inset 0 0 0 2px #E35205}
+  .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  @media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+  small.d{color:#888;font-weight:400}
+  .lg{font-size:12px;color:var(--dim);margin:2px 0 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>RO<span>UGE</span></h1>
+  <div class="sub">ROUGE scores a candidate text (for example a summary) by how much it <b>overlaps</b> with a reference text. <b>ROUGE-N</b> counts matching runs of N consecutive words; <b>ROUGE-L</b> uses the longest common subsequence, so word order matters but gaps are allowed. Words are split at spaces.</div>
+
+  <div class="panel ctl"><b>Examples</b>
+    <button class="b" data-s="0">Paraphrase</button>
+    <button class="b" data-s="1">Word order changed</button>
+    <button class="b" data-s="2">Shorter summary</button>
+    <button class="b" data-s="3">Passive voice</button>
+    <button class="b" data-s="4">Unrelated</button>
+  </div>
+
+  <div class="card"><h2><i>1</i>Pick or type the text</h2>
+    <p>Choose a sentence from the list, or type your own into the box.</p>
+    <div id="pick"></div>
+  </div>
+
+  <div class="card"><h2><i>2</i>Split into words (by spaces)</h2>
+    <p>Lowercase, remove punctuation, then cut at every space.</p>
+    <div id="tok"></div>
+  </div>
+
+  <div class="card"><h2><i>3</i>Choose a ROUGE variant</h2>
+    <div class="tabs" id="tabs"></div>
+    <div id="body"></div>
+  </div>
+
+  <div class="card"><h2><i>4</i>All variants side by side</h2><div id="all"></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const POOL=['the cat sat on the mat','the cat is on the mat','a cat sat on a rug','the quick brown fox jumps over the lazy dog','the brown fox jumps over the dog','the lazy dog jumps over the quick brown fox','the government announced new rules to reduce air pollution in the city','new rules to reduce air pollution were announced by the government','stock prices fell sharply today'];
+const SC=[[0,1],[3,5],[3,4],[6,7],[0,8]];
+const NAME={R:'Reference',A:'Candidate'},COL={R:'#777',A:'#C2410C'};
+let T={R:POOL[3],A:POOL[5]},tab='1';
+const tokenize=s=>s.toLowerCase().replace(/[^a-z0-9'\s-]/g,' ').split(/\s+/).filter(Boolean).slice(0,30);
+const f2=x=>isFinite(x)?x.toFixed(2):'n/a';
+const f3=x=>isFinite(x)?x.toFixed(3):'n/a';
+const ng=(t,n)=>{const o=[];for(let i=0;i+n<=t.length;i++)o.push(t.slice(i,i+n).join(' '));return o};
+const cnt=a=>{const m=new Map();a.forEach(x=>m.set(x,(m.get(x)||0)+1));return m};
+const F=(p,r)=>p+r>0?2*p*r/(p+r):0;
+
+function scoreN(r,c,n){
+  const rg=ng(r,n),cg=ng(c,n),rc=cnt(rg),cc=cnt(cg);
+  let ov=0;rc.forEach((v,k)=>{ov+=Math.min(v,cc.get(k)||0)});
+  const R=rg.length?ov/rg.length:NaN,P=cg.length?ov/cg.length:NaN;
+  return {rg,cg,rc,cc,ov,R,P,F:(isFinite(R)&&isFinite(P))?F(P,R):NaN};
+}
+function lcs(r,c){
+  const m=r.length,n=c.length,D=Array.from({length:m+1},()=>Array(n+1).fill(0));
+  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)D[i][j]=r[i-1]===c[j-1]?D[i-1][j-1]+1:Math.max(D[i-1][j],D[i][j-1]);
+  const path=new Set(),hit=new Set(),ri=new Set(),ci=new Set(),pairs=[];
+  let i=m,j=n;
+  while(i>0&&j>0){
+    if(r[i-1]===c[j-1]){hit.add(i+','+j);path.add(i+','+j);ri.add(i-1);ci.add(j-1);pairs.push([i-1,j-1]);i--;j--}
+    else if(D[i-1][j]>=D[i][j-1]){i--;path.add(i+','+j)}else{j--;path.add(i+','+j)}
+  }
+  const L=D[m][n],R=m?L/m:NaN,P=n?L/n:NaN;
+  return {D,path,hit,ri,ci,pairs,L,R,P,F:(isFinite(R)&&isFinite(P))?F(P,R):NaN};
+}
+function chipsHtml(k,items,hits){
+  return `<div class="chips" style="--c:${COL[k]}">${items.map((w,i)=>`<span class="chip ${hits?(hits[i]?'hit':'miss'):''}">${w}<small>${i+1}</small></span>`).join('')||'<span style="color:#999;font-size:13px">(none)</span>'}</div>`;
+}
+function matchedFlags(a,otherCounts){
+  const rem=new Map(otherCounts);
+  return a.map(x=>{const v=rem.get(x)||0;if(v>0){rem.set(x,v-1);return true}return false});
+}
+
+function pick(){
+  $('pick').innerHTML=['A','R'].map(k=>`<div class="pick"><span class="nm" style="color:${COL[k]}">${NAME[k]}</span>
+    <div class="f"><select data-k="${k}"><option value="-1">(custom)</option>${POOL.map((p,i)=>`<option value="${i}"${T[k]===p?' selected':''}>${p}</option>`).join('')}</select>
+    <input data-k="${k}" value="${T[k]}" maxlength="160"></div></div>`).join('');
+  document.querySelectorAll('#pick select').forEach(s=>s.onchange=()=>{if(+s.value>=0){T[s.dataset.k]=POOL[+s.value];pick();render()}});
+  document.querySelectorAll('#pick input').forEach(i=>i.oninput=()=>{T[i.dataset.k]=i.value;i.parentNode.querySelector('select').value=POOL.indexOf(i.value);render()});
+}
+function tabs(){
+  $('tabs').innerHTML=[['1','ROUGE-1'],['2','ROUGE-2'],['3','ROUGE-3'],['L','ROUGE-L']].map(([k,n])=>`<button class="tab${tab===k?' on':''}" data-t="${k}">${n}</button>`).join('');
+  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+}
+
+function bodyN(r,c,n){
+  const s=scoreN(r,c,n);
+  if(!s.rg.length||!s.cg.length)
+    return `<div class="note">Not enough words: ROUGE-${n} needs at least ${n} words in both the reference and the candidate.</div>`;
+  const rf=matchedFlags(s.rg,s.cc),cf=matchedFlags(s.cg,s.rc);
+  const keys=[];const seen=new Set();[...s.rg,...s.cg].forEach(x=>{if(!seen.has(x)){seen.add(x);keys.push(x)}});
+  const what=n===1?'word':n===2?'pair of neighbouring words (bigram)':'run of 3 words (trigram)';
+  return `<p>ROUGE-${n} looks at every ${what}. A ${n===1?'word':n+'-gram'} counts as matched when it also appears in the other text; each one can only be matched as many times as it appears there (clipped count).</p>
+    <div class="sent"><div class="nm" style="color:${COL.A}">Candidate ${n}-grams <small class="d">(${s.cg.length}, filled = also in reference)</small></div>${chipsHtml('A',s.cg,cf)}</div>
+    <div class="sent"><div class="nm" style="color:${COL.R}">Reference ${n}-grams <small class="d">(${s.rg.length}, filled = also in candidate)</small></div>${chipsHtml('R',s.rg,rf)}</div>
+    <div class="mx"><table class="s" style="max-width:560px"><tr><th>${n}-gram</th><th>in candidate</th><th>in reference</th><th>matched = min</th></tr>
+    ${keys.map(k=>{const a=s.rc.get(k)||0,b=s.cc.get(k)||0,m=Math.min(a,b);return `<tr class="${m?'ok':''}"><td class="k">${k}</td><td>${b}</td><td>${a}</td><td>${m}</td></tr>`}).join('')}
+    <tr><td><b>total</b></td><td>${s.cg.length}</td><td>${s.rg.length}</td><td><b>${s.ov}</b></td></tr></table></div>
+    <div class="fm"><b>Recall</b> = matched / ${n}-grams in reference = ${s.ov} / ${s.rg.length} = <b>${f3(s.R)}</b><br>
+    <b>Precision</b> = matched / ${n}-grams in candidate = ${s.ov} / ${s.cg.length} = <b>${f3(s.P)}</b><br>
+    <b>F1</b> = 2·P·R / (P + R) = 2·${f3(s.P)}·${f3(s.R)} / (${f3(s.P)} + ${f3(s.R)}) = <b>${f3(s.F)}</b></div>`;
+}
+let DR=null,AL={bw:44,gap:10,pad:6};
+function alignSvg(r,c,s){
+  const ml=Math.max(...r.map(w=>w.length),...c.map(w=>w.length)),bw=Math.max(44,ml*8.6+18),gap=10,bh=32,yc=8,yr=118,pad=6;
+  AL={bw,gap,pad};
+  const W=Math.max(r.length,c.length)*(bw+gap)+pad*2;
+  const rx=i=>pad+i*(bw+gap);
+  const cxr=i=>rx(i)+bw/2;
+  const cx=j=>(DR&&DR.i===j)?DR.x-DR.dx:rx(j);
+  const lcsKey=new Set(s.pairs.map(p=>p[0]+','+p[1]));
+  let gray='',org='';
+  r.forEach((a,i)=>c.forEach((b,j)=>{
+    if(a!==b)return;
+    const x1=cx(j)+bw/2,x2=cxr(i);
+    const line=`M${x1},${yc+bh} C${x1},${yc+bh+40} ${x2},${yr-40} ${x2},${yr}`;
+    if(lcsKey.has(i+','+j))org+=`<path d="${line}" fill="none" stroke="#E35205" stroke-width="3.5" stroke-linecap="round"/>`;
+    else gray+=`<path d="${line}" fill="none" stroke="#999" stroke-width="1.8" stroke-dasharray="5 4"/>`;
+  }));
+  const box=(w,x,y,col,hit,extra,cur)=>`<g ${extra||''} style="${cur||''}"><rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="${hit?col:'#fff'}" stroke="${col}" stroke-width="2" ${hit?'':'opacity=".5"'}/><text x="${x+bw/2}" y="${y+bh/2+4.5}" text-anchor="middle" font-family="SF Mono,Menlo,Consolas,monospace" font-size="13" font-weight="700" fill="${hit?'#fff':col}" ${hit?'':'opacity=".7"'} pointer-events="none">${w}</text></g>`;
+  const cands=c.map((w,j)=>({w,j})).sort((a,b)=>(DR&&DR.i===a.j)-(DR&&DR.i===b.j));
+  return `<div class="mx"><svg id="al" viewBox="0 0 ${W} ${yr+bh+8}" width="${W}" height="${yr+bh+8}" style="max-width:none;touch-action:none;user-select:none">
+    ${gray}${org}${r.map((w,i)=>box(w,rx(i),yr,COL.R,s.ri.has(i))).join('')}${cands.map(o=>box(o.w,cx(o.j),yc,COL.A,s.ci.has(o.j),`class="cb" data-j="${o.j}"`,(DR&&DR.i===o.j)?'cursor:grabbing':'cursor:grab')).join('')}</svg></div>`;
+}
+function bodyL(r,c){
+  if(!r.length||!c.length)return `<div class="note">Not enough words: ROUGE-L needs at least one word in both texts.</div>`;
+  const s=lcs(r,c);
+  const seq=r.filter((_,i)=>s.ri.has(i));
+  return `<p>ROUGE-L looks for the <b>longest common subsequence (LCS)</b>: the longest list of words that appear in <b>both</b> texts <b>in the same order</b> (other words may sit in between). Connect equal words with lines; the LCS is the biggest set of lines that <b>never cross</b>.</p>
+    <div class="note" style="margin:6px 0"><b>Try it:</b> drag a candidate word (top row) left or right to change the word order and watch the lines and the score change.</div>
+    <div class="lg"><span style="color:#C2410C;font-weight:700">Candidate (top)</span> · <span style="color:#777;font-weight:700">Reference (bottom)</span> · <span style="color:#E35205;font-weight:700">orange line</span> = word kept in the LCS · <span style="color:#999;font-weight:700">dashed gray line</span> = same word, but it is out of order (or already used), so it is not counted</div>
+    ${alignSvg(r,c,s)}
+    <div class="fm"><b>LCS</b> = <b>${s.L}</b> word${s.L===1?'':'s'}: ${seq.length?'“'+seq.join(' ')+'”':'(none)'}<br>
+    <b>Recall</b> = LCS / words in reference = ${s.L} / ${r.length} = <b>${f3(s.R)}</b><br>
+    <b>Precision</b> = LCS / words in candidate = ${s.L} / ${c.length} = <b>${f3(s.P)}</b><br>
+    <b>F1</b> = 2·P·R / (P + R) = 2·${f3(s.P)}·${f3(s.R)} / (${f3(s.P)} + ${f3(s.R)}) = <b>${f3(s.F)}</b></div>
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;font-weight:600;color:#555">Show how the computer finds the LCS (table)</summary>
+    <p>It fills cell (i, j) with the LCS length of the first i reference words and the first j candidate words: +1 when the two words match, otherwise the larger of the cell above or to the left. Tracing back from the bottom-right corner gives the matched words (strong orange).</p>
+    <div class="mx"><table class="m"><tr><th></th><th>·</th>${c.map(w=>`<th style="color:${COL.A}">${w}</th>`).join('')}</tr>
+    <tr><th style="color:#777">·</th><td>0</td>${c.map(()=>'<td>0</td>').join('')}</tr>
+    ${r.map((w,i)=>`<tr><th style="color:#777;text-align:right">${w}</th><td>0</td>${c.map((_,j)=>{const key=(i+1)+','+(j+1);return `<td class="${s.hit.has(key)?'hit':s.path.has(key)?'path':''}">${s.D[i+1][j+1]}</td>`}).join('')}</tr>`).join('')}</table></div></details>`;
+}
+
+function render(){
+  const r=tokenize(T.R),c=tokenize(T.A);
+  $('tok').innerHTML=[['A',c],['R',r]].map(([k,t])=>`<div class="sent"><div class="nm" style="color:${COL[k]}">${NAME[k]} <small class="d">(${t.length} words)</small></div>${chipsHtml(k,t,null)}</div>`).join('');
+  tabs();
+  $('body').innerHTML=tab==='L'?bodyL(r,c):bodyN(r,c,+tab);
+  const rows=[['1',scoreN(r,c,1)],['2',scoreN(r,c,2)],['3',scoreN(r,c,3)],['L',lcs(r,c)]];
+  const up='<span style="color:#999;font-weight:700">↑</span> ';
+  const ok=r.length&&c.length;
+  $('all').innerHTML=`<table class="s"><tr><th></th><th>${up}Precision</th><th>${up}Recall</th><th>${up}F1 <small class="d">(higher = better)</small></th></tr>
+    ${rows.map(([k,s])=>`<tr class="${k===tab?'cur':''}"><td>ROUGE-${k}</td><td>${ok?f3(s.P):'n/a'}</td><td>${ok?f3(s.R):'n/a'}</td><td>${ok?f3(s.F):'n/a'}</td></tr>`).join('')}</table>
+    <div class="note">ROUGE-1 only asks “are the same words there?”. ROUGE-2 and ROUGE-3 also ask for the same neighbours, so they fall quickly when the word order changes. ROUGE-L keeps the order but allows gaps. Try <b>Word order changed</b> to see the scores drift apart.</div>`;
+}
+document.addEventListener('pointerdown',e=>{
+  const g=e.target.closest&&e.target.closest('.cb');if(!g)return;
+  const svg=$('al'),rc=svg.getBoundingClientRect(),j=+g.dataset.j,x=e.clientX-rc.left;
+  DR={i:j,dx:x-(AL.pad+j*(AL.bw+AL.gap)),x};e.preventDefault();render();
+});
+document.addEventListener('pointermove',e=>{
+  if(!DR)return;
+  const svg=$('al');if(!svg)return;
+  const rc=svg.getBoundingClientRect();DR.x=e.clientX-rc.left;
+  const tk=tokenize(T.A),mid=DR.x-DR.dx+AL.bw/2;
+  const to=Math.max(0,Math.min(tk.length-1,Math.floor((mid-AL.pad)/(AL.bw+AL.gap))));
+  if(to!==DR.i){const w=tk.splice(DR.i,1)[0];tk.splice(to,0,w);T.A=tk.join(' ');DR.i=to;
+    const inp=document.querySelector('#pick input[data-k="A"]');if(inp){inp.value=T.A;inp.parentNode.querySelector('select').value=POOL.indexOf(T.A)}}
+  render();
+});
+const endDrag=()=>{if(DR){DR=null;render()}};
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const s=SC[+b.dataset.s];T={R:POOL[s[0]],A:POOL[s[1]]};pick();render()});
+pick();render();
+</script>
+</body>
+</html>
