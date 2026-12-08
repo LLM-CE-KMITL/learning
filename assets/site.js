@@ -20,6 +20,7 @@
     'transformer/line-gen':['Language Models','Transformer (Line)'],
     'transformer/qkv':['Language Models','Self-Attention (Q·K·V)'],
     'math/softmax':['Math','Why Softmax'],
+    'eval/distance':['Evaluation','Vector Distance'],
     'hardware/gpu':['Hardware','GPU Inference Flow'],
     'hardware/sm':['Hardware','GPU Core (SM)'],
     'hardware/slurm':['Hardware','Slurm Scheduler'],

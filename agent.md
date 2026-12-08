@@ -19,6 +19,7 @@ seq2seq/     rnn.html
 token/       cbow.html (Word2Vec CBOW), bpe.html (BPE tokenizer)
 transformer/ text-gen.html (next-word generation), line-gen.html
 math/        softmax.html (why softmax, temperature)
+eval/        distance.html (cosine / dot / Euclidean on draggable vectors)
 hardware/    gpu.html (CPU→RAM→PCIe→VRAM→GPU cores flow), sm.html (inside one SM), slurm.html (job scheduler)
 agent/       rag.html, tooluse.html, plan.html, react.html
 assets/      site.js, site.css, logo.svg, favicon.svg

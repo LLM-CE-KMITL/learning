@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vector Distance</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--panel:#f5f5f5;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--tint:#fdeee5;
+    --cr:#777;--ca:#C2410C;--cb:#F2A33A;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px 24px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:13.5px;line-height:1.55;max-width:980px;margin-bottom:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+  .ctl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+  .ctl label{font-size:13px;display:flex;gap:5px;align-items:center;cursor:pointer}
+  button.b{background:var(--signal);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:600 13px var(--sans);cursor:pointer}
+  button.b.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  button.b.sm{padding:4px 9px;font-size:12px}
+  .main{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:14px;align-items:start}
+  @media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .card h2{margin:0 0 6px;font-size:16px}
+  svg#pl{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:10px;touch-action:none;user-select:none}
+  .tip{cursor:grab} .tip:active{cursor:grabbing}
+  .vrow{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 8px;align-items:center;font-size:13px;margin-bottom:6px}
+  .vrow .dot{width:12px;height:12px;border-radius:50%}
+  .vrow input[type=number]{width:62px;font:13px var(--mono);padding:3px 4px;border:1px solid var(--line);border-radius:6px}
+  .vrow .xy{display:flex;gap:4px;align-items:center;font-family:var(--mono)}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border-bottom:1px solid #eee;padding:5px 6px;text-align:right;font-family:var(--mono)}
+  th:first-child,td:first-child{text-align:left;font-family:var(--sans)}
+  th{font-family:var(--sans);font-size:12px;color:var(--dim)}
+  td.win{background:#e9f6ec;font-weight:700}
+  .fm{font:12.5px/1.7 var(--mono);color:#333;margin:4px 0}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.55;margin:8px 0}
+  .tag{display:inline-block;padding:1px 7px;border-radius:10px;font:600 11.5px var(--sans);color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vector <span>Distance</span></h1>
+  <div class="sub">Drag the tip of the reference <b style="color:var(--cr)">R</b> or of a candidate <b style="color:var(--ca)">A</b>, <b style="color:var(--cb)">B</b> to change its direction and length. See how <b>cosine</b>, <b>dot product</b> and <b>Euclidean distance</b> rank the two candidates, and why they can disagree.</div>
+
+  <div class="panel ctl">
+    <b>Presets</b>
+    <button class="b alt sm" data-p="0">Cosine vs dot vs distance</button>
+    <button class="b alt sm" data-p="1">Same direction</button>
+    <button class="b alt sm" data-p="2">Same length</button>
+    <button class="b alt sm" data-p="3">Opposite</button>
+    <span style="flex:1"></span>
+    <button class="b" id="normAll">Normalize all to length 1</button>
+    <label><input type="checkbox" id="keep"> keep length 1 while dragging</label>
+    <button class="b alt" id="reset">Reset</button>
+  </div>
+  <div class="panel ctl">
+    <b>Show</b>
+    <label><input type="checkbox" id="oVec"> vector lines</label>
+    <label><input type="checkbox" id="oB" checked> Candidate B</label>
+    <label><input type="checkbox" id="oCoord"> coordinates</label>
+    <label><input type="checkbox" id="oAng"> angle</label>
+    <label><input type="checkbox" id="oDist"> distance line</label>
+    <label><input type="checkbox" id="oProj"> projection (dot product)</label>
+    <label><input type="checkbox" id="oUnit" checked> unit circle</label>
+  </div>
+
+  <div class="main">
+    <svg id="pl" viewBox="0 0 600 600"></svg>
+    <div>
+      <div class="card"><h2>Distance to reference R</h2><div id="dist"></div><div id="win"></div></div>
+      <div class="card"><h2>Vectors</h2><div id="vecs"></div><div id="tbl" style="margin-top:8px"></div></div>
+      <div class="card"><h2>Formulas with your numbers</h2><div id="fm"></div></div>
+    </div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg',O=300,SC=100,NT=3,LIM=2.9;
+const ALL=['R','A','B'],COL={R:'#777',A:'#C2410C',B:'#F2A33A'},LAB={R:'Reference',A:'Candidate A',B:'Candidate B'};
+const showB=()=>$('oB').checked,NAMESF=()=>showB()?ALL:['R','A'],CANDS=()=>showB()?['A','B']:['A'];
+const PRE=[{R:[2.44,.04],A:[.26,.03],B:[2.35,1.13]},
+           {R:[2.4,1.2],A:[1.2,.6],B:[2.8,1.4]},
+           {R:[2.4,0],A:[0,2.4],B:[1.7,1.7]},
+           {R:[2.4,.8],A:[-2.4,-.8],B:[-.8,2.4]}];
+let V=JSON.parse(JSON.stringify(PRE[0]));
+const sx=x=>O+x*SC, sy=y=>O-y*SC;
+const len=v=>Math.hypot(v[0],v[1]);
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+const f=(x,d=2)=>(Math.abs(x)<5e-10?0:x).toFixed(d);
+function cos(a,b){const l=len(a)*len(b);return l<1e-9?NaN:dot(a,b)/l}
+function ang(v){return len(v)<1e-9?NaN:Math.atan2(v[1],v[0])*180/Math.PI}
+function quad(v){if(len(v)<1e-9)return '–';const x=v[0],y=v[1];if(x>=0&&y>=0)return 'Q1';if(x<0&&y>=0)return 'Q2';if(x<0)return 'Q3';return 'Q4'}
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e}
+const svg=$('pl');
+
+function normalize(k){const l=len(V[k]);if(l<1e-9)V[k]=[1,0];else V[k]=[V[k][0]/l,V[k][1]/l]}
+
+function arcPath(a1,a2,r){ // degrees, shortest arc, math orientation
+  let d=((a2-a1+540)%360)-180;const s=a1,e=a1+d;
+  const p=t=>[O+r*Math.cos(t*Math.PI/180),O-r*Math.sin(t*Math.PI/180)];
+  const [x1,y1]=p(s),[x2,y2]=p(e);
+  return `M${x1},${y1} A${r},${r} 0 0 ${d>0?0:1} ${x2},${y2}`;
+}
+
+function draw(){
+  svg.innerHTML='';
+  const Q=[['Q2 (−,+)',0,0,'#fdf3ec'],['Q1 (+,+)',O,0,'#eef4fc'],['Q3 (−,−)',0,O,'#f4f4f4'],['Q4 (+,−)',O,O,'#eef7f0']];
+  Q.forEach(q=>{el('rect',{x:q[1],y:q[2],width:O,height:O,fill:q[3]});
+    el('text',{x:q[1]+(q[1]?O-8:8),y:q[2]+(q[2]?O-10:20),'text-anchor':q[1]?'end':'start','font-size':13,'font-weight':700,fill:'#999'}).textContent=q[0]});
+  for(let i=-NT;i<=NT;i++){
+    el('line',{x1:sx(i),y1:0,x2:sx(i),y2:600,stroke:'#e2e2e2','stroke-width':1});
+    el('line',{x1:0,y1:sy(i),x2:600,y2:sy(i),stroke:'#e2e2e2','stroke-width':1});
+    if(i&&Math.abs(i)<NT){el('text',{x:sx(i),y:O+14,'text-anchor':'middle','font-size':10,fill:'#999'}).textContent=i;
+      el('text',{x:O-5,y:sy(i)+3,'text-anchor':'end','font-size':10,fill:'#999'}).textContent=i}
+  }
+  el('line',{x1:0,y1:O,x2:600,y2:O,stroke:'#555','stroke-width':1.5});
+  el('line',{x1:O,y1:0,x2:O,y2:600,stroke:'#555','stroke-width':1.5});
+  if($('oUnit').checked)el('circle',{cx:O,cy:O,r:SC,fill:'none',stroke:'#888','stroke-width':1.2,'stroke-dasharray':'5 4'});
+  const R=V.R;
+  // overlays
+  CANDS().forEach(k=>{
+    const c=V[k];
+    if($('oProj').checked&&len(R)>1e-9){
+      const u=[R[0]/len(R),R[1]/len(R)],p=dot(c,u),pp=[u[0]*p,u[1]*p];
+      el('line',{x1:sx(c[0]),y1:sy(c[1]),x2:sx(pp[0]),y2:sy(pp[1]),stroke:COL[k],'stroke-width':1.3,'stroke-dasharray':'2 3'});
+      el('line',{x1:O,y1:O,x2:sx(pp[0]),y2:sy(pp[1]),stroke:COL[k],'stroke-width':6,'stroke-opacity':.28,'stroke-linecap':'round'});
+    }
+    if($('oDist').checked){
+      el('line',{x1:sx(R[0]),y1:sy(R[1]),x2:sx(c[0]),y2:sy(c[1]),stroke:COL[k],'stroke-width':1.8,'stroke-dasharray':'6 4'});
+      const d=Math.hypot(R[0]-c[0],R[1]-c[1]);
+      const t=el('text',{x:Math.min((sx(R[0])+sx(c[0]))/2+6,562),y:(sy(R[1])+sy(c[1]))/2-6,'font-size':11,'font-weight':700,fill:COL[k],stroke:'#fff','stroke-width':3,'paint-order':'stroke'});t.textContent='d='+f(d);
+    }
+    if($('oAng').checked&&len(R)>1e-9&&len(c)>1e-9){
+      const r=k==='A'?55:75,a1=ang(R),a2=ang(c);
+      el('path',{d:arcPath(a1,a2,r),fill:'none',stroke:COL[k],'stroke-width':2});
+      const mid=a1+(((a2-a1+540)%360)-180)/2,m=mid*Math.PI/180;
+      const t=el('text',{x:O+(r+14)*Math.cos(m),y:O-(r+14)*Math.sin(m)+4,'text-anchor':'middle','font-size':11,'font-weight':700,fill:COL[k],stroke:'#fff','stroke-width':3,'paint-order':'stroke'});
+      t.textContent=f(Math.acos(Math.max(-1,Math.min(1,cos(R,c))))*180/Math.PI,0)+'°';
+    }
+  });
+  // arrows
+  el('defs').innerHTML=ALL.map(k=>`<marker id="ar${k}" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto"><path d="M2,1.5 L9,6 L2,10.5" fill="none" stroke="${COL[k]}" stroke-opacity=".6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker>`).join('');
+  if($('oVec').checked)NAMESF().forEach(k=>{
+    const v=V[k];
+    el('line',{x1:O,y1:O,x2:sx(v[0]),y2:sy(v[1]),stroke:COL[k],'stroke-width':3.5,'stroke-opacity':.5,'marker-end':`url(#ar${k})`});
+  });
+  NAMESF().forEach(k=>{
+    const v=V[k];
+    const g=el('g',{class:'tip'});g.dataset.k=k;
+    if(!$('oVec').checked)el('circle',{cx:sx(v[0]),cy:sy(v[1]),r:5,fill:COL[k],stroke:'#fff','stroke-width':2},g);
+    el('circle',{cx:sx(v[0]),cy:sy(v[1]),r:15,fill:COL[k],'fill-opacity':.1,stroke:COL[k],'stroke-width':1.5,'stroke-dasharray':'3 2'},g);
+    const t=el('text',{x:sx(v[0])+(sx(v[0])<440?12:-12),y:sy(v[1])+(v[1]>=0?-12:20),'text-anchor':sx(v[0])<440?'start':'end','font-size':14,'font-weight':800,fill:COL[k],stroke:'#fff','stroke-width':3,'paint-order':'stroke'},g);
+    t.textContent=k+($('oCoord').checked?' ('+f(v[0])+', '+f(v[1])+')':'');
+  });
+  el('circle',{cx:O,cy:O,r:3.5,fill:'#111'});
+}
+
+let drag=null,raf=0,pend=null;
+svg.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.tip');if(!g)return;
+  e.preventDefault();drag=g.dataset.k;svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const r=svg.getBoundingClientRect(),k=600/r.width;
+  let x=((e.clientX-r.left)*k-O)/SC,y=(O-(e.clientY-r.top)*k)/SC;
+  x=Math.max(-LIM,Math.min(LIM,x));y=Math.max(-LIM,Math.min(LIM,y));
+  V[drag]=[x,y];if($('keep').checked)normalize(drag);
+  if(!raf)raf=requestAnimationFrame(()=>{raf=0;update()});
+});
+const endDrag=()=>{drag=null};
+svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
+
+function vecUI(){
+  $('vecs').innerHTML=NAMESF().map(k=>`<div class="vrow"><span class="dot" style="background:${COL[k]}"></span>
+    <b style="color:${COL[k]}">${LAB[k]}</b>
+    <span class="xy">x<input type="number" step="0.1" data-k="${k}" data-i="0" value="${f(V[k][0])}">y<input type="number" step="0.1" data-k="${k}" data-i="1" value="${f(V[k][1])}"></span>
+    <button class="b alt sm" data-n="${k}">unit</button></div>`).join('');
+  $('vecs').querySelectorAll('input').forEach(i=>i.oninput=()=>{
+    let n=parseFloat(i.value);if(!isFinite(n))return;n=Math.max(-LIM,Math.min(LIM,n));
+    V[i.dataset.k][+i.dataset.i]=n;update(false,true)});
+  $('vecs').querySelectorAll('button').forEach(b=>b.onclick=()=>{normalize(b.dataset.n);update()});
+}
+function syncInputs(){
+  $('vecs').querySelectorAll('input').forEach(i=>{if(document.activeElement!==i)i.value=f(V[i.dataset.k][+i.dataset.i])});
+}
+
+function metrics(){
+  const R=V.R,o={};
+  ['A','B'].forEach(k=>{const c=V[k];o[k]={len:len(c),ang:ang(c),q:quad(c),cos:cos(R,c),dot:dot(R,c),d:Math.hypot(R[0]-c[0],R[1]-c[1])}});
+  return o;
+}
+function table(){
+  const m=metrics(),R=V.R;
+  const w=(key,hi)=>{const a=m.A[key],b=m.B[key];if(!showB()||!isFinite(a)||!isFinite(b)||Math.abs(a-b)<5e-4)return null;return (hi?a>b:a<b)?'A':'B'};
+  const W={cos:w('cos',true),dot:w('dot',true),d:w('d',false)};
+  const c=(k,key,fn,col)=>`<td class="${W[col]===k?'win':''}">${fn(m[k][key])}</td>`;
+  const nf=x=>isFinite(x)?f(x,3):'n/a';
+  $('tbl').innerHTML=`<table><tr><th></th><th style="color:var(--cr)">R</th><th style="color:var(--ca)">A</th>${showB()?`<th style="color:var(--cb)">B</th>`:''}</tr>
+   <tr><td>length |v|</td><td>${f(len(R))}</td><td>${f(m.A.len)}</td>${showB()?`<td>${f(m.B.len)}</td>`:''}</tr>
+   <tr><td>angle</td><td>${isFinite(ang(R))?f(ang(R),1)+'°':'–'}</td><td>${isFinite(m.A.ang)?f(m.A.ang,1)+'°':'–'}</td>${showB()?`<td>${isFinite(m.B.ang)?f(m.B.ang,1)+'°':'–'}</td>`:''}</tr>
+   <tr><td>quadrant</td><td>${quad(R)}</td><td>${m.A.q}</td>${showB()?`<td>${m.B.q}</td>`:''}</tr>
+</table>`;
+  $('dist').innerHTML=`<table><tr><th></th><th><span style="color:var(--ca)">A</span><span style="color:#999">/R</span></th>${showB()?`<th><span style="color:var(--cb)">B</span><span style="color:#999">/R</span></th>`:''}</tr>
+   <tr><td><span style="color:#999;font-weight:700">↑</span> Cosine Similarity <small style="color:#888;font-weight:400">(higher = better)</small></td>${c('A','cos',nf,'cos')}${showB()?c('B','cos',nf,'cos'):''}</tr>
+   <tr><td><span style="color:#999;font-weight:700">↑</span> Dot Product <small style="color:#888;font-weight:400">(higher = better)</small></td>${c('A','dot',nf,'dot')}${showB()?c('B','dot',nf,'dot'):''}</tr>
+   <tr><td><span style="color:#999;font-weight:700">↓</span> Euclidean Distance <small style="color:#888;font-weight:400">(lower = better)</small></td>${c('A','d',nf,'d')}${showB()?c('B','d',nf,'d'):''}</tr></table>
+   <div style="font-size:12px;color:var(--dim);margin-top:4px">Green cell = closer to R by that measure (higher cosine similarity, higher dot product, lower distance).</div>`;
+  const name=x=>x?`<span class="tag" style="background:${COL[x]}">${x}</span>`:`<span style="color:#888">${showB()?'tie':'–'}</span>`;
+  const vals=[W.cos,W.dot,W.d].filter(Boolean);
+  const agree=vals.length&&vals.every(x=>x===vals[0]);
+  let msg=`<div class="note"><b>Closer to R:</b> cosine similarity → ${name(W.cos)} &nbsp; dot → ${name(W.dot)} &nbsp; distance → ${name(W.d)}<br>`;
+  if(!showB())msg+='Candidate B is hidden. Tick <b>Candidate B</b> in Show to compare the two candidates.';
+  else if(!vals.length)msg+='Nothing to compare yet (zero vector or tie).';
+  else if(!agree)msg+='The three measures <b>disagree</b>. Cosine similarity looks only at direction; dot product also rewards a long vector; distance penalises any gap, in direction or in length.';
+  else msg+='All measures agree here. Try making one candidate much longer in the same direction to see them split.';
+  const unit=[R,V.A].concat(showB()?[V.B]:[]).every(v=>Math.abs(len(v)-1)<2e-3);
+  if(unit)msg+='<br>All three have length 1, so <b>dot = cosine</b> and <b>d² = 2 − 2·cos</b>: the rankings are identical.';
+  $('win').innerHTML=msg+'</div>';
+}
+function formulas(){
+  const R=V.R,m=metrics();
+  const line=(k)=>{const c=V[k],mm=m[k];
+    const cs=isFinite(mm.cos)?f(mm.cos,3):'n/a';
+    return `<div class="fm"><b style="color:${COL[k]}">${k}</b><br>
+    dot = ${f(R[0])}·${f(c[0])} + ${f(R[1])}·${f(c[1])} = <b>${f(mm.dot,3)}</b><br>
+    cos sim = dot / (|R|·|${k}|) = ${f(mm.dot,3)} / (${f(len(R))}·${f(mm.len)}) = <b>${cs}</b><br>
+    d = √((${f(R[0])}−${f(c[0])})² + (${f(R[1])}−${f(c[1])})²) = <b>${f(mm.d,3)}</b></div>`};
+  $('fm').innerHTML=CANDS().map(line).join('');
+}
+function update(skipUI,typing){
+  draw();table();formulas();
+  if(!typing)syncInputs();
+}
+function setAll(p){V=JSON.parse(JSON.stringify(p));update()}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>setAll(PRE[+b.dataset.p]));
+$('reset').onclick=()=>setAll(PRE[0]);
+$('normAll').onclick=()=>{ALL.forEach(normalize);update()};
+['oVec','oCoord','oAng','oDist','oProj','oUnit'].forEach(i=>$(i).onchange=()=>update());
+$('oB').onchange=()=>{vecUI();update()};
+$('keep').onchange=()=>{if($('keep').checked){ALL.forEach(normalize);update()}};
+vecUI();update();
+</script>
+</body>
+</html>

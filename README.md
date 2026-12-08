@@ -58,6 +58,10 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 
 - [**Why Softmax**](https://llm-ce-kmitl.github.io/learning/math/softmax.html) — Step by step: why dividing by the sum, abs, square or ReLU fail (negative values, flipped signs), why e^x works, and how temperature reshapes the probabilities
 
+## Evaluation
+
+- [**Vector Distance**](https://llm-ce-kmitl.github.io/learning/eval/distance.html) — Drag a reference and two candidate vectors across 4 quadrants and compare cosine, dot product and Euclidean distance; normalize to unit length
+
 ## Hardware
 
 - [**GPU Inference Flow**](https://llm-ce-kmitl.github.io/learning/hardware/gpu.html) — CPU loads weights from RAM into VRAM and launches GPU kernels; simulate small, large, MoE and several models in parallel on 1–8 GPUs
