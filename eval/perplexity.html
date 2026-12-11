@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Perplexity</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--panel:#f5f5f5;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--tint:#fdeee5;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px 28px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:13.5px;line-height:1.55;max-width:980px;margin-bottom:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+  .ctl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+  button.b{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font:600 12.5px var(--sans);cursor:pointer}
+  button.b:hover{border-color:var(--signal)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .card h2{margin:0 0 4px;font-size:16px} .card h2 i{font-style:normal;color:var(--signal);margin-right:6px}
+  .card p{margin:4px 0 8px;font-size:13.5px;line-height:1.55;color:#333}
+  .pick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .pick select{font:13px var(--sans);padding:5px 6px;border:1px solid var(--line);border-radius:6px;max-width:280px}
+  .pick input[type=text]{flex:1;min-width:240px;font:13px var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px}
+  .chips{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+  .chip{border:2px solid #C2410C;color:#C2410C;border-radius:6px;padding:3px 9px;font:600 13px var(--mono);background:#fff}
+  .chip small{color:#999;font-size:10px;margin-left:4px}
+  .chip.sp{border-color:#999;color:#777;border-style:dashed}
+  .chip.unk{border-style:dashed}
+  table.t{border-collapse:collapse;width:100%;font-size:13px}
+  table.t th,table.t td{border-bottom:1px solid #eee;padding:5px 8px;text-align:right;font-family:var(--mono);white-space:nowrap}
+  table.t th{font:600 12px var(--sans);color:var(--dim)}
+  table.t th:nth-child(-n+3),table.t td:nth-child(-n+3){text-align:left}
+  table.t tr.rw{cursor:pointer} table.t tr.rw:hover td{background:#faf5f1}
+  table.t tr.sel td{background:var(--tint)}
+  .bar{display:inline-block;height:12px;border-radius:3px;vertical-align:middle;margin-right:6px}
+  .fm{font:13px/1.85 var(--mono);color:#333;margin:6px 0;word-break:break-word}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.55;margin:8px 0}
+  .big{font:800 34px var(--mono);color:var(--signal)}
+  .two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+  @media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+  .dr{display:grid;grid-template-columns:90px 1fr 56px;gap:6px;align-items:center;font:12.5px var(--mono);margin:3px 0}
+  .dr .tr{background:#eee;border-radius:3px;height:14px;position:relative}
+  .dr .fl{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#f0b48f}
+  .dr.act .fl{background:var(--signal)} .dr.act{font-weight:800}
+  .sl{display:flex;gap:10px;align-items:center;font-size:13px;flex-wrap:wrap}
+  .sl input{width:240px;accent-color:#E35205}
+  small.d{color:#888;font-weight:400}
+  details summary{cursor:pointer;font-size:13px;font-weight:600;color:#555;margin:4px 0}
+  .corp{font:12px/1.7 var(--mono);color:#555}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Per<span>plexity</span></h1>
+  <div class="sub">Perplexity measures how <b>surprised</b> a language model is by a text. The model gives each next word a probability; if the real words got high probabilities the model is not surprised (low perplexity), and if they got tiny probabilities it is very surprised (high perplexity). No real LLM runs here: a tiny word-pair (bigram) model learned from 12 short sentences plays the role of the model, so every number can be followed.</div>
+
+  <div class="panel ctl"><b>Examples</b>
+    <button class="b" data-s="0">Seen in training</button>
+    <button class="b" data-s="1">New but plausible</button>
+    <button class="b" data-s="2">Odd meaning</button>
+    <button class="b" data-s="3">Scrambled order</button>
+    <button class="b" data-s="4">Unknown words</button>
+  </div>
+
+  <div class="card"><h2><i>1</i>Pick or type a text</h2>
+    <div class="pick"><select id="sel"></select><input type="text" id="inp" maxlength="120"></div>
+    <div class="sl"><b style="font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#666">Smoothing k</b>
+      <input type="range" id="kk" min="0.01" max="1" step="0.01" value="0.1"><span id="kv" style="font-family:var(--mono)"></span>
+      <small class="d">k is a small pseudo-count added to every word pair so that unseen pairs do not get probability 0. Smaller k = the model trusts its training sentences more.</small></div>
+    <details><summary>Show the tiny training set the model learned from</summary><div class="corp" id="corp"></div></details>
+  </div>
+
+  <div class="card"><h2><i>2</i>Split into words (by spaces)</h2>
+    <p>Lowercase, remove punctuation, cut at spaces. Two special markers are added: <code>&lt;s&gt;</code> = start and <code>&lt;/s&gt;</code> = end. A word the model never saw is treated as <code>&lt;unk&gt;</code>.</p>
+    <div class="chips" id="tok"></div>
+  </div>
+
+  <div class="card"><h2><i>3</i>How likely was each word?</h2>
+    <p>For each position the model sees the previous word and gives a probability to the real next word: <b>p = (count(prev, word) + k) / (count(prev) + k·V)</b>. Surprise is <b>−ln p</b>: a probability of 1 costs 0, a tiny probability costs a lot. Click a row to see everything the model expected there.</p>
+    <div class="two"><div id="rows" style="overflow-x:auto"></div><div id="dist"></div></div>
+  </div>
+
+  <div class="card"><h2><i>4</i>Average the surprise, then undo the log</h2>
+    <div class="fm" id="calc"></div>
+    <div id="res"></div>
+  </div>
+
+  <div class="card"><h2><i>5</i>Compare with other sentences</h2>
+    <p>Same model, same k (bar length uses a log scale, because perplexity can grow very fast). <b>Lower perplexity = the model is less surprised = the text fits the model better.</b></p>
+    <div id="cmp"></div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const CORPUS=['the cat sat on the mat','the dog sat on the rug','the cat ate the pizza','the dog ate the bread','a cat sat on the sofa','the dog ran in the park','the cat ran in the garden','a dog sat on the mat','the pizza was delicious','the bread was tasty','the cat is on the sofa','the dog is in the park'];
+const POOL=['the cat sat on the mat','the dog sat on the sofa','the cat ran in the park','the mat sat on the cat','cat the on sat mat the','the pizza was delicious','the cat ate the quantum physics','stock prices fell sharply today','the dog ran in the garden'];
+const SC=[0,1,3,4,6];
+const tokenize=s=>s.toLowerCase().replace(/[^a-z0-9'\s-]/g,' ').split(/\s+/).filter(Boolean).slice(0,24);
+// train bigram counts
+const VOC=new Set(),BI=new Map(),UNI=new Map();
+CORPUS.forEach(s=>{const t=['<s>',...tokenize(s),'</s>'];t.forEach(w=>{if(w!=='<s>'&&w!=='</s>')VOC.add(w)});
+  for(let i=1;i<t.length;i++){const k=t[i-1]+'|'+t[i];BI.set(k,(BI.get(k)||0)+1);UNI.set(t[i-1],(UNI.get(t[i-1])||0)+1)}});
+const TARGETS=[...VOC].sort().concat(['</s>','<unk>']);
+const V=TARGETS.length;
+let K=.1,text=POOL[0],sel=0;
+const f=(x,d=3)=>x.toFixed(d);
+const mapW=w=>VOC.has(w)||w==='</s>'?w:'<unk>';
+function prob(prev,w){const c=BI.get(prev+'|'+w)||0,cp=UNI.get(prev)||0;return {p:(c+K)/(cp+K*V),c,cp}}
+function evalText(txt){
+  const t=['<s>',...tokenize(txt),'</s>'];const rows=[];
+  for(let i=1;i<t.length;i++){const w=mapW(t[i]),prev=mapW(t[i-1]==='<s>'?'<s>':t[i-1]);const r=prob(prev,w);rows.push({prev:t[i-1],prevM:prev,w:t[i],wm:w,...r,nll:-Math.log(r.p)})}
+  const n=rows.length,sum=rows.reduce((a,r)=>a+r.nll,0);
+  return {rows,n,sum,mean:sum/n,ppl:Math.exp(sum/n)};
+}
+function dists(prev){return TARGETS.map(w=>({w,p:prob(prev,w).p})).sort((a,b)=>b.p-a.p)}
+
+function head(){
+  $('sel').innerHTML='<option value="-1">(custom)</option>'+POOL.map((p,i)=>`<option value="${i}">${p}</option>`).join('');
+  $('corp').innerHTML=CORPUS.join('<br>');
+}
+function sync(){$('sel').value=POOL.indexOf(text);$('inp').value=text;$('kv').textContent=K.toFixed(2)}
+function render(){
+  const E=evalText(text);
+  $('tok').innerHTML=['<s>',...tokenize(text),'</s>'].map((w,i,a)=>{const sp=(w==='<s>'||w==='</s>'),unk=!sp&&!VOC.has(w);return `<span class="chip${sp?' sp':''}${unk?' unk':''}">${w.replace('<','&lt;').replace('>','&gt;')}${unk?'<small>→ &lt;unk&gt;</small>':''}</span>`}).join('');
+  if(sel>=E.rows.length)sel=0;
+  const mx=Math.max(...E.rows.map(r=>r.nll),1);
+  $('rows').innerHTML=`<table class="t"><tr><th>#</th><th>previous</th><th>word</th><th>count(prev,word)</th><th>count(prev)</th><th>p</th><th>−ln p</th></tr>
+    ${E.rows.map((r,i)=>`<tr class="rw${i===sel?' sel':''}" data-i="${i}"><td>${i+1}</td><td>${r.prev.replace('<','&lt;').replace('>','&gt;')}</td><td><b>${r.w.replace('<','&lt;').replace('>','&gt;')}</b></td><td>${r.c}</td><td>${r.cp}</td><td>${f(r.p)}</td><td><span class="bar" style="width:${Math.max(2,r.nll/mx*70)}px;background:hsl(${Math.max(0,28-r.nll*5)},85%,${60-Math.min(15,r.nll*2)}%)"></span>${f(r.nll)}</td></tr>`).join('')}</table>`;
+  document.querySelectorAll('#rows tr.rw').forEach(tr=>tr.onclick=()=>{sel=+tr.dataset.i;render()});
+  const r=E.rows[sel],d=dists(r.prevM);
+  let top=d.slice(0,7);if(!top.some(x=>x.w===r.wm))top.push(d.find(x=>x.w===r.wm));
+  const m=Math.max(...top.map(x=>x.p));
+  $('dist').innerHTML=`<div style="font-size:13px;margin-bottom:6px">After <b style="font-family:var(--mono)">${r.prev.replace('<','&lt;').replace('>','&gt;')}</b> the model expected:</div>
+    ${top.map(x=>`<div class="dr${x.w===r.wm?' act':''}"><span>${x.w.replace('<','&lt;').replace('>','&gt;')}</span><span class="tr"><span class="fl" style="width:${x.p/m*100}%"></span></span><span>${f(x.p)}</span></div>`).join('')}
+    <div style="font-size:12px;color:#888;margin-top:4px">Orange = the word that really came next. All ${V} candidates add up to 1.</div>`;
+  const sumS=E.rows.map(r=>f(r.nll,2)).join(' + ');
+  $('calc').innerHTML=`<b>Total surprise</b> = ${sumS} = <b>${f(E.sum,2)}</b><br>
+    <b>Average surprise</b> = total / N = ${f(E.sum,2)} / ${E.n} = <b>${f(E.mean)}</b><br>
+    <b>Perplexity</b> = e<sup>average surprise</sup> = e<sup>${f(E.mean)}</sup> = <b>${f(E.ppl,2)}</b>`;
+  const lvl=E.ppl<2?'almost certain at every step':E.ppl<4?'it was choosing among only a few words':E.ppl<8?'moderately surprised':E.ppl<V*.7?'quite surprised':'about as lost as random guessing';
+  $('res').innerHTML=`<div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap"><div><div class="big">${f(E.ppl,2)}</div><small class="d">↓ perplexity (lower = better)</small></div>
+    <div class="note" style="flex:1;min-width:260px;margin:0">Reading it: on average the model acted as if it were choosing between about <b>${f(E.ppl,1)}</b> equally likely words at each step (${lvl}). Pure random guessing over this model's ${V} possible words would give perplexity <b>${V}</b>.</div></div>`;
+  const all=POOL.map(p=>({t:p,ppl:evalText(p).ppl}));
+  if(POOL.indexOf(text)<0)all.push({t:text,ppl:E.ppl,me:true});
+  all.sort((a,b)=>a.ppl-b.ppl);const M=Math.log(Math.max(...all.map(x=>x.ppl)));
+  $('cmp').innerHTML=`<table class="t" style="max-width:760px"><tr><th>#</th><th>text</th><th></th><th>↓ perplexity</th></tr>${all.map((x,i)=>`<tr class="${(x.t===text)?'sel':''}"><td>${i+1}</td><td style="white-space:normal">${x.t||'(empty)'}</td><td style="width:200px;text-align:left"><span class="bar" style="width:${Math.max(4,Math.log(x.ppl)/M*180)}px;background:#E35205;opacity:${x.t===text?1:.45}"></span></td><td>${f(x.ppl,2)}</td></tr>`).join('')}</table>`;
+}
+$('sel').onchange=()=>{if(+$('sel').value>=0){text=POOL[+$('sel').value];sel=0;sync();render()}};
+$('inp').oninput=()=>{text=$('inp').value;$('sel').value=POOL.indexOf(text);render()};
+$('kk').oninput=()=>{K=+$('kk').value;$('kv').textContent=K.toFixed(2);render()};
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{text=POOL[SC[+b.dataset.s]];sel=0;sync();render()});
+head();sync();render();
+</script>
+</body>
+</html>

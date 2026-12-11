@@ -23,6 +23,7 @@
     'eval/distance':['Evaluation','Vector Distance'],
     'eval/bert':['Evaluation','BERTScore'],
     'eval/rouge':['Evaluation','ROUGE'],
+    'eval/perplexity':['Evaluation','Perplexity'],
     'hardware/gpu':['Hardware','GPU Inference Flow'],
     'hardware/sm':['Hardware','GPU Core (SM)'],
     'hardware/slurm':['Hardware','Slurm Scheduler'],
