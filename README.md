@@ -45,6 +45,8 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 - [**Transformer (Text)**](https://llm-ce-kmitl.github.io/learning/transformer/text-gen.html) — Step through text generation, token by token
 - [**Transformer (Line)**](https://llm-ce-kmitl.github.io/learning/transformer/line-gen.html) — Visualize transformer attention on sequences
 - [**Self-Attention (Q·K·V)**](https://llm-ce-kmitl.github.io/learning/transformer/qkv.html) — one attention head, one layer: Q/K/V, scores, softmax and output with editable cells, add/remove tokens and step-by-step arithmetic
+- [**Positional Embedding**](https://llm-ce-kmitl.github.io/learning/transformer/pe-sinusoidal.html) — why attention needs position, why integers and binary bits fail, and why sine/cosine (clock hands, rotation by offset)
+- [**RoPE**](https://llm-ce-kmitl.github.io/learning/transformer/pe-rope.html) — rotary position embedding: rotate Q and K by position so the attention score depends only on the gap between tokens
 - [**Transformer (Q·K·V · 2 layers)**](https://llm-ce-kmitl.github.io/learning/transformer/qkv-layer.html) — 2-layer, 2-head transformer with editable vectors and matrices, causal mask and feed-forward
 
 ## Agents

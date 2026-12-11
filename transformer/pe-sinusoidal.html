@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Positional Embedding</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--blue:#1f5fbf;--tint:#fdeee5;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 20px 28px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:14px;line-height:1.6;max-width:900px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .card h2{margin:0 0 6px;font-size:17px} .card h2 i{font-style:normal;color:var(--signal);margin-right:6px}
+  .card p{margin:6px 0 10px;font-size:14px;line-height:1.6;color:#333}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:9px 12px;font-size:13.5px;line-height:1.6;margin:10px 0 2px}
+  .sl{display:flex;gap:10px;align-items:center;font-size:13px;flex-wrap:wrap;margin:8px 0}
+  .sl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+  .sl input[type=range]{width:300px;accent-color:#E35205}
+  .sl .v{font-family:var(--mono);font-weight:700;min-width:44px}
+  table.t{border-collapse:collapse;width:100%;font-size:13px}
+  table.t th,table.t td{border-bottom:1px solid #eee;padding:5px 8px;text-align:left;font-family:var(--mono);white-space:nowrap}
+  table.t th{font:600 12px var(--sans);color:var(--dim)}
+  table.t td.ok{color:#15803d;font-weight:800} table.t td.no{color:#b91c1c;font-weight:800}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:6px 0}
+  @media(max-width:800px){.grid3{grid-template-columns:minmax(0,1fr)}}
+  canvas{width:100%;display:block;border:1px solid #ddd;border-radius:4px;image-rendering:pixelated}
+  .gt{font:700 13px var(--sans);margin:4px 0}
+  .gs{font:11.5px var(--mono);color:#777;margin-top:2px}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+  .fm{font:13px/1.8 var(--mono);color:#333;margin:6px 0}
+  .words{display:flex;gap:8px;margin:6px 0 10px}
+  .w{border:2px solid #C2410C;color:#C2410C;border-radius:8px;padding:5px 12px;font:700 14px var(--mono);background:#fff;position:relative}
+  .w small{position:absolute;top:-9px;left:6px;background:#fff;color:#888;font:600 10px var(--mono);padding:0 3px}
+  .odo{display:flex;gap:4px;margin:6px 0}
+  .odo span{width:30px;height:38px;border-radius:6px;background:#eee;color:#888;font:800 20px/38px var(--mono);text-align:center}
+  .odo span.f{background:var(--signal);color:#fff}
+  .clocks{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
+  .clk{text-align:center;font:12px var(--mono);color:#555}
+  .clk b{display:block;font:700 13px var(--sans);color:#111;margin-top:2px}
+  svg text{font-family:var(--mono)}
+  code{background:#f1f1f1;border-radius:4px;padding:0 4px;font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Positional <span>Embedding</span></h1>
+  <div class="sub">A Transformer reads all words <b>at the same time</b>, so it does not know which word came first. The fix: give every position its own <b>"address" made of numbers</b>, and add it to the word. The question is what numbers to use. This page tries three ideas: <b>plain counting numbers</b>, <b>binary</b>, and the winner, <b>clock hands (sin / cos)</b>.</div>
+
+  <div class="card"><h2><i>0</i>Where it sits in a Transformer</h2>
+    <p>The position vector is added <b>once</b>, at the very beginning: right after the word is turned into a vector and <b>before the first Transformer block</b>. After that the blocks just see "word + position" and never add it again.</p>
+    <svg viewBox="0 0 900 250" width="100%" id="dg">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker>
+        <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#E35205"/></marker></defs>
+      <g font-size="12" text-anchor="middle">
+        <rect x="8" y="65" width="92" height="56" rx="8" fill="#fff" stroke="#888"/><text x="54" y="88" font-weight="700">Words</text><text x="54" y="106" fill="#666" font-size="10">dog bites man</text>
+        <line x1="100" y1="93" x2="125" y2="93" stroke="#666" stroke-width="2" marker-end="url(#ar)"/>
+        <rect x="127" y="65" width="108" height="56" rx="8" fill="#fff" stroke="#888"/><text x="181" y="88" font-weight="700">Word</text><text x="181" y="106" font-weight="700">embedding</text>
+        <line x1="235" y1="93" x2="262" y2="93" stroke="#666" stroke-width="2" marker-end="url(#ar)"/>
+        <circle cx="282" cy="93" r="19" fill="#fdeee5" stroke="#E35205" stroke-width="3"/><text x="282" y="100" font-size="24" font-weight="700" fill="#E35205">+</text>
+        <rect x="205" y="168" width="154" height="58" rx="8" fill="#E35205"/><text x="282" y="192" fill="#fff" font-weight="700">Positional encoding</text><text x="282" y="210" fill="#fff" font-size="11">sin / cos of position</text>
+        <line x1="282" y1="168" x2="282" y2="114" stroke="#E35205" stroke-width="3" marker-end="url(#ao)"/>
+        <line x1="301" y1="93" x2="328" y2="93" stroke="#666" stroke-width="2" marker-end="url(#ar)"/>
+        <rect x="330" y="30" width="440" height="126" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="6 4"/>
+        <text x="550" y="50" fill="#555" font-weight="700">Transformer block (repeated N times)</text>
+        <rect x="342" y="66" width="100" height="56" rx="8" fill="#fff" stroke="#888"/><text x="392" y="90" font-weight="700">Self-</text><text x="392" y="106" font-weight="700">attention</text>
+        <rect x="452" y="66" width="70" height="56" rx="8" fill="#fff" stroke="#bbb"/><text x="487" y="90">Add &amp;</text><text x="487" y="106">Norm</text>
+        <rect x="532" y="66" width="100" height="56" rx="8" fill="#fff" stroke="#888"/><text x="582" y="90" font-weight="700">Feed-</text><text x="582" y="106" font-weight="700">forward</text>
+        <rect x="642" y="66" width="70" height="56" rx="8" fill="#fff" stroke="#bbb"/><text x="677" y="90">Add &amp;</text><text x="677" y="106">Norm</text>
+        <text x="550" y="146" fill="#888" font-size="11">no position vector is added inside the blocks</text>
+        <line x1="770" y1="93" x2="793" y2="93" stroke="#666" stroke-width="2" marker-end="url(#ar)"/>
+        <rect x="795" y="65" width="98" height="56" rx="8" fill="#fff" stroke="#888"/><text x="844" y="88" font-weight="700">Next-word</text><text x="844" y="106" font-weight="700">scores</text>
+      </g></svg>
+    <div class="note">Every word vector goes in as <code>word + position</code>. Why does attention need this? That is the next step.</div>
+  </div>
+
+  <div class="card"><h2><i>1</i>The problem: attention cannot tell the order</h2>
+    <p>Two sentences with the same words but opposite meaning:</p>
+    <div class="words"><span class="w"><small>1</small>dog</span><span class="w"><small>2</small>bites</span><span class="w"><small>3</small>man</span></div>
+    <div class="words"><span class="w"><small>1</small>man</span><span class="w"><small>2</small>bites</span><span class="w"><small>3</small>dog</span></div>
+    <p>Attention gives each word a new vector built from all the words in the sentence. Here is that new vector for each word in the two sentences:</p>
+    <div class="sl"><label><input type="checkbox" id="usePE"> <b style="text-transform:none;letter-spacing:0;font-size:13px;color:#111">add position numbers to each word</b></label></div>
+    <div id="c1"></div><div id="c1n"></div>
+  </div>
+
+  <div class="card"><h2><i>2</i>Idea 1: write the position as a plain number</h2>
+    <p>Positions 0, 1, 2, … and add that number to the word vector. Slide to a long text:</p>
+    <div class="sl"><b>Position</b><input type="range" id="ipos" min="0" max="500" value="3"><span class="v" id="iposv"></span></div>
+    <div id="c2"></div>
+    <div class="note"><b>Verdict: ✗</b> Word vectors are small (about ±1) but the position keeps growing, so by position 100 the number <b>shouts louder than the word</b>. The model can no longer see the word.</div>
+  </div>
+
+  <div class="card"><h2><i>3</i>Idea 2: write the position in binary</h2>
+    <p>This fixes the size problem: every number is only 0 or 1. Think of a car <b>odometer</b>: the last digit flips every step, the next one every 2 steps, and so on.</p>
+    <div class="sl"><b>Position</b><input type="range" id="bpos" min="0" max="62" value="7"><span class="v" id="bposv"></span></div>
+    <div class="two"><div><div style="font:600 12px var(--sans);color:#666">position <span id="bA"></span></div><div class="odo" id="oA"></div></div>
+      <div><div style="font:600 12px var(--sans);color:#666">next position <span id="bB"></span></div><div class="odo" id="oB"></div></div></div>
+    <div class="fm" id="bflip"></div>
+    <div class="note"><b>Verdict: ✗</b> It is <b>jumpy</b>. Going from 7 to 8 changes four bits at once, but 6 to 7 changes only one. So "next to each other" looks sometimes close and sometimes far, and a neural network (which likes smooth numbers) has a hard time learning "one word apart".<br>
+    Smooth idea: instead of a bit that flips suddenly, use a <b>wheel that turns smoothly</b>. That is sin / cos.</div>
+  </div>
+
+  <div class="card"><h2><i>4</i>The winner: clock hands (sin and cos)</h2>
+    <p>A clock shows the time with hands that turn at different speeds. Look at the hands and you can tell the time exactly: the fast hand tells small differences, the slow hand tells big ones. Positional embedding does the same: each position is a set of hands, and the numbers we use are where each hand points (<b>cos</b> = how far right, <b>sin</b> = how far up). Each hand here turns about 3× slower than the one before it.</p>
+    <div class="sl"><b>Position</b><input type="range" id="ppos" min="0" max="60" value="5"><span class="v" id="pposv"></span></div>
+    <div class="clocks" id="clocks"></div>
+    <div class="fm" id="vec"></div>
+    <div class="note"><b>Verdict: ✓</b> Always between −1 and 1 (no shouting). Smooth (position 7 and 8 are just a small turn apart). Every position gets its own combination of hands. Works for any text length.</div>
+  </div>
+
+  <div class="card"><h2><i>5</i>Bits are square waves. Sin / cos are the same waves, smooth.</h2>
+    <p>Look at each bit over the positions 0 to 31. <span style="color:#888;font-weight:700">Gray</span> = the bit: it stays 0, then suddenly jumps to 1, then back (bit 0 flips every step, bit 1 every 2 steps, bit 2 every 4 steps …). <span style="color:var(--signal);font-weight:700">Orange</span> and <span style="color:var(--blue);font-weight:700">blue</span> = a sin wave and a cos wave with the <b>same period</b>: same rhythm, but they glide up and down instead of jumping.</p>
+    <div class="sl"><b>Position</b><input type="range" id="apos" min="0" max="31" value="7"><span class="v" id="aposv"></span></div>
+    <div id="amb"></div>
+    <div class="note" id="ambt"></div>
+  </div>
+
+  <div class="card"><h2><i>6</i>See the three ideas side by side</h2>
+    <p>Each picture is the same 64 positions. <b>Top:</b> the numbers each idea gives to every position (one column = one position, orange = positive, blue = negative). <b>Middle:</b> how close position <i>p</i> (row) and position <i>q</i> (column) look to the model; bright orange = very close, white = far. A good code gives a clean bright diagonal. <b>Bottom:</b> how far apart two <b>neighbors</b> (p and p+1) look.</p>
+    <div class="sl"><b>Position</b><input type="range" id="cpos" min="0" max="62" value="7"><span class="v" id="cposv"></span><span style="color:#888;font-size:12.5px">the black frame marks this position</span></div>
+    <div class="grid3" id="side"></div>
+    <div class="grid3" id="sideN"></div>
+  </div>
+
+  <div class="card"><h2><i>7</i>Summary</h2>
+    <table class="t" id="cmp"></table>
+    <div class="note">The position vector is <b>added</b> to the word vector (<code>input = word + position</code>) before attention. A newer idea, <a href="pe-rope.html">RoPE</a>, <b>turns</b> the vectors instead of adding to them. (The original paper uses a slightly different speed ladder, 10000<sup>−2i/d</sup>, but the idea is the same.)</div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const f=(x,n=2)=>(x<0?'−':'')+Math.abs(x).toFixed(n);
+function PE(p,d){const o=[];for(let i=0;i<d/2;i++){const w=Math.pow(10000,-2*i/d);o.push(Math.sin(p*w),Math.cos(p*w));}return o}
+
+/* 1 */
+const EMB={dog:[.9,.2,-.4,.5],bites:[-.2,.9,.1,.6],man:[.8,.3,.5,-.3]};
+const SA=['dog','bites','man'],SB=['man','bites','dog'];
+function attend(X){const d=X[0].length;return X.map(q=>{const s=X.map(k=>q.reduce((a,v,i)=>a+v*k[i],0)/Math.sqrt(d));
+  const m=Math.max(...s),e=s.map(v=>Math.exp(v-m)),z=e.reduce((a,b)=>a+b,0);
+  return q.map((_,j)=>X.reduce((a,x,i)=>a+e[i]/z*x[j],0));});}
+function run(S,pe){const X=S.map((w,p)=>EMB[w].map((v,j)=>v+(pe?PE(p,4)[j]:0)));const O=attend(X),r={};S.forEach((w,i)=>r[w]=O[i]);return r}
+const vec=v=>'['+v.map(x=>f(x)).join(', ')+']';
+function r1(){
+  const pe=$('usePE').checked,A=run(SA,pe),B=run(SB,pe);let same=true;
+  const rows=SA.map(w=>{const s=A[w].every((v,i)=>Math.abs(v-B[w][i])<1e-9);if(!s)same=false;
+    return `<tr><td><b>${w}</b></td><td>${vec(A[w])}</td><td>${vec(B[w])}</td><td class="${s?'no':'ok'}">${s?'same':'different'}</td></tr>`}).join('');
+  $('c1').innerHTML=`<table class="t"><tr><th>word</th><th>new vector in "dog bites man"</th><th>new vector in "man bites dog"</th><th></th></tr>${rows}</table>`;
+  $('c1n').innerHTML=same?`<div class="note"><b>Every word gets exactly the same vector in both sentences.</b> To attention the sentence is just a bag of words, so it cannot tell who bit whom. Tick the box above.</div>`
+   :`<div class="note"><b>Now the vectors differ.</b> "dog" as the 1st word is no longer the same as "dog" as the 3rd word, so the model can tell the sentences apart.</div>`;
+}
+
+/* 2 */
+const W2=[.8,-.5,.3,.6];
+function r2(){const p=+$('ipos').value;$('iposv').textContent=p;
+  const wn=Math.hypot(...W2),pn=p*2,mx=Math.max(wn,pn,1);
+  $('c2').innerHTML=`<div class="fm">word vector = ${vec(W2)}<br>position vector = [${p}, ${p}, ${p}, ${p}]</div>
+   <div style="font:12.5px var(--mono)">size of word &nbsp;&nbsp;&nbsp;<span style="display:inline-block;height:13px;border-radius:3px;background:#1f5fbf;width:${Math.max(3,wn/mx*320)}px;vertical-align:middle"></span> ${f(wn)}<br>
+   size of position <span style="display:inline-block;height:13px;border-radius:3px;background:#E35205;width:${Math.max(3,pn/mx*320)}px;vertical-align:middle"></span> ${f(pn)}</div>`}
+
+/* 3 */
+function bitsRow(id,x){let s='';for(let k=5;k>=0;k--)s+=`<span class="${(x>>k)&1?'f':''}">${(x>>k)&1}</span>`;$(id).innerHTML=s}
+function r3(){const p=+$('bpos').value;$('bposv').textContent=p;
+  bitsRow('oA',p);bitsRow('oB',p+1);$('bA').textContent='= '+p;$('bB').textContent='= '+(p+1);
+  let c=0;for(let k=0;k<6;k++)if(((p>>k)&1)!==(((p+1)>>k)&1))c++;
+  $('bflip').innerHTML=`Moving from ${p} to ${p+1} flips <b>${c}</b> bit${c>1?'s':''}. ${c>=3?'<span style="color:#b91c1c">A big jump for just one step.</span>':c===1?'A small change.':''} <span style="color:#888">Try 7, 15, 31 and compare with 6, 14, 30.</span>`}
+
+/* 4 */
+const NC=4,OM=i=>Math.pow(.3,i);
+function r4(){const p=+$('ppos').value;$('pposv').textContent=p;let s='',v=[];
+  for(let i=0;i<NC;i++){const a=p*OM(i),R=34,cx=42,cy=42,x=cx+R*Math.cos(a),y=cy-R*Math.sin(a);
+    s+=`<div class="clk"><svg viewBox="0 0 84 84" width="84" height="84"><circle cx="${cx}" cy="${cy}" r="${R}" fill="#fafafa" stroke="#ccc"/>
+      <line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#E35205" stroke-width="3"/><circle cx="${x}" cy="${y}" r="4" fill="#E35205"/></svg>
+      <b>${i==0?'fastest hand':i==NC-1?'slowest hand':'hand '+(i+1)}</b>right ${f(Math.cos(a))}<br>up ${f(Math.sin(a))}</div>`;v.push(Math.sin(a),Math.cos(a))}
+  $('clocks').innerHTML=s;
+  $('vec').innerHTML=`position ${p} as 8 numbers (up, right for each hand) = [${v.map(x=>f(x)).join(', ')}]`}
+
+/* 5 */
+function r5(){const P=+$('apos').value;$('aposv').textContent=P;
+  const T=32,NB5=6,W=900,rh=40,H=NB5*rh+16,x=t=>110+t*(W-130)/T,half=(x(1)-x(0))/2;
+  let sv=`<svg viewBox="0 0 ${W} ${H}" width="100%">`;const info=[];
+  for(let k=NB5-1;k>=0;k--){const r=NB5-1-k,y0=r*rh+8,y1=y0+rh-12,per=Math.pow(2,k+1);
+    sv+=`<text x="2" y="${y0+(y1-y0)/2+4}" font-size="11" fill="#555">bit ${k}</text><text x="52" y="${y0+(y1-y0)/2+4}" font-size="10" fill="#aaa">T=${per}</text>`;
+    let q='';for(let t=0;t<T;t++){const v=(t>>k)&1,yy=y1-v*(y1-y0);q+=(t?'L':'M')+x(t)+' '+yy+'L'+x(t+1)+' '+yy}
+    sv+=`<path d="${q}" fill="none" stroke="#aaa" stroke-width="3"/>`;
+    const wv=(fn)=>{let d='';for(let i=0;i<=T*8;i++){const t=i/8,v=.5+.5*fn(2*Math.PI*t/per);d+=(i?'L':'M')+(x(t)+half)+' '+(y1-v*(y1-y0))}return d};
+    sv+=`<path d="${wv(a=>-Math.sin(a))}" fill="none" stroke="#E35205" stroke-width="2"/><path d="${wv(a=>Math.cos(a))}" fill="none" stroke="#1f5fbf" stroke-width="1.4" opacity=".8"/>`;
+    const a=2*Math.PI*P/per;info.push({k,b:(P>>k)&1,s:-Math.sin(a),c:Math.cos(a)});}
+  sv+=`<rect x="${x(P)}" y="2" width="${x(1)-x(0)}" height="${H-12}" fill="none" stroke="#111" stroke-width="2"/>`;
+  sv+=`<text x="${x(0)}" y="${H-1}" font-size="9" fill="#888">0</text><text x="${x(T)}" y="${H-1}" font-size="9" fill="#888" text-anchor="end">31</text></svg>`;
+  $('amb').innerHTML=sv+`<div class="lg" style="font-size:12.5px;color:#555;display:flex;gap:16px;margin:2px 0 4px"><span><b style="color:#aaa">▬</b> bit (0 or 1)</span><span><b style="color:#E35205">▬</b> sin wave, same period</span><span><b style="color:#1f5fbf">▬</b> cos wave, same period</span></div>`;
+  $('ambt').innerHTML=`<b>Why sin <u>and</u> cos?</b> One wave alone gives the same height at two places in every cycle, so it cannot say where in the cycle you are. A second wave a quarter-turn later breaks the tie: at position ${P}, bit 1 = <b>${info.find(i=>i.k==1).b}</b> but the waves read (sin ${f(info.find(i=>i.k==1).s)}, cos ${f(info.find(i=>i.k==1).c)}) for the same period.<br>
+   <b>Why not bits?</b> Slide from 7 to 8 and watch the gray lines: several of them jump at once. The orange and blue waves only move a little. That smoothness is what the model wants, and the slow waves (large T) cover long distances just like the high bits do.`}
+
+/* 6 */
+function r6(){const Y='<td class="ok">✓</td>',N='<td class="no">✗</td>';
+  const R=[['Numbers stay small',N,Y,Y],['Smooth steps between neighbors',Y,N,Y],['Same for any text length',Y,Y,Y],['Each position is unique',Y,Y,Y]];
+  $('cmp').innerHTML=`<tr><th></th><th>Plain number</th><th>Binary</th><th>sin / cos</th></tr>`+R.map(r=>`<tr><td style="font-family:var(--sans)">${r[0]}</td>${r.slice(1).join('')}</tr>`).join('')}
+
+
+/* 6: side by side */
+const NP=64;
+const CODE=[
+ {n:'Plain number',fn:t=>[t],v:'Neighbors look equally close, but the code just keeps growing (this strip is clipped at 63).'},
+ {n:'Binary',fn:t=>Array.from({length:6},(_,k)=>(t>>k)&1),v:'Blocky squares: some neighbors look very close, others very far.'},
+ {n:'sin / cos',fn:t=>{const o=[];for(let i=0;i<NC;i++){const a=t*OM(i);o.push(Math.sin(a),Math.cos(a))}return o},v:'A smooth bright diagonal: closeness fades gradually with distance. Values stay within −1 to 1.'}];
+const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+const orange=a=>{a=Math.max(0,Math.min(1,a));return `rgb(${Math.round(255+(227-255)*a)},${Math.round(255+(82-255)*a)},${Math.round(255+(5-255)*a)})`};
+const div=v=>{v=Math.max(-1,Math.min(1,v));const a=Math.abs(v),c=v>=0?[227,82,5]:[31,95,191];return 'rgb('+c.map(k=>Math.round(255+(k-255)*a)).join(',')+')'};
+function cv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function r7(){
+  const p=+$('cpos').value;$('cposv').textContent=p;const host=$('side'),hn=$('sideN');host.innerHTML='';hn.innerHTML='';
+  CODE.forEach((C,ci)=>{
+    const V=Array.from({length:NP},(_,t)=>C.fn(t)),R=V[0].length;
+    const d=document.createElement('div');d.innerHTML=`<div class="gt">${C.n}</div><div class="gs">the numbers (${R} row${R>1?'s':''} × 64 positions)</div>`;
+    const c1=cv(NP*4,96);const g=c1.getContext('2d'),rh=96/R;
+    V.forEach((v,t)=>v.forEach((x,j)=>{g.fillStyle=ci==0?orange(x/63):ci==1?(x?'#E35205':'#f1f1f1'):div(x);g.fillRect(t*4,j*rh,4,Math.ceil(rh))}));
+    g.strokeStyle='#111';g.lineWidth=2;g.strokeRect(p*4+1,1,3,94);d.appendChild(c1);
+    const l=document.createElement('div');l.className='gs';l.style.marginTop='8px';l.textContent='how close each pair of positions looks';d.appendChild(l);
+    const c2=cv(NP*3,NP*3);const h=c2.getContext('2d');let mx=0;const M=[];
+    for(let a=0;a<NP;a++){M.push([]);for(let b=0;b<NP;b++){const x=dist(V[a],V[b]);M[a].push(x);mx=Math.max(mx,x)}}
+    for(let a=0;a<NP;a++)for(let b=0;b<NP;b++){h.fillStyle=orange(Math.pow(1-M[a][b]/mx,2));h.fillRect(b*3,a*3,3,3)}
+    h.strokeStyle='#111';h.lineWidth=2;h.strokeRect(1,p*3+1,NP*3-2,3);h.strokeRect(p*3+1,1,3,NP*3-2);d.appendChild(c2);
+    host.appendChild(d);
+    const nb=Array.from({length:NP-1},(_,t)=>dist(V[t],V[t+1])),m2=Math.max(...nb),mn=Math.min(...nb),W=300,H2=60,bw=W/nb.length;
+    let sv=`<svg viewBox="0 0 ${W} ${H2+4}" width="100%">`;nb.forEach((x,t)=>{const hh=x/m2*H2;sv+=`<rect x="${t*bw+.4}" y="${H2-hh}" width="${bw-.8}" height="${hh}" fill="${t===p?'#E35205':'#999'}"/>`});sv+='</svg>';
+    const e=document.createElement('div');e.innerHTML=`<div class="gt">${C.n}: gap between neighbors</div>${sv}<div class="gs">smallest ${f(mn)} · largest ${f(m2)} ${m2-mn<1e-9?'· always the same':'· jumps around'}</div><p style="font-size:12.5px;margin:6px 0 0;color:#444">${C.v}</p>`;
+    hn.appendChild(e);
+  });
+}
+
+$('usePE').onchange=r1;$('cpos').oninput=r7;$('ipos').oninput=r2;$('bpos').oninput=r3;$('ppos').oninput=r4;$('apos').oninput=r5;
+r1();r2();r3();r4();r5();r6();r7();
+</script>
+</body>
+</html>

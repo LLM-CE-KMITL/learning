@@ -27,6 +27,8 @@
     'hardware/gpu':['Hardware','GPU Inference Flow'],
     'hardware/sm':['Hardware','GPU Core (SM)'],
     'hardware/slurm':['Hardware','Slurm Scheduler'],
+    'transformer/pe-sinusoidal':['Language Models','Positional Embedding'],
+    'transformer/pe-rope':['Language Models','RoPE'],
     'transformer/qkv-layer':['Language Models','Transformer (Q·K·V · 2 layers)']
   };
   var m=location.pathname.match(/([^\/]+\/[^\/]+?)(?:\.html)?$/);
