@@ -48,6 +48,7 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 - [**Positional Embedding**](https://llm-ce-kmitl.github.io/learning/transformer/pe-sinusoidal.html) — why attention needs position, why integers and binary bits fail, and why sine/cosine (clock hands, rotation by offset)
 - [**RoPE**](https://llm-ce-kmitl.github.io/learning/transformer/pe-rope.html) — rotary position embedding: rotate Q and K by position so the attention score depends only on the gap between tokens
 - [**Transformer (Q·K·V · 2 layers)**](https://llm-ce-kmitl.github.io/learning/transformer/qkv-layer.html) — 2-layer, 2-head transformer with editable vectors and matrices, causal mask and feed-forward
+- [**Pretraining**](https://llm-ce-kmitl.github.io/learning/train/pretrain.html) — next-token prediction, cross-entropy loss, a tiny model you train live, the training loop and the cost of real runs
 
 ## Agents
 

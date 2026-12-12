@@ -29,7 +29,8 @@
     'hardware/slurm':['Hardware','Slurm Scheduler'],
     'transformer/pe-sinusoidal':['Language Models','Positional Embedding'],
     'transformer/pe-rope':['Language Models','RoPE'],
-    'transformer/qkv-layer':['Language Models','Transformer (Q·K·V · 2 layers)']
+    'transformer/qkv-layer':['Language Models','Transformer (Q·K·V · 2 layers)'],
+    'train/pretrain':['Language Models','Pretraining']
   };
   var m=location.pathname.match(/([^\/]+\/[^\/]+?)(?:\.html)?$/);
   var info=(m&&PAGES[m[1]])||['',document.title];

@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pretraining a Transformer</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--blue:#1f5fbf;--tint:#fdeee5;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 20px 28px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:14px;line-height:1.6;max-width:900px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .card h2{margin:0 0 6px;font-size:17px} .card h2 i{font-style:normal;color:var(--signal);margin-right:6px}
+  .card p{margin:6px 0 10px;font-size:14px;line-height:1.6;color:#333}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:9px 12px;font-size:13.5px;line-height:1.6;margin:10px 0 2px}
+  .sl{display:flex;gap:10px;align-items:center;font-size:13px;flex-wrap:wrap;margin:8px 0}
+  .sl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);min-width:118px}
+  .sl input[type=range]{width:220px;accent-color:#E35205}
+  .sl .v{font-family:var(--mono);font-weight:700;min-width:40px}
+  table.t{border-collapse:collapse;width:100%;font-size:13.5px}
+  table.t th,table.t td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+  table.t th{font:600 12px var(--sans);color:var(--dim)}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+  svg text{font-family:var(--mono)}
+  code{background:#f1f1f1;border-radius:4px;padding:0 4px;font-size:12.5px}
+  .res{font:700 15px var(--sans);margin:8px 0}
+  button{font:600 13px var(--sans);border:1px solid #bbb;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}
+  button.pri{background:var(--signal);border-color:var(--signal);color:#fff}
+  button:hover{filter:brightness(.95)}
+  .tok{display:inline-block;border:1px solid #bbb;border-radius:6px;padding:4px 9px;margin:2px;font:13px var(--mono);background:#fff}
+  .tok.in{background:#eef3fb;border-color:#8fb0e6} .tok.tg{background:var(--tint);border-color:var(--signal);font-weight:700}
+  .tok.off{opacity:.3}
+  .row{margin:6px 0;font-size:13px} .row b{display:inline-block;min-width:72px;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .bar{display:flex;align-items:center;gap:8px;font:13px var(--mono);margin:3px 0}
+  .bar .n{min-width:64px} .bar .b{height:16px;background:#cfd8e6;border-radius:3px} .bar.ok .b{background:var(--signal)}
+  .gen{font:14px/1.7 var(--mono);background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:8px 10px;min-height:44px;white-space:pre-wrap;word-break:break-all}
+  input[type=text]{font:14px var(--mono);padding:5px 8px;border:1px solid #bbb;border-radius:6px;width:240px}
+  select{font:13px var(--sans);padding:4px 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pretraining <span>a Transformer</span></h1>
+  <div class="sub">Pretraining is one very simple game played billions of times: <b>read some text, guess the next token, see how wrong you were, nudge the weights</b>. Nobody labels anything, because the text itself contains the answers. This page walks through that game: what the training examples are, how "wrong" is measured, a tiny model you can train live, the training loop, and how big real runs are.</div>
+
+  <div class="card"><h2><i>0</i>Every position is a training example</h2>
+    <p>Take any text and cut it into tokens. The <b>input</b> is the text, the <b>target</b> is the same text shifted by one token. Because the Transformer uses a causal mask (each token sees only earlier tokens), a single sentence gives one example per position, all in <b>one forward pass</b>. Move the slider to see which context predicts which token.</p>
+    <div class="sl"><b>Position</b><input type="range" id="t0" min="1" max="6" value="3"><span class="v" id="t0v"></span></div>
+    <div class="row"><b>Input</b><span id="r0in"></span></div>
+    <div class="row"><b>Target</b><span id="r0tg"></span></div>
+    <div class="two">
+      <div><div class="res" id="r0ex"></div><div id="r0list" style="font:12.5px/1.7 var(--mono);color:#444"></div></div>
+      <div><div style="font-size:12px;color:#666;margin-bottom:2px">Causal mask: row = token asking, column = token it may look at (orange = allowed)</div><svg id="mask" viewBox="0 0 300 250" width="100%" style="max-width:340px"></svg></div>
+    </div>
+    <div class="note">So 1 sentence of 7 tokens = 6 examples at once. A web-scale corpus is trillions of tokens, which means trillions of examples, all made for free. This is called <b>self-supervised</b> learning.</div>
+  </div>
+
+  <div class="card"><h2><i>1</i>The loss: how wrong was the guess?</h2>
+    <p>At every position the model outputs a score for every token in the vocabulary. Softmax turns the scores into probabilities. The loss is <b>−log of the probability given to the true next token</b> (cross-entropy). Confident and right → loss near 0. Confident and wrong → loss large.</p>
+    <svg viewBox="0 0 900 150" width="100%">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker></defs>
+      <g font-size="12" text-anchor="middle">
+        <rect x="8" y="40" width="96" height="52" rx="8" fill="#fff" stroke="#888"/><text x="56" y="62">Tokens</text><text x="56" y="80" font-size="10" fill="#666">The cat sat on</text>
+        <line x1="104" y1="66" x2="128" y2="66" stroke="#666" stroke-width="2" marker-end="url(#ar)"/>
+        <rect x="130" y="40" width="96" height="52" rx="8" fill="#fff" stroke="#888"/><text x="178" y="62">Embedding</text><text x="178" y="80" font-size="10" fill="#666">+ position</text>
+        <line x1="226" y1="66" x2="250" y2="66" stroke="#666" stroke-width="2" marker-end="url(#ar)"/>
+        <rect x="252" y="20" width="230" height="92" rx="8" fill="#fafafa" stroke="#999" stroke-dasharray="6 4"/><text x="367" y="38" font-weight="700" fill="#555" font-size="11">Transformer blocks × N</text>
+        <text x="367" y="62" font-size="11">masked self-attention</text><text x="367" y="80" font-size="11">feed-forward</text><text x="367" y="98" font-size="10" fill="#888">(causal: no peeking ahead)</text>
+        <line x1="482" y1="66" x2="506" y2="66" stroke="#666" stroke-width="2" marker-end="url(#ar)"/>
+        <rect x="508" y="40" width="96" height="52" rx="8" fill="#fff" stroke="#888"/><text x="556" y="62">LM head</text><text x="556" y="80" font-size="10" fill="#666">score per token</text>
+        <line x1="604" y1="66" x2="628" y2="66" stroke="#666" stroke-width="2" marker-end="url(#ar)"/>
+        <rect x="630" y="40" width="86" height="52" rx="8" fill="#fff" stroke="#888"/><text x="673" y="62">Softmax</text><text x="673" y="80" font-size="10" fill="#666">probabilities</text>
+        <line x1="716" y1="66" x2="740" y2="66" stroke="#666" stroke-width="2" marker-end="url(#ar)"/>
+        <rect x="742" y="30" width="148" height="72" rx="8" fill="#fdeee5" stroke="#E35205" stroke-width="2"/><text x="816" y="56" font-weight="700" fill="#E35205">Loss</text><text x="816" y="74" font-size="11">−log p(true next)</text><text x="816" y="90" font-size="10" fill="#666">vs "mat"</text>
+      </g>
+    </svg>
+    <p>Drag the slider as if the model were learning. At the start it knows nothing and spreads probability evenly. Later it puts more weight on "mat".</p>
+    <div class="sl"><b>Training progress</b><input type="range" id="prog" min="0" max="100" value="0"><span class="v" id="progv"></span></div>
+    <div id="bars" style="margin:8px 0"></div>
+    <div class="res" id="lossr"></div>
+    <div class="note">Context: "The cat sat on the ___", true next token = <code>mat</code>. A real vocabulary has about 50,000–150,000 tokens, so a model that knows nothing starts at loss ≈ ln(50000) ≈ 10.8, not 1.6. Pretraining is the long road from ~11 down to ~2 or lower.</div>
+  </div>
+
+  <div class="card"><h2><i>2</i>Train a tiny model right now</h2>
+    <p>Same game, shrunk to fit in your browser: the "language model" is a lookup table that maps the last <b>n</b> characters to a score for every possible next character. It is far simpler than a Transformer, but the training is the same: guess, compute cross-entropy, nudge the table so the right character gets more probability (gradient = <code>p − onehot</code>). Press Train and watch the loss fall and the text improve.</p>
+    <div class="row" style="font:12.5px var(--mono);color:#555;background:#fafafa;border:1px solid #eee;border-radius:6px;padding:6px 8px" id="corp"></div>
+    <div class="sl"><b>Context n</b><select id="ctxn"><option value="1">1 char (bigram)</option><option value="2">2 chars (trigram)</option></select>
+      <b style="min-width:auto">Learning rate</b><input type="range" id="lr" min="0.02" max="1" step="0.01" value="0.3"><span class="v" id="lrv"></span></div>
+    <div class="sl"><button class="pri" id="btrain">▶ Train</button><button id="bstep">+100 steps</button><button id="breset">Reset</button><span class="v" style="min-width:auto" id="stat"></span></div>
+    <div class="two">
+      <div><div style="font-size:12px;color:#666">Loss on the text (average −log p)</div><svg id="curve" viewBox="0 0 440 210" width="100%"></svg></div>
+      <div>
+        <div style="font-size:12px;color:#666;margin-bottom:4px">What the model says comes next (type a prompt)</div>
+        <input type="text" id="prm" value="the c"> <div id="nx" style="margin:8px 0"></div>
+        <div style="font-size:12px;color:#666;margin:6px 0 2px">Text it writes by itself <button id="bgen" style="margin-left:6px;padding:3px 9px">Generate</button></div>
+        <div class="gen" id="gen"></div>
+      </div>
+    </div>
+    <div style="font-size:12px;color:#666;margin:10px 0 2px">The table itself: each row is a context, each column a next character. Darker orange = higher probability. Starts flat, becomes sharp as it learns.</div>
+    <div style="max-height:300px;overflow:auto;border:1px solid #eee;border-radius:6px"><canvas id="heat"></canvas></div>
+    <div class="note" id="tnote"></div>
+  </div>
+
+  <div class="card"><h2><i>3</i>A long text does not fit: sliding window over the data</h2>
+    <p>A model can only read <b>W tokens at a time</b> (its context window), but the training text is millions of tokens long. So the text is joined into one long token stream (documents separated by <code>⏎</code>, the end-of-text token) and <b>cut into windows of W tokens</b>. Each window is read <b>one token at a time</b>: the blue input grows by one token (and the orange target moves with it) until the window is full, then the window slides by the stride. Each step feeds one window: the <span style="color:#1f5fbf"><b>input</b></span> is tokens <i>s…s+W−1</i> and the <span style="color:#E35205"><b>target</b></span> is the same span shifted by one, <i>s+1…s+W</i>. Then the window moves forward by the <b>stride</b>. Press Play and watch it run. No training happens here, only the data flow.</p>
+    <div class="sl"><b>Window W</b><input type="range" id="swin" min="4" max="24" value="8"><span class="v" id="swinv"></span>
+      <b style="min-width:auto">Stride</b><input type="range" id="sstr" min="1" max="8" value="4"><span class="v" id="sstrv"></span></div>
+    <div class="sl"><button class="pri" id="splay">▶ Play</button><button id="sprev">◀ Step</button><button id="snext">Step ▶</button><button id="sreset">Reset</button>
+      <button id="sno">No overlap (stride = W)</button><button id="shalf">50% overlap</button><button id="sone">Stride 1</button> <label style="font-size:13px;margin-left:8px"><input type="checkbox" id="sgrow" checked> read token by token (blue grows 1 at a time)</label></div>
+    <div class="lg" style="font-size:12.5px;color:#555;display:flex;gap:14px;flex-wrap:wrap;margin:4px 0">
+      <span><span style="display:inline-block;width:14px;height:12px;background:#cfe0f7;border:1px solid #1f5fbf;vertical-align:middle"></span> input (what the model reads)</span>
+      <span><span style="display:inline-block;width:14px;height:4px;background:#E35205;vertical-align:middle"></span> target (what it must predict, shifted by 1)</span>
+      <span><span style="display:inline-block;width:14px;height:4px;background:#2e9d4f;vertical-align:middle"></span> overlap: already an input in the previous step</span></div>
+    <div style="font-size:12px;color:#666;margin:4px 0 0">The whole training text (one token per cell). Current step:</div>
+    <svg id="strA" width="100%"></svg>
+  </div>
+
+  <div class="card"><h2><i>4</i>The training loop</h2>
+    <p>Real pretraining repeats the same five steps for hundreds of thousands of iterations. Each iteration uses a <b>batch</b> of sequences (e.g. millions of tokens in total).</p>
+    <svg viewBox="0 0 900 120" width="100%">
+      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#E35205"/></marker></defs>
+      <g font-size="12" text-anchor="middle">
+        <g id="lp"></g>
+      </g>
+    </svg>
+    <p style="margin-top:2px">Learning rate is not constant. It <b>warms up</b> from 0 (early gradients are noisy and large steps can blow the run up), then <b>decays</b> along a cosine so the model settles into a good spot at the end. Move the sliders.</p>
+    <div class="sl"><b>Warm-up</b><input type="range" id="wu" min="0" max="20" value="5"><span class="v" id="wuv"></span>
+      <b style="min-width:auto">Step</b><input type="range" id="st" min="0" max="1000" value="120"><span class="v" id="stv"></span></div>
+    <svg id="lrc" viewBox="0 0 900 170" width="100%"></svg>
+    <table class="t" style="margin-top:8px">
+      <tr><th>Ingredient</th><th>What it does</th></tr>
+      <tr><td><b>AdamW</b></td><td>The usual optimizer: per-weight adaptive step size + weight decay.</td></tr>
+      <tr><td><b>Gradient clipping</b></td><td>Caps the gradient length (often 1.0) so one bad batch cannot wreck the weights.</td></tr>
+      <tr><td><b>Mixed precision</b></td><td>Compute in bf16/fp16 for speed, keep master weights in fp32.</td></tr>
+      <tr><td><b>Data parallel / sharding</b></td><td>Thousands of GPUs each process a slice of the batch and average gradients.</td></tr>
+    </table>
+  </div>
+
+  <div class="card"><h2><i>5</i>How big is a real run?</h2>
+    <p>Rule of thumb: training costs about <b>6 × N × D</b> floating-point operations, where N = parameters and D = training tokens. The "Chinchilla" finding says that, for a fixed compute budget, a good balance is roughly <b>20 tokens per parameter</b> (many modern models train far longer than that on purpose, since a smaller model is cheaper to serve).</p>
+    <div class="sl"><b>Parameters N</b><input type="range" id="nn" min="8" max="12.6" step="0.05" value="9"><span class="v" id="nnv" style="min-width:90px"></span></div>
+    <div class="sl"><b>Tokens D</b><input type="range" id="dd" min="9" max="13.5" step="0.05" value="10.3"><span class="v" id="ddv" style="min-width:90px"></span></div>
+    <div class="sl"><button id="p1">1B · 20B tok</button><button id="p2">7B · 2T tok</button><button id="p3">70B · 15T tok</button></div>
+    <div class="res" id="cres"></div>
+    <div class="note">Assumes about 4×10¹⁴ useful FLOP/s per GPU (an H100-class chip at ~40% utilisation). Real numbers vary a lot with hardware, software and model design; treat this as an order-of-magnitude estimate, not a quote.</div>
+  </div>
+
+  <div class="card"><h2><i>6</i>What you get, and what comes next</h2>
+    <table class="t">
+      <tr><th>Stage</th><th>Data</th><th>Goal</th></tr>
+      <tr><td><b>Pretraining</b> (this page)</td><td>Huge raw text, no labels</td><td>Learn language, facts, patterns. Result: a <b>base model</b> that continues any text.</td></tr>
+      <tr><td>Supervised fine-tuning</td><td>Thousands of (instruction, good answer) pairs</td><td>Teach it to follow instructions instead of just continuing text.</td></tr>
+      <tr><td>Preference tuning / RL</td><td>Human or AI comparisons of answers</td><td>Make answers more helpful, safer and better formatted.</td></tr>
+    </table>
+    <div class="note">Pretraining is where almost all the compute is spent and where the model gets nearly all of its knowledge. The later stages mostly change <i>how</i> it behaves. Next to explore: <a href="../transformer/qkv-layer.html">Transformer (Q·K·V · 2 layers)</a>, <a href="../eval/perplexity.html">Perplexity</a> (loss turned into a score), <a href="../token/bpe.html">BPE tokenizer</a>.</div>
+  </div>
+</div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+function f(x,d){return x.toFixed(d)}
+
+/* ---------- section 0 ---------- */
+var TOK=['The','cat','sat','on','the','mat','.'];
+function r0(){
+  var t=+$('t0').value; $('t0v').textContent=t+' of 6';
+  var a='',b='',i;
+  for(i=0;i<6;i++){a+='<span class="tok in'+(i<t?'':' off')+'">'+TOK[i]+'</span>';}
+  for(i=1;i<7;i++){b+='<span class="tok'+(i==t?' tg':' off')+'">'+TOK[i]+'</span>';}
+  $('r0in').innerHTML=a;$('r0tg').innerHTML=b;
+  $('r0ex').innerHTML='Given "'+TOK.slice(0,t).join(' ')+'" → predict <span style="color:#E35205">"'+TOK[t]+'"</span>';
+  var L='';for(i=1;i<=6;i++){L+=(i==t?'<b style="color:#E35205">':'')+i+'. '+TOK.slice(0,i).join(' ')+'  →  '+TOK[i]+(i==t?'</b>':'')+'<br>';}
+  $('r0list').innerHTML=L;
+  var s='',r,c,sz=36;
+  for(c=0;c<6;c++)s+='<text x="'+(70+c*sz+sz/2)+'" y="24" font-size="10" text-anchor="middle" fill="#555">'+TOK[c]+'</text>';
+  for(r=0;r<6;r++){
+    s+='<text x="62" y="'+(48+r*sz+sz/2-6)+'" font-size="10" text-anchor="end" fill="'+(r==t-1?'#E35205':'#555')+'" font-weight="'+(r==t-1?700:400)+'">'+TOK[r]+'</text>';
+    for(c=0;c<6;c++){
+      var ok=c<=r;
+      s+='<rect x="'+(70+c*sz)+'" y="'+(32+r*sz)+'" width="'+(sz-3)+'" height="'+(sz-3)+'" rx="4" fill="'+(ok?(r==t-1?'#E35205':'#f6b58f'):'#f1f1f1')+'" stroke="'+(r==t-1?'#111':'#e2e2e2')+'"/>';
+    }
+  }
+  $('mask').innerHTML=s;
+}
+$('t0').oninput=r0;
+
+/* ---------- section 1 ---------- */
+var CAND=['mat','floor','moon','dog','run'];
+function r1(){
+  var a=+$('prog').value/100; $('progv').textContent=Math.round(a*100)+'%';
+  var lg=[a*4,a*2,0,0,0],m=Math.max.apply(null,lg),e=lg.map(function(x){return Math.exp(x-m)}),z=e.reduce(function(p,q){return p+q},0),h='';
+  var p=e.map(function(x){return x/z});
+  for(var i=0;i<5;i++)h+='<div class="bar'+(i==0?' ok':'')+'"><span class="n">'+CAND[i]+'</span><span class="b" style="width:'+(p[i]*360)+'px"></span><span>'+f(p[i]*100,1)+'%</span></div>';
+  $('bars').innerHTML=h;
+  var L=-Math.log(p[0]);
+  $('lossr').innerHTML='Loss = −ln('+f(p[0],3)+') = <span style="color:#E35205">'+f(L,3)+'</span> &nbsp; <span style="font-weight:400;color:#666">(a model that guesses uniformly over 5 words scores ln 5 = '+f(Math.log(5),2)+')</span>';
+}
+$('prog').oninput=r1;
+
+/* ---------- section 2: tiny trainable LM ---------- */
+var CORPUS="the cat sat on the mat. the dog sat on the log. the cat saw the dog. the dog saw the cat. a cat and a dog sat on a mat.";
+var chars=[],cidx={};
+for(var ci=0;ci<CORPUS.length;ci++){var ch=CORPUS[ci];if(!(ch in cidx)){cidx[ch]=chars.length;chars.push(ch);}}
+chars.sort();cidx={};chars.forEach(function(c,i){cidx[c]=i});
+var V=chars.length,IDS=[];for(var cj=0;cj<CORPUS.length;cj++)IDS.push(cidx[CORPUS[cj]]);
+function show(c){return c==' '?'␣':c}
+$('corp').textContent=CORPUS+'   ('+IDS.length+' characters, '+V+' different ones)';
+var W,hist,steps,timer=null,NC=1,rng=1;
+function rnd(){rng=(rng*1664525+1013904223)>>>0;return rng/4294967296}
+function ctxOf(pos,n){var k=0;for(var j=n;j>=1;j--)k=k*V+IDS[pos-j];return k}
+function probs(k){var o=k*V,m=-1e9,i;for(i=0;i<V;i++)if(W[o+i]>m)m=W[o+i];var s=0,p=new Array(V);for(i=0;i<V;i++){p[i]=Math.exp(W[o+i]-m);s+=p[i];}for(i=0;i<V;i++)p[i]/=s;return p}
+function fullLoss(){var s=0,c=0;for(var pos=NC;pos<IDS.length;pos++){s-=Math.log(probs(ctxOf(pos,NC))[IDS[pos]]+1e-12);c++;}return s/c}
+function floorLoss(){var cnt={},tot={},pos,k;for(pos=NC;pos<IDS.length;pos++){k=ctxOf(pos,NC);cnt[k+'_'+IDS[pos]]=(cnt[k+'_'+IDS[pos]]||0)+1;tot[k]=(tot[k]||0)+1;}
+  var s=0,n=0;for(pos=NC;pos<IDS.length;pos++){k=ctxOf(pos,NC);s-=Math.log(cnt[k+'_'+IDS[pos]]/tot[k]);n++;}return s/n}
+function reset(){NC=+$('ctxn').value;var n=1;for(var i=0;i<=NC;i++)n*=V;W=new Float64Array(n);steps=0;rng=12345;hist=[fullLoss()];FL=floorLoss();draw2();}
+var FL=0;
+function doSteps(k){
+  var lr=+$('lr').value,B=32;
+  for(var s=0;s<k;s++){
+    for(var b=0;b<B;b++){
+      var pos=NC+Math.floor(rnd()*(IDS.length-NC)),kk=ctxOf(pos,NC),p=probs(kk),o=kk*V;
+      for(var i=0;i<V;i++)W[o+i]-=lr*(p[i]-(i==IDS[pos]?1:0))*0.5;
+    }
+    steps++;
+    if(steps%2==0||k==1)hist.push(fullLoss());
+  }
+  draw2();
+}
+function draw2(){
+  $('stat').textContent='step '+steps+' · loss '+f(hist[hist.length-1],3);
+  var w=440,h=210,L=38,R=8,T=10,B=26,ymax=Math.log(V)+0.2,n=hist.length,s='',i;
+  for(i=0;i<=4;i++){var y=T+(h-T-B)*i/4,v=ymax*(1-i/4);s+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+y+'" y2="'+y+'" stroke="#eee"/><text x="'+(L-4)+'" y="'+(y+4)+'" font-size="10" text-anchor="end" fill="#777">'+f(v,1)+'</text>';}
+  function Y(v){return T+(h-T-B)*(1-v/ymax)}
+  s+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+Y(Math.log(V))+'" y2="'+Y(Math.log(V))+'" stroke="#999" stroke-dasharray="4 3"/><text x="'+(w-R)+'" y="'+(Y(Math.log(V))-3)+'" font-size="10" text-anchor="end" fill="#777">random guess ln '+V+' = '+f(Math.log(V),2)+'</text>';
+  s+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+Y(FL)+'" y2="'+Y(FL)+'" stroke="#1f5fbf" stroke-dasharray="4 3"/><text x="'+(w-R)+'" y="'+(Y(FL)+12)+'" font-size="10" text-anchor="end" fill="#1f5fbf">best a table of this size can do: '+f(FL,2)+'</text>';
+  var maxN=Math.max(n-1,200),pts='';
+  for(i=0;i<n;i++)pts+=(L+(w-L-R)*i/maxN)+','+Y(hist[i])+' ';
+  s+='<polyline points="'+pts+'" fill="none" stroke="#E35205" stroke-width="2.5"/><text x="'+(L+(w-L-R)/2)+'" y="'+(h-6)+'" font-size="10" text-anchor="middle" fill="#777">training steps →</text>';
+  $('curve').innerHTML=s;
+  nextShow();heat();
+  $('tnote').innerHTML=NC==1?'With 1 character of context the model can only learn things like "after <code>t</code> comes <code>h</code>", but it cannot know whether "the" is followed by cat or dog. Its loss stops at the blue line. Switch to 2 characters to see more context lower the floor.':
+   'With 2 characters the table can memorize this tiny text almost completely, so the loss can go much lower. Honest caveat: that is <b>memorization</b> of 120 characters. A Transformer sees the whole context window (thousands of tokens) and, with enough varied data, learns patterns that generalise rather than a table that memorizes.';
+}
+function ctxFromPrompt(txt){var a=[];for(var i=0;i<txt.length;i++)if(txt[i] in cidx)a.push(cidx[txt[i]]);while(a.length<NC)a.unshift(cidx[' ']);a=a.slice(a.length-NC);var k=0;for(var j=0;j<NC;j++)k=k*V+a[j];return k}
+function nextShow(){
+  var p=probs(ctxFromPrompt($('prm').value)),o=[],i;
+  for(i=0;i<V;i++)o.push([i,p[i]]);o.sort(function(a,b){return b[1]-a[1]});
+  var h='';for(i=0;i<5;i++)h+='<div class="bar'+(i==0?' ok':'')+'"><span class="n">"'+show(chars[o[i][0]])+'"</span><span class="b" style="width:'+(o[i][1]*220)+'px"></span><span>'+f(o[i][1]*100,1)+'%</span></div>';
+  $('nx').innerHTML=h;
+}
+function gen(){
+  var txt=$('prm').value,out=txt,ctx=txt;
+  for(var i=0;i<70;i++){
+    var p=probs(ctxFromPrompt(ctx)),r=Math.random(),c=0,j;
+    for(j=0;j<V-1;j++){c+=p[j];if(r<c)break;}
+    out+=chars[j];ctx+=chars[j];
+  }
+  $('gen').textContent=out;
+}
+function heat(){
+  var seen={},rows=[],pos;
+  for(pos=NC;pos<IDS.length;pos++){var k=ctxOf(pos,NC);if(!seen[k]){seen[k]=1;rows.push(k);}}
+  rows.sort(function(a,b){return a-b});
+  var cv=$('heat'),cw=16,rh=12,LW=40,hd=16;cv.width=LW+V*cw;cv.height=hd+rows.length*rh;
+  var g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);g.font='10px Menlo,monospace';g.textAlign='center';g.fillStyle='#555';
+  for(var c=0;c<V;c++)g.fillText(show(chars[c]),LW+c*cw+cw/2,11);
+  g.textAlign='right';
+  rows.forEach(function(k,ri){
+    var lab='',kk=k;for(var j=0;j<NC;j++){lab=show(chars[kk%V])+lab;kk=Math.floor(kk/V);}
+    g.fillStyle='#555';g.fillText(lab,LW-4,hd+ri*rh+10);
+    var p=probs(k);
+    for(var c2=0;c2<V;c2++){g.fillStyle='rgba(227,82,5,'+Math.min(1,p[c2]*1.05).toFixed(3)+')';g.fillRect(LW+c2*cw,hd+ri*rh,cw-1,rh-1);}
+  });
+}
+$('btrain').onclick=function(){
+  if(timer){clearInterval(timer);timer=null;this.textContent='▶ Train';return}
+  this.textContent='⏸ Pause';timer=setInterval(function(){doSteps(5);if(steps>=3000){clearInterval(timer);timer=null;$('btrain').textContent='▶ Train';}},40);
+};
+$('bstep').onclick=function(){doSteps(100)};
+$('breset').onclick=function(){if(timer){clearInterval(timer);timer=null;$('btrain').textContent='▶ Train';}reset();$('gen').textContent=''};
+$('ctxn').onchange=function(){$('breset').onclick()};
+$('lr').oninput=function(){$('lrv').textContent=f(+this.value,2)};
+$('prm').oninput=nextShow;
+$('bgen').onclick=gen;
+
+/* ---------- section 3 ---------- */
+var LP=['1 · Sample a batch','2 · Forward pass → guesses','3 · Loss (cross-entropy)','4 · Backward → gradients','5 · Optimizer → new weights'];
+(function(){var s='',x=6;LP.forEach(function(t,i){
+  s+='<rect x="'+x+'" y="26" width="164" height="62" rx="8" fill="'+(i==2?'#fdeee5':'#fff')+'" stroke="'+(i==2?'#E35205':'#888')+'" stroke-width="'+(i==2?2:1)+'"/>';
+  var w=t.split(' · ');s+='<text x="'+(x+82)+'" y="52" font-weight="700" font-size="13" fill="#E35205">'+w[0]+'</text><text x="'+(x+82)+'" y="72" font-size="10.5">'+w[1]+'</text>';
+  if(i<4)s+='<line x1="'+(x+164)+'" y1="57" x2="'+(x+180)+'" y2="57" stroke="#E35205" stroke-width="2" marker-end="url(#a2)"/>';
+  x+=180;});
+  s+='<path d="M890 88 V108 H88 V90" fill="none" stroke="#E35205" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a2)"/><text x="490" y="104" font-size="11" fill="#E35205" text-anchor="middle">repeat ~100,000+ times</text>';
+  $('lp').innerHTML=s;})();
+function lrAt(s,wu){var N=1000,w=wu/100*N;if(s<w)return s/w;var q=(s-w)/(N-w);return 0.1+0.9*0.5*(1+Math.cos(Math.PI*q))}
+function r3(){
+  var wu=+$('wu').value,st=+$('st').value;$('wuv').textContent=wu+'%';$('stv').textContent=st;
+  var L=40,R=10,T=26,B=26,w=900,h=170,s='',i,pts='';
+  for(i=0;i<=1000;i+=5)pts+=(L+(w-L-R)*i/1000)+','+(T+(h-T-B)*(1-lrAt(i,wu)))+' ';
+  s+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+(h-B)+'" y2="'+(h-B)+'" stroke="#ccc"/><text x="'+(L-4)+'" y="'+(T+4)+'" font-size="10" text-anchor="end" fill="#777">peak</text><text x="'+(L-4)+'" y="'+(h-B)+'" font-size="10" text-anchor="end" fill="#777">0</text>';
+  s+='<polyline points="'+pts+'" fill="none" stroke="#E35205" stroke-width="2.5"/>';
+  var cx=L+(w-L-R)*st/1000,cy=T+(h-T-B)*(1-lrAt(st,wu));
+  s+='<line x1="'+cx+'" x2="'+cx+'" y1="'+T+'" y2="'+(h-B)+'" stroke="#999" stroke-dasharray="3 3"/><circle cx="'+cx+'" cy="'+cy+'" r="6" fill="#E35205" stroke="#fff" stroke-width="2"/>';
+  s+='<text x="'+Math.min(cx+10,w-190)+'" y="'+Math.max(cy-10,T+10)+'" font-size="12" font-weight="700">lr = '+f(lrAt(st,wu),2)+' × peak</text><text x="'+(w/2)+'" y="'+(h-6)+'" font-size="10" text-anchor="middle" fill="#777">training steps (shown as 0–1000 for illustration)</text>';
+  $('lrc').innerHTML=s;
+}
+$('wu').oninput=r3;$('st').oninput=r3;
+
+/* ---------- section 4 ---------- */
+function eng(x){var u=['','K','M','B','T'],k=0;x=x;while(x>=1000&&k<4){x/=1000;k++;}return (x>=100?f(x,0):x>=10?f(x,1):f(x,2))+u[k]}
+function r4(){
+  var N=Math.pow(10,+$('nn').value),D=Math.pow(10,+$('dd').value);
+  $('nnv').textContent=eng(N)+' params';$('ddv').textContent=eng(D)+' tokens';
+  var F=6*N*D,hrs=F/4e14/3600,wall=hrs/1024/24;
+  var sci=F.toExponential(1).replace('e+','×10^');
+  $('cres').innerHTML='Compute ≈ 6·N·D = '+sci+' FLOPs<br>≈ '+(hrs>=1e6?f(hrs/1e6,2)+' million':Math.round(hrs).toLocaleString())+' GPU-hours<br>≈ '+(wall<1?f(wall*24,1)+' hours':f(wall,1)+' days')+' on 1,024 GPUs<br><span style="font-weight:400;color:#555">Tokens per parameter: <b>'+f(D/N,1)+'</b> (Chinchilla balance ≈ 20)</span>';
+}
+$('nn').oninput=r4;$('dd').oninput=r4;
+function pre(a,b){return function(){$('nn').value=a;$('dd').value=b;r4()}}
+$('p1').onclick=pre(9,Math.log10(20e9));$('p2').onclick=pre(Math.log10(7e9),12.3);$('p3').onclick=pre(Math.log10(70e9),Math.log10(15e12));
+
+/* ---------- section 3: sliding window ---------- */
+var LT=("The cat sat on the mat . It was warm and the cat slept all day . Then the dog came in and the cat woke up . ⏎ "+
+ "Dogs love to run in the park . A ball rolled past the tree and the dog ran after it . The sun set and all was calm . ⏎ "+
+ "Birds sing at dawn . Rain falls on the roof .").split(' ');
+var NT=LT.length,COLS=24,CW=36,RP=40,sk=0,SF=1,EF=8,stm=null,SW=8,SS=4,SN=1;
+function sgeo(){SW=+$('swin').value;if(+$('sstr').value>SW)$('sstr').value=SW;$('sstr').max=SW;SS=+$('sstr').value;SN=Math.floor((NT-1-SW)/SS)+1;if(sk>SN-1)sk=SN-1;if(sk<0)sk=0;}
+function cellXY(i){return [6+(i%COLS)*CW,6+Math.floor(i/COLS)*RP]}
+function strip(mode,s,k,cnt,maxc){
+  var rows=Math.ceil(NT/COLS),o='',i,c;
+  for(i=0;i<NT;i++){
+    var xy=cellXY(i),x=xy[0],y=xy[1],inI=i>=s&&i<=s+EF-1,inT=i>=s+1&&i<=s+EF,ov=k>0&&i>=s&&i<s-SS+SW&&inI,fill,stroke='#ddd',tc='#222';
+    if(mode=='A'){fill=inI?'#cfe0f7':(i==s+EF?'#fbd5bd':'#f4f4f4');if(inI)stroke='#1f5fbf';else if(i==s+EF)stroke='#E35205';if(!inI&&i!=s+EF)tc='#aaa';if(i==s+EF-1&&EF<SW){fill='#8fb4ec';}}
+    else{c=cnt[i];if(c==0){fill='#e9e9e9';tc='#aaa';}else{fill='rgba(227,82,5,'+(0.15+0.85*c/maxc).toFixed(2)+')';tc=c/maxc>0.6?'#fff':'#222';}if(inI||i==s+SW)stroke='#111';}
+    o+='<rect x="'+x+'" y="'+y+'" width="'+(CW-3)+'" height="26" rx="4" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(stroke=='#ddd'?1:1.6)+'"/>';
+    o+='<text x="'+(x+(CW-3)/2)+'" y="'+(y+(mode=='B'?13:17))+'" font-size="11" text-anchor="middle" fill="'+tc+'">'+LT[i]+'</text>';
+    if(mode=='B')o+='<text x="'+(x+(CW-3)/2)+'" y="'+(y+23)+'" font-size="8" text-anchor="middle" fill="'+tc+'">×'+cnt[i]+'</text>';
+    if(mode=='A'){if(inT)o+='<rect x="'+x+'" y="'+(y+22)+'" width="'+(CW-3)+'" height="4" rx="1" fill="#E35205"/>';if(ov)o+='<rect x="'+x+'" y="'+y+'" width="'+(CW-3)+'" height="4" rx="1" fill="#2e9d4f"/>';}
+  }
+  return o;
+}
+function r5(){
+  sgeo();if(SF>SW)SF=SW;EF=$('sgrow').checked?SF:SW;
+  $('swinv').textContent=SW;$('sstrv').textContent=SS;
+  var s=sk*SS,H=Math.ceil(NT/COLS)*RP+6;
+  $('strA').setAttribute('viewBox','0 0 '+(COLS*CW+12)+' '+H);
+  $('strA').innerHTML=strip('A',s,sk);
+}
+function adv(){sgeo();if(SF<SW&&$('sgrow').checked){SF++;return true}if(sk<SN-1){sk++;SF=$('sgrow').checked?1:SW;return true}return false}
+function splay(on){if(stm){clearInterval(stm);stm=null;}$('splay').textContent='▶ Play';if(on){$('splay').textContent='⏸ Pause';stm=setInterval(function(){if(!adv()){splay(false);return}r5();},380);}}
+$('splay').onclick=function(){if(stm){splay(false)}else{sgeo();if(sk>=SN-1&&SF>=SW){sk=0;SF=1}r5();splay(true)}};
+$('snext').onclick=function(){splay(false);adv();r5()};
+$('sprev').onclick=function(){splay(false);if(SF>1&&$('sgrow').checked)SF--;else if(sk>0){sk--;SF=SW}r5()};
+$('sreset').onclick=function(){splay(false);sk=0;SF=1;r5()};$('sgrow').onchange=function(){splay(false);sk=0;SF=1;r5()};
+$('swin').oninput=function(){sk=0;SF=1;r5()};$('sstr').oninput=function(){sk=0;SF=1;r5()};
+function setStr(f2){return function(){splay(false);var w=+$('swin').value;$('sstr').value=Math.max(1,f2(w));sk=0;SF=1;r5()}}
+$('sno').onclick=setStr(function(w){return w});$('shalf').onclick=setStr(function(w){return Math.round(w/2)});$('sone').onclick=setStr(function(){return 1});
+
+r0();r1();r5();$('lrv').textContent='0.30';reset();gen();r3();r4();
+</script>
+</body>
+</html>

@@ -18,6 +18,7 @@ dl/          rnn.html, dqn.html
 seq2seq/     rnn.html
 token/       cbow.html (Word2Vec CBOW), bpe.html (BPE tokenizer)
 transformer/ text-gen.html (next-word generation), line-gen.html, pe-sinusoidal.html (positional embedding: integer vs binary vs sin/cos), pe-rope.html (rotary embedding)
+train/        pretrain.html (next-token pretraining: examples, loss, live tiny LM, LR schedule, compute)
 math/        softmax.html (why softmax, temperature)
 eval/        distance.html (cosine / dot / Euclidean on draggable vectors), bert.html (BERTScore P/R/F1, toy embeddings), rouge.html (ROUGE-1/2/3/L), perplexity.html (toy bigram LM perplexity)
 hardware/    gpu.html (CPU→RAM→PCIe→VRAM→GPU cores flow), sm.html (inside one SM), slurm.html (job scheduler)
