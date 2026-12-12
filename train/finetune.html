@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fine-tuning: Full, Adapter, LoRA, QLoRA</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--blue:#1f5fbf;--tint:#fdeee5;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 20px 28px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:14px;line-height:1.6;max-width:900px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .card h2{margin:0 0 6px;font-size:17px} .card h2 i{font-style:normal;color:var(--signal);margin-right:6px}
+  .card p{margin:6px 0 10px;font-size:14px;line-height:1.6;color:#333}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:9px 12px;font-size:13.5px;line-height:1.6;margin:10px 0 2px}
+  .sl{display:flex;gap:10px;align-items:center;font-size:13px;flex-wrap:wrap;margin:8px 0}
+  .sl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);min-width:118px}
+  .sl input[type=range]{width:220px;accent-color:#E35205}
+  .sl .v{font-family:var(--mono);font-weight:700;min-width:40px}
+  table.t{border-collapse:collapse;width:100%;font-size:13.5px}
+  table.t th,table.t td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+  table.t th{font:600 12px var(--sans);color:var(--dim)}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+  svg text{font-family:var(--mono)}
+  code{background:#f1f1f1;border-radius:4px;padding:0 4px;font-size:12.5px}
+  .res{font:700 15px var(--sans);margin:8px 0}
+  button{font:600 13px var(--sans);border:1px solid #bbb;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}
+  button.pri{background:var(--signal);border-color:var(--signal);color:#fff}
+  button:hover{filter:brightness(.95)}
+  .tok{display:inline-block;border:1px solid #bbb;border-radius:6px;padding:4px 9px;margin:2px;font:13px var(--mono);background:#fff}
+  .tok.in{background:#eef3fb;border-color:#8fb0e6} .tok.tg{background:var(--tint);border-color:var(--signal);font-weight:700}
+  .tok.off{opacity:.3}
+  .row{margin:6px 0;font-size:13px} .row b{display:inline-block;min-width:72px;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .bar{display:flex;align-items:center;gap:8px;font:13px var(--mono);margin:3px 0}
+  .bar .n{min-width:64px} .bar .b{height:16px;background:#cfd8e6;border-radius:3px} .bar.ok .b{background:var(--signal)}
+  .gen{font:14px/1.7 var(--mono);background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:8px 10px;min-height:44px;white-space:pre-wrap;word-break:break-all}
+  input[type=text]{font:14px var(--mono);padding:5px 8px;border:1px solid #bbb;border-radius:6px;width:240px}
+  select{font:13px var(--sans);padding:4px 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fine-tuning <span>Full · Adapter · LoRA · QLoRA</span></h1>
+  <div class="sub">A pretrained model knows language but not your task. <b>Fine-tuning</b> continues training on a small, task-specific dataset. The question is <b>which weights you let change</b>. Updating everything is simple but needs huge memory. The other three methods freeze the big model and train only a tiny add-on. They differ in what the add-on looks like and how the frozen model is stored.</div>
+
+  <div class="card"><h2><i>0</i>The four methods at a glance</h2>
+    <p>Pick a method to see what is <span style="color:#E35205"><b>trained (orange)</b></span> and what is <span style="color:#888"><b>frozen (gray)</b></span> around one weight matrix <code>W</code>. The table below uses your model size and rank.</p>
+    <div class="sl"><button id="m_full" class="pri">Full fine-tuning</button><button id="m_adapter">Adapter</button><button id="m_lora">LoRA</button><button id="m_qlora">QLoRA</button></div>
+    <svg id="ov" viewBox="0 0 900 230" width="100%"></svg>
+    <div class="note" id="ovn"></div>
+    <div class="sl" style="margin-top:12px"><b>Model</b><select id="msz"><option value="7">7B (d=4096, 32 layers)</option><option value="13">13B (d=5120, 40 layers)</option><option value="70">70B (d=8192, 80 layers)</option></select>
+      <b style="min-width:auto">Rank / bottleneck r</b><input type="range" id="rk" min="1" max="128" value="16"><span class="v" id="rkv"></span></div>
+    <table class="t" id="cmp"></table>
+    <div style="font-size:12px;color:#666;margin-top:6px">Memory = weights + gradients + optimizer state, <b>without</b> activations and KV cache (these depend on batch size and sequence length). Rule of thumb for mixed-precision AdamW: 16 bytes per trained weight (fp16 weight 2 + gradient 2 + fp32 master copy 4 + Adam m,v 8). LoRA / adapter count assumes LoRA on q,k,v,o and 2 adapters per layer, and ignores grouped-query attention.</div>
+  </div>
+
+  <div class="card"><h2><i>1</i>Full fine-tuning: change the model itself</h2>
+    <p>Continue training and let <b>every weight</b> move. Same algorithm as pretraining, just with a small dataset and a small learning rate (often 10–100× lower than in pretraining). This gives the most freedom, but:</p>
+    <div id="fullbar" style="margin:8px 0"></div>
+    <table class="t"><tr><th>Good</th><th>Bad</th></tr>
+      <tr><td>Most expressive; best quality when you have lots of data.<br>No extra layers, so inference is unchanged.</td>
+      <td>Memory is ~8× the fp16 model size (see bar above), so a 7B model needs a multi-GPU setup.<br>Every task produces a <b>full copy</b> of the model (14 GB for 7B in fp16).<br>With little data it can overfit or overwrite what pretraining learned (<b>catastrophic forgetting</b>).</td></tr></table>
+  </div>
+
+  <div class="card"><h2><i>2</i>Adapter: add small layers, train only those</h2>
+    <p>Freeze the whole model. Insert a tiny <b>bottleneck</b> module inside each Transformer block: squeeze the hidden vector from <b>d</b> numbers down to <b>r</b>, apply a non-linearity, expand back to <b>d</b>, and add it to the original (residual). Only these small modules are trained. The up-projection starts near zero, so at the beginning the model behaves exactly like the original.</p>
+    <div class="sl"><b>Bottleneck r</b><input type="range" id="ar" min="1" max="8" value="2"><span class="v" id="arv"></span></div>
+    <svg id="adsvg" viewBox="0 0 900 290" width="100%"></svg>
+    <div class="res" id="adres"></div>
+    <div class="note"><b>Adapter vs LoRA, side by side.</b> Both use a thin pair of matrices (flat r×d, tall d×r), so both train few numbers. The differences: (1) the adapter sits <b>in series</b> after the layer, so every token must pass through it, while LoRA runs <b>in parallel</b> beside W. (2) The adapter has a <b>ReLU in the middle</b>, so Down and Up cannot be multiplied into one matrix and merged into W. LoRA has no non-linearity, so B·A can be merged. That is why an adapter adds a little latency at inference and LoRA does not.</div>
+  </div>
+
+  <div class="card"><h2><i>3</i>LoRA: the update is a product of two thin matrices</h2>
+    <p>Full fine-tuning would learn a change <code>ΔW</code> with <b>d × d</b> numbers. LoRA (Low-Rank Adaptation) says: write the change as <code>ΔW = B · A</code> where <b>A squeezes</b> the d inputs down to a few numbers (<b>r</b>) and <b>B expands</b> them back to d. The output is <code>out = W·x + B·(A·x)</code> (with a scale α/r). Three views below: <b>why it is cheaper</b>, <b>whether it can still be enough</b>, and <b>what happens after training</b>.</p>
+
+    <h3 style="font-size:14px;margin:14px 0 2px"><span style="color:#E35205">3a</span> Why training is cheaper: a tall thin matrix times a wide flat one</h3>
+    <p style="margin-top:2px">Each little square is one number. <b>W</b> is a big d×d matrix (here d = 8, so 64 numbers) and stays frozen (gray). Instead of learning a full d×d change, LoRA learns two thin matrices: <b>B</b> (tall and thin, d×r) and <b>A</b> (wide and flat, r×d). Multiply them and you get a full-size d×d matrix <b>ΔW</b>, but it was built from only <b>2·d·r</b> trained numbers. Slide r to change how thin they are. In other words, a rank-r update is the <b>sum of r simple patterns</b>, each one a column of B times a row of A.</p>
+    <div class="sl"><b>Rank r</b><input type="range" id="nr" min="1" max="8" value="2"><span class="v" id="nrv"></span></div>
+    <svg id="nsvg" viewBox="0 0 900 410" width="100%"></svg>
+    <div class="res" id="nres"></div>
+
+    <h3 style="font-size:14px;margin:16px 0 2px"><span style="color:#E35205">3b</span> Can a thin B·A really copy a full update?</h3>
+    <p style="margin-top:2px"><b>The question:</b> LoRA can only learn <code>r</code> simple patterns, while full fine-tuning can learn any 10×10 table of 100 numbers. Is that restriction a problem? Let us test it.</p>
+    <p><b>Setup.</b> Pretend that the <b>best possible change</b> to a weight matrix is the left table (<i>Target</i>). Full fine-tuning would learn all 100 numbers of it. I built this target from <b>4 hidden patterns of decreasing strength plus a little noise</b>, which is the situation LoRA bets on: "the useful change is simpler than it looks". LoRA must copy it using only <code>B·A</code>. Press <b>Train</b>: it nudges B and A a little at a time to make <b>B·A</b> (middle) look like the target (left). <b>Right = what is still missing</b>. Watch it fade toward white, and try r = 1, 2, 3, 4.</p>
+    <div class="sl"><b>Rank r</b><input type="range" id="tr" min="1" max="6" value="2"><span class="v" id="trv"></span>
+      <button class="pri" id="ttrain">▶ Train</button><button id="treset">Reset</button><span class="v" style="min-width:auto" id="tstat"></span></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
+      <canvas id="hAll" width="700" height="295" style="width:700px;max-width:100%"></canvas>
+      <div style="flex:1;min-width:200px;font-size:13px;line-height:1.7" id="tnote"></div>
+    </div>
+    <div style="font-size:12px;color:#666;margin-top:4px">Read the middle like a multiplication table: <b>B</b> (thin, tall) on the left and <b>A</b> (thin, flat) on top. Each cell of <b>B·A</b> is one row of B times one column of A. Colors of A and B are rescaled so you can see them.</div>
+    <p style="margin-top:12px"><b>Result for every rank</b> (each trained for the same 1,600 steps). Short bar = good copy:</p>
+    <svg id="cmpr" viewBox="0 0 900 200" width="100%"></svg>
+    <div class="note"><b>Take-away:</b> each extra rank lets B·A keep one more of the hidden patterns, so the missing part shrinks step by step: r = 1 leaves a lot, r = 2 and 3 still leave some, and at <b>r = 4</b> (the number of hidden patterns) it is nearly gone, using <b>80 numbers instead of 100</b>. In this toy the saving is small because d is only 10; with d = 4096 the same idea saves thousands of times. Real weight changes are not this clean; the toy only shows <i>why</i> a small r can be enough when the change is simple.</div>
+
+    <h3 style="font-size:14px;margin:16px 0 2px"><span style="color:#E35205">3c</span> Training vs. after training <span style="font-weight:400;font-size:12px;color:#666">(uses the same r as the slider in 3a)</span></h3>
+    <div class="sl"><button id="mg1" class="pri">While training</button><button id="mg2">After merging</button></div>
+    <svg id="mgsvg" viewBox="0 0 900 325" width="100%"></svg>
+    <div class="note" id="mgn"></div>
+    <div class="note" style="margin-top:8px">Caveat: the toy shows what a low-rank update <i>can</i> do. Whether a real task's best update is low-rank is an empirical finding (it often is, but not always).</div>
+  </div>
+
+  <div class="card"><h2><i>4</i>QLoRA: LoRA on top of a 4-bit frozen model</h2>
+    <p>LoRA still has to <b>hold the whole frozen model in memory</b>. QLoRA shrinks that: store the frozen weights in <b>4 bits</b> instead of 16 (about 4× smaller), and train LoRA matrices in 16-bit on top. During the forward pass, each 4-bit block is converted back to 16-bit just for the matrix multiply, then discarded. Gradients flow through the frozen weights into A and B only; the 4-bit weights are never updated.</p>
+    <svg viewBox="0 0 900 120" width="100%">
+      <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker></defs>
+      <g font-size="12" text-anchor="middle">
+        <rect x="10" y="30" width="170" height="56" rx="8" fill="#eee" stroke="#999"/><text x="95" y="54" font-weight="700">W stored in 4-bit</text><text x="95" y="72" font-size="10" fill="#666">frozen, in GPU memory</text>
+        <line x1="180" y1="58" x2="220" y2="58" stroke="#666" stroke-width="2" marker-end="url(#a3)"/>
+        <rect x="222" y="30" width="170" height="56" rx="8" fill="#fff" stroke="#888"/><text x="307" y="54" font-weight="700">de-quantize block</text><text x="307" y="72" font-size="10" fill="#666">→ 16-bit, temporary</text>
+        <line x1="392" y1="58" x2="432" y2="58" stroke="#666" stroke-width="2" marker-end="url(#a3)"/>
+        <rect x="434" y="30" width="150" height="56" rx="8" fill="#fff" stroke="#888"/><text x="509" y="54" font-weight="700">W·x</text><text x="509" y="72" font-size="10" fill="#666">16-bit matmul</text>
+        <text x="610" y="62" font-size="20">+</text>
+        <rect x="636" y="30" width="170" height="56" rx="8" fill="#fdeee5" stroke="#E35205" stroke-width="2"/><text x="721" y="54" font-weight="700" fill="#E35205">LoRA B·A·x</text><text x="721" y="72" font-size="10" fill="#666">16-bit, trained</text>
+        <text x="850" y="62" font-size="11" fill="#666">→ out</text>
+      </g>
+    </svg>
+    <p>How much does squeezing weights into fewer bits hurt? One block of 16 weights (#1 to #16) is stored with a shared scale: the largest absolute value sets the step size. Gray bar = the real weight, orange bar = what is stored after rounding. The numbers below each pair show both values and the rounding error.</p>
+    <div class="sl"><b>Bits per weight</b><input type="range" id="qb" min="2" max="8" value="4"><span class="v" id="qbv"></span></div>
+    <svg id="qsvg" viewBox="0 0 900 285" width="100%"></svg>
+    <div class="res" id="qres"></div>
+    <div class="note">Real QLoRA uses a 4-bit format called <b>NF4</b>, whose 16 levels are spaced to fit bell-shaped weight distributions (this demo uses evenly spaced levels, so its errors are a bit larger). It also quantizes the scale constants themselves ("double quantization") and uses paged optimizer states to survive memory spikes. Cost: slightly slower steps (de-quantizing every time) and a small quality loss vs 16-bit LoRA, usually small.</div>
+  </div>
+
+  <div class="card"><h2><i>5</i>Which one to use?</h2>
+    <table class="t">
+      <tr><th>Method</th><th>What is trained</th><th>Frozen model stored as</th><th>Inference cost</th><th>Pick it when</th></tr>
+      <tr><td><b>Full</b></td><td>All weights</td><td>— (everything moves)</td><td>Unchanged</td><td>Lots of data and GPUs; need the best possible quality or big behaviour change.</td></tr>
+      <tr><td><b>Adapter</b></td><td>Small bottleneck layers</td><td>16-bit</td><td>Slightly slower (extra layers)</td><td>Many tasks on one base model, simple and stable.</td></tr>
+      <tr><td><b>LoRA</b></td><td>Low-rank A, B beside W</td><td>16-bit</td><td>Unchanged after merging</td><td>Default choice for most fine-tuning; cheap, swappable per task.</td></tr>
+      <tr><td><b>QLoRA</b></td><td>Low-rank A, B beside W</td><td>4-bit</td><td>Unchanged after merging (merge into a 16-bit copy)</td><td>Model barely fits in memory, e.g. 65–70B on one large GPU.</td></tr>
+    </table>
+    <div class="note">Whichever you pick, it comes <b>after</b> <a href="pretrain.html">pretraining</a>: pretraining gives the knowledge, fine-tuning gives the specialty.</div>
+  </div>
+</div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+function f(x,d){return x.toFixed(d)}
+function eng(x){var u=['','K','M','B'],k=0;while(x>=1000&&k<3){x/=1000;k++;}return (x>=100?f(x,0):x>=10?f(x,1):f(x,2))+u[k]}
+var MODELS={7:{N:7e9,d:4096,L:32},13:{N:13e9,d:5120,L:40},70:{N:70e9,d:8192,L:80}};
+var mode='full';
+
+/* ---------- section 0 ---------- */
+var DESC={
+ full:'<b>Full fine-tuning:</b> W itself is trained, so every weight gets a gradient and optimizer state. Maximum freedom, maximum memory.',
+ adapter:'<b>Adapter:</b> W is frozen. A small bottleneck module is added <b>after</b> it, in series, and only that module is trained. The residual line keeps the original signal.',
+ lora:'<b>LoRA:</b> W is frozen. A parallel low-rank branch (A then B) is added to its output. After training you can merge B·A into W.',
+ qlora:'<b>QLoRA:</b> same as LoRA, but the frozen W is stored in 4-bit and de-quantized on the fly. A and B stay in 16-bit.'};
+function box(x,y,w,h,t,sub,tr,extra){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="8" fill="'+(tr?'#fdeee5':'#eee')+'" stroke="'+(tr?'#E35205':'#999')+'" stroke-width="'+(tr?2:1)+'"'+(extra||'')+'/><text x="'+(x+w/2)+'" y="'+(y+h/2-(sub?3:-4))+'" font-size="13" font-weight="700" text-anchor="middle" fill="'+(tr?'#E35205':'#666')+'">'+t+'</text>'+(sub?'<text x="'+(x+w/2)+'" y="'+(y+h/2+13)+'" font-size="10" text-anchor="middle" fill="#666">'+sub+'</text>':'')}
+function ln(x1,y1,x2,y2,arrow,col){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+(col||'#666')+'" stroke-width="2"'+(arrow?' marker-end="url(#ao)"':'')+'/>'}
+function drawOv(){
+  var s='<defs><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker></defs>';
+  s+=box(10,85,70,50,'x','input',false)+box(810,85,80,50,'out','',false);
+  if(mode=='full'){
+    s+=ln(80,110,300,110,1)+box(300,60,300,100,'W  (d × d)','ALL weights updated',true)+ln(600,110,808,110,1);
+  }else if(mode=='adapter'){
+    s+=ln(80,110,118,110,1)+box(120,70,180,80,'W  (frozen)','pre-trained',false)+ln(300,110,348,110,1);
+    s+=box(350,75,100,70,'Down','r × d',true)+ln(450,110,478,110,1);
+    s+='<rect x="480" y="95" width="66" height="30" rx="15" fill="#fff" stroke="#1f5fbf" stroke-width="2"/><text x="513" y="115" font-size="12" font-weight="700" text-anchor="middle" fill="#1f5fbf">ReLU</text>'+ln(546,110,574,110,1);
+    s+=box(576,75,100,70,'Up','d × r',true);
+    s+='<path d="M325 110V190H730V126" fill="none" stroke="#666" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ao)"/><text x="525" y="206" font-size="11" fill="#666" text-anchor="middle">residual (original signal kept)</text>';
+    s+=ln(676,110,712,110,0)+'<circle cx="730" cy="110" r="16" fill="#fff" stroke="#666" stroke-width="2"/><text x="730" y="116" font-size="20" text-anchor="middle">+</text>'+ln(746,110,808,110,1);
+    s+='<text x="513" y="60" font-size="11" fill="#E35205" text-anchor="middle" font-weight="700">adapter: in series, trained</text>';
+  }else{
+    var q=mode=='qlora';
+    s+='<path d="M80 110H140V70H300" fill="none" stroke="#666" stroke-width="2" marker-end="url(#ao)"/><path d="M140 110V170H250" fill="none" stroke="#666" stroke-width="2" marker-end="url(#ao)"/>';
+    s+=box(300,40,300,60,q?'W  (frozen, 4-bit)':'W  (frozen)',q?'de-quantized on the fly':'d × d',false);
+    s+=box(250,142,130,56,'A','r × d',true)+box(430,142,130,56,'B','d × r',true)+ln(380,170,428,170,1)+ln(560,170,730,170,0);
+    s+='<text x="470" y="136" font-size="11" fill="#E35205" text-anchor="middle">trained, 16-bit</text>';
+    s+=ln(600,70,730,70,0)+'<path d="M730 70V94M730 170V126" fill="none" stroke="#666" stroke-width="2"/><circle cx="730" cy="110" r="16" fill="#fff" stroke="#666" stroke-width="2"/><text x="730" y="116" font-size="20" text-anchor="middle">+</text>'+ln(746,110,808,110,1);
+  }
+  $('ov').innerHTML=s;$('ovn').innerHTML=DESC[mode];
+  ['full','adapter','lora','qlora'].forEach(function(k){$('m_'+k).className=k==mode?'pri':''});
+}
+['full','adapter','lora','qlora'].forEach(function(k){$('m_'+k).onclick=function(){mode=k;drawOv()}});
+function counts(){
+  var M=MODELS[$('msz').value],r=+$('rk').value;
+  var ad=M.L*2*(2*M.d*r+r+M.d),lo=M.L*4*2*M.d*r;
+  return {M:M,r:r,
+    full:{t:M.N,mem:16*M.N},
+    adapter:{t:ad,mem:2*M.N+16*ad},
+    lora:{t:lo,mem:2*M.N+16*lo},
+    qlora:{t:lo,mem:0.52*M.N+16*lo}};
+}
+function r0(){
+  var C=counts();$('rkv').textContent=C.r;
+  var names={full:'Full fine-tuning',adapter:'Adapter',lora:'LoRA',qlora:'QLoRA'},h='<tr><th>Method</th><th>Trainable params</th><th>% of model</th><th>Memory (weights + grads + optimizer)</th></tr>',mx=C.full.mem;
+  ['full','adapter','lora','qlora'].forEach(function(k){
+    var c=C[k],gb=c.mem/1e9;
+    h+='<tr><td><b>'+names[k]+'</b></td><td>'+eng(c.t)+'</td><td>'+(c.t/C.M.N*100>=10?f(c.t/C.M.N*100,0):f(c.t/C.M.N*100,2))+'%</td><td><div class="bar"><span class="b" style="width:'+(c.mem/mx*260)+'px;background:'+(k==mode?'#E35205':'#cfd8e6')+';display:inline-block"></span><span>'+f(gb,0)+' GB</span></div></td></tr>';
+  });
+  $('cmp').innerHTML=h;
+  /* full bar */
+  var N=C.M.N,seg=[['weights fp16',2,'#7aa6e0'],['gradients fp16',2,'#9bc3a0'],['fp32 master copy',4,'#e8b24a'],['Adam m, v (fp32)',8,'#E35205']],o='<svg viewBox="0 0 900 90" width="100%">',x=10,W=880/16;
+  seg.forEach(function(g){var w=g[1]*W;o+='<rect x="'+x+'" y="10" width="'+(w-2)+'" height="40" fill="'+g[2]+'"/><text x="'+(x+w/2)+'" y="34" font-size="12" text-anchor="middle" fill="#111" font-weight="700">'+f(g[1]*N/1e9,0)+' GB</text><text x="'+(x+w/2)+'" y="68" font-size="11" text-anchor="middle" fill="#555">'+g[0]+'</text>';x+=w;});
+  o+='<text x="450" y="86" font-size="11" text-anchor="middle" fill="#555">total ≈ 16 bytes × '+eng(N)+' = '+f(16*N/1e9,0)+' GB, before activations</text></svg>';
+  $('fullbar').innerHTML=o;
+}
+$('msz').onchange=r0;$('rk').oninput=function(){r0();};
+
+/* ---------- section 2: adapter ---------- */
+function r2(){
+  var r=+$('ar').value,d=8,cs=14,S=d*cs,cy=140,s='';$('arv').textContent=r;
+  var T=function(x,y,t,c,sz,w,an){return '<text x="'+x+'" y="'+y+'" font-size="'+(sz||11)+'" text-anchor="'+(an||'middle')+'" fill="'+(c||'#555')+'"'+(w?' font-weight="700"':'')+'>'+t+'</text>'},
+      L=function(x1,y1,x2,y2,ar,dash){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#666" stroke-width="2"'+(dash?' stroke-dasharray="5 4"':'')+(ar?' marker-end="url(#a5)"':'')+'/>'};
+  var blue=function(){return '#cfe0f7'},gr=function(){return '#e4e4e4'},gray=function(){return '#cfcfcf'};
+  s+='<defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker></defs>';
+  var G=40,x=14,X={};
+  X.x=x;x+=cs+G;X.W=x;x+=S+G;X.h=x;x+=cs+G;X.D=x;x+=S+G;X.R=x;x+=cs+G;X.Re=x;x+=64+G;X.U=x;var bx1=Math.max(X.U+r*cs+12,X.U+r*cs/2+52);X.P=bx1+G+16;
+  var xo=X.P+16+G;
+  /* x -> W -> h */
+  s+=gc(X.x,cy-S/2,d,1,cs,blue)+T(X.x+7,cy+S/2+16,'x','#1f5fbf',12,1);
+  s+=L(X.x+cs+4,cy,X.W-6,cy,1);
+  s+=gc(X.W,cy-S/2,d,d,cs,gray)+'<rect x="'+(X.W-1)+'" y="'+(cy-S/2-1)+'" width="'+(S+1)+'" height="'+(S+1)+'" fill="none" stroke="#444" stroke-width="1.5"/>'+T(X.W+S/2,cy+S/2+16,'W  (d×d)','#666',12,1)+T(X.W+S/2,cy+S/2+30,'pre-trained, frozen','#666',10);
+  s+=L(X.W+S+4,cy,X.h-6,cy,1);
+  s+=gc(X.h,cy-S/2,d,1,cs,blue)+T(X.h+7,cy+S/2+16,'h','#1f5fbf',12,1);
+  /* adapter box */
+  var bx0=X.D-12;
+  s+='<rect x="'+bx0+'" y="'+(cy-S/2-14)+'" width="'+(bx1-bx0)+'" height="'+(S+78)+'" rx="10" fill="none" stroke="#E35205" stroke-width="2" stroke-dasharray="6 4"/>'+T((bx0+bx1)/2,cy+S/2+62,'Adapter: the only part that is trained','#E35205',12,1);
+  s+=L(X.h+cs+4,cy,X.D-6,cy,1);
+  s+=gc(X.D,cy-r*cs/2,r,d,cs,function(k,j){return cc(av2(k,j),1)})+'<rect x="'+(X.D-1)+'" y="'+(cy-r*cs/2-1)+'" width="'+(S+1)+'" height="'+(r*cs+1)+'" fill="none" stroke="#444" stroke-width="1.5"/>'+T(X.D+S/2,cy+S/2+16,'Down  (r×d)','#E35205',12,1)+T(X.D+S/2,cy+S/2+30,'squeeze 8 → '+r,'#E35205',10);
+  s+=L(X.D+S+4,cy,X.R-6,cy,1)+gc(X.R,cy-r*cs/2,r,1,cs,blue)+T(X.R+7,cy+S/2+16,'r nums','#555',10);
+  s+=L(X.R+cs+4,cy,X.Re-4,cy,1)+'<rect x="'+X.Re+'" y="'+(cy-14)+'" width="64" height="28" rx="14" fill="#fff" stroke="#1f5fbf" stroke-width="2"/>'+T(X.Re+32,cy+5,'ReLU','#1f5fbf',12,1)+T(X.Re+32,cy+S/2+16,'non-linear','#1f5fbf',10);
+  s+=L(X.Re+66,cy,X.U-6,cy,1);
+  s+=gc(X.U,cy-S/2,d,r,cs,function(i,k){return cc(bv2(i,k),1)})+'<rect x="'+(X.U-1)+'" y="'+(cy-S/2-1)+'" width="'+(r*cs+1)+'" height="'+(S+1)+'" fill="none" stroke="#444" stroke-width="1.5"/>'+T(X.U+r*cs/2,cy+S/2+16,'Up  (d×r)','#E35205',12,1)+T(X.U+r*cs/2,cy+S/2+30,'expand '+r+' → 8','#E35205',10);
+  s+=L(X.U+r*cs+4,cy,X.P-18,cy,0);
+  s+='<circle cx="'+X.P+'" cy="'+cy+'" r="16" fill="#fff" stroke="#666" stroke-width="2"/><text x="'+X.P+'" y="'+(cy+7)+'" font-size="20" text-anchor="middle">+</text>'+L(X.P+16,cy,xo-6,cy,1);
+  s+=gc(xo,cy-S/2,d,1,cs,gr)+T(xo+7,cy+S/2+16,'out','#555',12,1);
+  s+='<path d="M'+(X.h+7)+' '+(cy-S/2-2)+'V30H'+X.P+'V'+(cy-16)+'" fill="none" stroke="#666" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a5)"/>'+T((X.h+X.P)/2,22,'residual: h is added back, so the adapter only learns a correction','#666',11);
+  $('adsvg').innerHTML=s;
+  $('adres').innerHTML='Trained numbers per adapter: Down + Up = 2·8·'+r+' = <span style="color:#E35205">'+(2*d*r)+'</span> (+ small biases) &nbsp;<span style="font-weight:400;color:#555">· real model, d = 4096, r = 32: '+eng(2*4096*32)+' numbers vs '+eng(4096*4096)+' for one full d×d matrix. W stays frozen.</span>';
+}
+$('ar').oninput=r2;
+
+/* ---------- section 3: LoRA ---------- */
+function dotsY(n,top,bot){var a=[];for(var i=0;i<n;i++)a.push(n==1?(top+bot)/2:top+(bot-top)*i/(n-1));return a}
+function cc(v,mx){var a=Math.min(1,Math.abs(v)/mx);return v>=0?'rgba(227,82,5,'+a.toFixed(2)+')':'rgba(31,95,191,'+a.toFixed(2)+')'}
+function gc(x,y,rows,cols,cs,fn){var o='',i,j;for(i=0;i<rows;i++)for(j=0;j<cols;j++)o+='<rect x="'+(x+j*cs)+'" y="'+(y+i*cs)+'" width="'+(cs-1)+'" height="'+(cs-1)+'" fill="'+fn(i,j)+'"/>';return o}
+function r3a(){
+  var r=+$('nr').value,d=8,cs=14,S=d*cs;$('nrv').textContent=r;
+  function bv(i,k){return Math.sin(1.3*k+0.9*i+1)}function av(k,j){return Math.cos(1.1*k+0.7*j+2)}
+  function dv(i,j){var t=0;for(var k=0;k<r;k++)t+=bv(i,k)*av(k,j);return t}
+  var mx=0,i,j;for(i=0;i<d;i++)for(j=0;j<d;j++)mx=Math.max(mx,Math.abs(dv(i,j)));
+  var gray=function(){return '#cfcfcf'},oB=function(i,k){return cc(bv(i,k),1)},oA=function(k,j){return cc(av(k,j),1)},oD=function(i,j){return cc(dv(i,j),mx)};
+  var s='',y=44,x=20,T=function(x,y,t,c,sz,w){return '<text x="'+x+'" y="'+y+'" font-size="'+(sz||11)+'" text-anchor="middle" fill="'+(c||'#555')+'"'+(w?' font-weight="700"':'')+'>'+t+'</text>'};
+  s+='<text x="20" y="18" font-size="13" font-weight="700" fill="#E35205">While training</text>';
+  s+=gc(x,y,d,d,cs,gray)+T(x+S/2,y+S+16,'W  (d×d = 64)','#666')+T(x+S/2,y+S+30,'frozen, not trained','#666');
+  x+=S+22;s+=T(x,y+S/2+6,'+','#333',24);x+=22;
+  var bw=r*cs;s+=gc(x,y,d,r,cs,oB)+T(x+bw/2,y+S+16,'B','#E35205',12,1)+T(x+bw/2,y+S+30,'d×r','#E35205');
+  x+=bw+22;s+=T(x,y+S/2+6,'×','#333',22);x+=22;
+  s+=gc(x,y,r,d,cs,oA)+T(x+S/2,y+r*cs+16,'A  (r×d)','#E35205',12,1);
+  s+='<text x="'+(x-bw/2-50)+'" y="'+(y+S+48)+'" font-size="11.5" text-anchor="middle" font-weight="700" fill="#E35205">trained: B and A together = '+(2*d*r)+' numbers</text>';
+  x+=S+22;s+=T(x,y+S/2+6,'=','#333',24);x+=22;
+  s+=gc(x,y,d,d,cs,oD)+T(x+S/2,y+S+16,'ΔW  (d×d)','#E35205',12,1)+T(x+S/2,y+S+30,'full size, few numbers','#E35205');
+  /* inference */
+  var y2=250,x2=20;
+  s+='<line x1="10" x2="890" y1="'+(y2-30)+'" y2="'+(y2-30)+'" stroke="#e3e3e3"/><text x="20" y="'+(y2-10)+'" font-size="13" font-weight="700" fill="#1f5fbf">At inference (after merging)</text>';
+  s+=gc(x2,y2,d,d,cs,gray)+T(x2+S/2,y2+S+16,'W','#666');
+  x2+=S+22;s+=T(x2,y2+S/2+6,'+','#333',24);x2+=22;
+  s+=gc(x2,y2,d,d,cs,oD)+T(x2+S/2,y2+S+16,'ΔW  (full d×d)','#E35205');
+  x2+=S+22;s+=T(x2,y2+S/2+6,'=','#333',24);x2+=22;
+  s+=gc(x2,y2,d,d,cs,function(i,j){var v=dv(i,j)/mx*0.6;return v>=0?'rgba(227,82,5,'+Math.min(1,.25+Math.abs(v)*.7).toFixed(2)+')':'rgba(31,95,191,'+Math.min(1,.25+Math.abs(v)*.7).toFixed(2)+')'})+T(x2+S/2,y2+S+16,"W'  (d×d, one matrix)",'#1f5fbf',12,1);
+  s+='<text x="640" y="'+(y2+30)+'" font-size="13" font-weight="700" fill="#333">Every token still does one</text><text x="640" y="'+(y2+50)+'" font-size="13" font-weight="700" fill="#333">full d×d multiply: W\'·x</text>';
+  s+='<text x="640" y="'+(y2+76)+'" font-size="12" fill="#555">Same cost as the original model.</text><text x="640" y="'+(y2+94)+'" font-size="12" fill="#555">LoRA saves <tspan font-weight="700">training</tspan> memory, not</text><text x="640" y="'+(y2+112)+'" font-size="12" fill="#555">the size of the matrix at inference.</text>';
+  $('nsvg').innerHTML=s;
+  $('nres').innerHTML='Trained numbers: B + A = 2·8·'+r+' = <span style="color:#E35205">'+(2*d*r)+'</span> &nbsp;vs&nbsp; full update d×d = '+(d*d)+(2*d*r>=d*d?' <span style="font-weight:400;color:#a33">← no saving at this r. LoRA helps only when r ≪ d.</span>':' <span style="font-weight:400;color:#555">· real model, d = 4096, r = '+r+': '+eng(2*4096*r)+' vs '+eng(4096*4096)+' numbers ('+f(2*r/4096*100,2)+'%)</span>')+'<br><span style="font-weight:400;color:#555;font-size:13px">If you do <i>not</i> merge, inference computes W·x and the small B·(A·x) separately, which is a bit <b>more</b> work than the original, never less.</span>';
+}
+$('nr').oninput=function(){r3a();r3d(curSt)};var curSt=1;
+function bv2(i,k){return Math.sin(1.3*k+0.9*i+1)}function av2(k,j){return Math.cos(1.1*k+0.7*j+2)}
+function r3d(st){
+  var d=8,cs=14,S=d*cs,r=+$('nr').value,T=function(x,y,t,c,sz,w,an){return '<text x="'+x+'" y="'+y+'" font-size="'+(sz||11)+'" text-anchor="'+(an||'middle')+'" fill="'+(c||'#555')+'"'+(w?' font-weight="700"':'')+'>'+t+'</text>'},
+      L=function(x1,y1,x2,y2,ar,col,dash){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+(col||'#666')+'" stroke-width="2"'+(dash?' stroke-dasharray="5 4"':'')+(ar?' marker-end="url(#am)"':'')+'/>'};
+  function dv(i,j){var t=0;for(var k=0;k<r;k++)t+=bv2(i,k)*av2(k,j);return t}
+  var mx=0,i,j;for(i=0;i<d;i++)for(j=0;j<d;j++)mx=Math.max(mx,Math.abs(dv(i,j)));
+  var gray=function(){return '#cfcfcf'},xc=function(){return '#cfe0f7'},oc=function(){return '#e4e4e4'};
+  var s='<defs><marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker></defs>';
+  var yv=140-S/2;
+  s+=gc(20,yv,d,1,cs,xc)+T(27,yv+S+16,'x','#1f5fbf',12,1)+gc(850,yv,d,1,cs,oc)+T(857,yv+S+16,'out','#555',12,1);
+  if(st==1){
+    var yW=10,yA=170,xW=130,xA=130;
+    s+=L(36,140,70,140,0)+L(70,140,70,yW+S/2,0)+L(70,yW+S/2,xW-4,yW+S/2,1)+L(70,140,70,yA+S/2-20,0)+L(70,yA+S/2-20,xA-4,yA+S/2-20,1);
+    s+=gc(xW,yW,d,d,cs,gray)+T(xW+S/2,yW+S+16,'W  (frozen)','#666',12,1)+T(xW+S+20,yW+S/2-24,'W: no gradient, no optimizer state','#666',11,0,'start');
+    s+=L(xW+S,yW+S/2,720,yW+S/2,0);
+    s+=gc(xA,yA,r,d,cs,function(k,j){return cc(av2(k,j),1)})+T(xA+S/2,yA+r*cs+16,'A  (r×d)','#E35205',12,1);
+    var xB=xA+S+70,aY=yA+r*cs/2,bY=yA-10+S/2;s+=L(xA+S,aY,xB-30,aY,0)+L(xB-30,aY,xB-30,bY,0)+L(xB-30,bY,xB-4,bY,1)+gc(xB,yA-10,d,r,cs,function(i2,k){return cc(bv2(i2,k),1)})+T(xB+r*cs/2,yA-10+S+16,'B  (d×r)','#E35205',12,1);
+    s+='<rect x="'+(xA-8)+'" y="'+(yA-24)+'" width="'+(xB+r*cs-xA+16)+'" height="'+(S+52)+'" rx="8" fill="none" stroke="#E35205" stroke-width="2" stroke-dasharray="6 4"/>';
+    s+=T(xB+r*cs+30,bY+34,'trained: gradients flow','#E35205',12,1,'start')+T(xB+r*cs+30,bY+52,'back only into A and B','#E35205',12,1,'start');
+    s+=L(xB+r*cs,bY,720,bY,0)+L(720,yW+S/2,720,124,0)+L(720,bY,720,156,0);
+    s+='<circle cx="720" cy="140" r="16" fill="#fff" stroke="#666" stroke-width="2"/><text x="720" y="147" font-size="20" text-anchor="middle">+</text>'+L(736,140,846,140,1);
+    s+=T(560,48,'W·x','#666',12,0)+T(600,bY-8,'B·(A·x)','#E35205',12,0);
+    $('mgn').innerHTML='<b>While training:</b> x goes through the big frozen W and, in parallel, through the thin A then B. Only A and B (the orange matrices from 3a) get gradients and optimizer state, so W can be shared by many tasks.';
+  }else{
+    var xm=330;
+    s+=L(36,140,xm-6,140,1)+gc(xm,140-S/2,d,d,cs,function(i2,j2){var v=dv(i2,j2)/mx*0.6;return v>=0?'rgba(227,82,5,'+Math.min(1,.25+Math.abs(v)*.7).toFixed(2)+')':'rgba(31,95,191,'+Math.min(1,.25+Math.abs(v)*.7).toFixed(2)+')'})+T(xm+S/2,140+S/2+16,"W'  =  W + ΔW   (d×d)",'#1f5fbf',12,1)+L(xm+S+4,140,846,140,1);
+    s+=T(xm+S/2,140-S/2-12,'one full-size matrix, same as the original W','#555',12,0);
+    s+=T(560,230,'A and B were multiplied once (as in 3a)','#555',12,0,'start')+T(560,248,'and added into W, then thrown away.','#555',12,0,'start');
+    $('mgn').innerHTML='<b>After merging:</b> the side path is gone. It is one d×d matrix again, so every token does the same full multiply as the original model (as shown at the bottom of 3a): no extra layer, no extra latency. Or keep one small (A, B) pair per task and swap them on the same frozen W.';
+  }
+  $('mgsvg').innerHTML=s;$('mg1').className=st==1?'pri':'';$('mg2').className=st==2?'pri':'';
+}
+$('mg1').onclick=function(){curSt=1;r3d(1)};$('mg2').onclick=function(){curSt=2;r3d(2)};
+/* toy fit */
+var TN=10,TT,TB,TA,tstep=0,ttimer=null,trng=7;
+function rr(){trng=(trng*1664525+1013904223)>>>0;return trng/4294967296}
+function gauss(){return Math.sqrt(-2*Math.log(rr()+1e-9))*Math.cos(2*Math.PI*rr())}
+function mk(r,c,fn){var m=[];for(var i=0;i<r;i++){m.push([]);for(var j=0;j<c;j++)m[i].push(fn(i,j));}return m}
+var TS=1600;
+function orth(n,k){var Q=[];for(var a=0;a<k;a++){var v=[],i,q;for(i=0;i<n;i++)v.push(gauss());for(q=0;q<Q.length;q++){var d=0;for(i=0;i<n;i++)d+=v[i]*Q[q][i];for(i=0;i<n;i++)v[i]-=d*Q[q][i];}var nm=0;for(i=0;i<n;i++)nm+=v[i]*v[i];nm=Math.sqrt(nm);for(i=0;i<n;i++)v[i]/=nm;Q.push(v);}return Q}
+function buildT(){trng=7;var sg=[10,7,5,3.5],U=orth(TN,4),V=orth(TN,4);
+  TT=mk(TN,TN,function(i,j){var t=0.05*gauss();for(var k=0;k<4;k++)t+=sg[k]*U[k][i]*V[k][j];return t});}
+function tinit(){var r=+$('tr').value;$('trv').textContent=r;trng=99;TB=mk(TN,r,function(){return 0});TA=mk(r,TN,function(){return 0.3*gauss()});tstep=0;tdraw();}
+function tmul(){var r=TA.length,P=mk(TN,TN,function(i,j){var s=0;for(var k=0;k<r;k++)s+=TB[i][k]*TA[k][j];return s});return P}
+function tgd(n,nodraw){var r=TA.length,lr=0.002;
+  for(var it=0;it<n;it++){var P=tmul(),E=mk(TN,TN,function(i,j){return TT[i][j]-P[i][j]});
+    var gB=mk(TN,r,function(i,k){var s=0;for(var j=0;j<TN;j++)s+=E[i][j]*TA[k][j];return s});
+    var gA=mk(r,TN,function(k,j){var s=0;for(var i=0;i<TN;i++)s+=TB[i][k]*E[i][j];return s});
+    for(var i=0;i<TN;i++)for(var k=0;k<r;k++)TB[i][k]+=lr*gB[i][k];
+    for(k=0;k<r;k++)for(var j=0;j<TN;j++)TA[k][j]+=lr*gA[k][j];
+    tstep++;}
+  if(!nodraw)tdraw();}
+function fitErr(r){
+  var sv=[TB,TA,tstep,trng];trng=99;TB=mk(TN,r,function(){return 0});TA=mk(r,TN,function(){return 0.3*gauss()});tstep=0;
+  tgd(TS,true);var P=tmul(),en=0,tn=0,i,j;
+  for(i=0;i<TN;i++)for(j=0;j<TN;j++){en+=(TT[i][j]-P[i][j])*(TT[i][j]-P[i][j]);tn+=TT[i][j]*TT[i][j];}
+  TB=sv[0];TA=sv[1];tstep=sv[2];trng=sv[3];return en/tn*100}
+function cmpDraw(){
+  var s='',k,x0=150,W=600;
+  s+='<text x="10" y="16" font-size="11" fill="#666">rank</text><text x="'+x0+'" y="16" font-size="11" fill="#666">what is still missing (% of the target)</text>';
+  for(k=1;k<=6;k++){var e=fitErr(k),y=30+(k-1)*28,w=Math.max(2,e/100*W);
+    s+='<text x="10" y="'+(y+15)+'" font-size="12" fill="#111">r = '+k+'  ('+(2*TN*k)+' numbers)</text><rect x="'+x0+'" y="'+y+'" width="'+w+'" height="20" fill="'+(e<5?'#2e9d4f':'#E35205')+'" rx="3"/><text x="'+(x0+w+8)+'" y="'+(y+15)+'" font-size="12" font-weight="700">'+f(e,1)+'%</text>';}
+  $('cmpr').innerHTML=s;
+}
+function hm(id,M,mx){var c=$(id),g=c.getContext('2d'),w=c.width/TN;g.clearRect(0,0,c.width,c.height);
+  for(var i=0;i<TN;i++)for(var j=0;j<TN;j++){var v=M[i][j]/mx,a=Math.min(1,Math.abs(v));g.fillStyle=v>=0?'rgba(227,82,5,'+a.toFixed(2)+')':'rgba(31,95,191,'+a.toFixed(2)+')';g.fillRect(j*w,i*w,w-1,w-1);}}
+function tdraw(){
+  var P=tmul(),mx=0,i,j,en=0,tn=0,r=TA.length,cs=14,Z=6*cs,yT=Z+28,N=TN*cs;
+  for(i=0;i<TN;i++)for(j=0;j<TN;j++)mx=Math.max(mx,Math.abs(TT[i][j]));
+  for(i=0;i<TN;i++)for(j=0;j<TN;j++){var e=TT[i][j]-P[i][j];en+=e*e;tn+=TT[i][j]*TT[i][j];}
+  var mb=1e-9,ma=1e-9;for(i=0;i<TN;i++)for(j=0;j<r;j++)mb=Math.max(mb,Math.abs(TB[i][j]));for(i=0;i<r;i++)for(j=0;j<TN;j++)ma=Math.max(ma,Math.abs(TA[i][j]));
+  var c=$('hAll'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+  function cell(x,y,v,m){g.fillStyle='#f3f3f3';g.fillRect(x,y,cs-1,cs-1);var a=Math.min(1,Math.abs(v)/m);g.fillStyle=v>=0?'rgba(227,82,5,'+a.toFixed(2)+')':'rgba(31,95,191,'+a.toFixed(2)+')';g.fillRect(x,y,cs-1,cs-1);}
+  function lab(t,x,y,col,b,al){g.font=(b?'bold ':'')+'11px Menlo,monospace';g.fillStyle=col||'#555';g.textAlign=al||'center';g.fillText(t,x,y);}
+  var xT=6,xB=0,xP=xT+N+60+Z+10,xE=xP+N+60;
+  for(i=0;i<TN;i++)for(j=0;j<TN;j++){cell(xT+j*cs,yT+i*cs,TT[i][j],mx);cell(xP+j*cs,yT+i*cs,P[i][j],mx);cell(xE+j*cs,yT+i*cs,TT[i][j]-P[i][j],mx);}
+  for(i=0;i<TN;i++)for(j=0;j<r;j++)cell(xP-10-(r-j)*cs,yT+i*cs,TB[i][j],mb);
+  for(i=0;i<r;i++)for(j=0;j<TN;j++)cell(xP+j*cs,yT-10-(r-i)*cs,TA[i][j],ma);
+  g.strokeStyle='#444';g.lineWidth=1.5;g.strokeRect(xT-1,yT-1,N+1,N+1);g.strokeRect(xP-1,yT-1,N+1,N+1);g.strokeRect(xE-1,yT-1,N+1,N+1);g.strokeRect(xP-10-r*cs-1,yT-1,r*cs+1,N+1);g.strokeRect(xP-1,yT-10-r*cs-1,N+1,r*cs+1);
+  lab('Target',xT+N/2,yT+N+14,'#111',1);lab('(full FT: 100 numbers)',xT+N/2,yT+N+28);
+  lab('B × A',xP+N/2,yT+N+14,'#E35205',1);lab('LoRA copy',xP+N/2,yT+N+28);
+  lab('Still missing',xE+N/2,yT+N+14,'#111',1);lab('(white = perfect)',xE+N/2,yT+N+28);
+  lab('A  ('+r+'×10)',xP+N/2,yT-14-r*cs,'#E35205',1);
+  lab('B (10×'+r+')',xP-12,yT-8,'#E35205',1,'right');
+  var pct=en/tn*100;
+  $('tstat').textContent='step '+tstep+' / '+TS;
+  $('tnote').innerHTML='LoRA learns <b>'+(2*TN*r)+'</b> numbers<br>(full fine-tuning: '+(TN*TN)+')<br>Still missing: <b style="color:#E35205">'+f(pct,1)+'%</b> of the target<br><span style="color:#666">Orange = positive, blue = negative.</span><br>'+(tstep==0?'<b>Press Train</b> and watch B·A grow toward the target. At the start B is all zeros (blank cells) and A is small random numbers.':r<4?'The target hides 4 patterns, B·A can keep only the <b>'+r+' strongest</b>, so some error stays at the end.':r==4?'Rank 4 = the number of hidden patterns: the copy becomes nearly perfect.':'More rank than the 4 hidden patterns: no further gain.');
+}
+$('tr').oninput=function(){if(ttimer){clearInterval(ttimer);ttimer=null;$('ttrain').textContent='▶ Train'}tinit()};
+$('treset').onclick=$('tr').oninput;
+$('ttrain').onclick=function(){if(ttimer){clearInterval(ttimer);ttimer=null;this.textContent='▶ Train';return}
+  if(tstep>=TS)tinit();this.textContent='⏸ Pause';ttimer=setInterval(function(){tgd(8);if(tstep>=TS){clearInterval(ttimer);ttimer=null;$('ttrain').textContent='▶ Train';}},40)};
+
+/* ---------- section 4: quantization ---------- */
+var QW=[0.82,-0.35,0.05,-1.1,0.47,0.9,-0.62,0.18,-0.04,1.35,-0.8,0.3,-0.25,0.66,-1.5,0.12];
+function r4(){
+  var b=+$('qb').value,mx=0;QW.forEach(function(w){mx=Math.max(mx,Math.abs(w))});
+  var lv=Math.pow(2,b-1)-1,sc=mx/lv;$('qbv').textContent=b+' bits ('+(2*lv+1)+' levels used)';
+  var q=QW.map(function(w){return Math.round(w/sc)*sc}),mse=0;
+  QW.forEach(function(w,i){mse+=(w-q[i])*(w-q[i])});mse/=QW.length;
+  var s='',x0=80,bw=49,cy=118,k=60,i,y,fm=function(v){return (v<0?'−':'')+Math.abs(v).toFixed(2)};
+  /* axis ticks */
+  [-1.5,-1,-0.5,0,0.5,1,1.5].forEach(function(t){y=cy-t*k;s+='<line x1="'+(x0-6)+'" x2="'+(x0+16*bw)+'" y1="'+y+'" y2="'+y+'" stroke="'+(t==0?'#999':'#eee')+'"/><text x="'+(x0-10)+'" y="'+(y+3)+'" font-size="10" text-anchor="end" fill="#888">'+(t>0?'+':t<0?'−':'')+Math.abs(t)+'</text>';});
+  /* allowed levels */
+  if(lv<=7)for(var l=-lv;l<=lv;l++){y=cy-l*sc*k;s+='<line x1="'+x0+'" x2="'+(x0+16*bw)+'" y1="'+y+'" y2="'+y+'" stroke="#E35205" stroke-opacity=".55" stroke-dasharray="4 3"/>';}
+  QW.forEach(function(w,i){var x=x0+i*bw+4;
+    s+='<rect x="'+x+'" y="'+(w>=0?cy-w*k:cy)+'" width="18" height="'+Math.abs(w*k)+'" fill="#bbb"/>';
+    s+='<rect x="'+(x+20)+'" y="'+(q[i]>=0?cy-q[i]*k:cy)+'" width="18" height="'+Math.abs(q[i]*k)+'" fill="#E35205"/>';
+    s+='<text x="'+(x+19)+'" y="226" font-size="10" text-anchor="middle" fill="#888">#'+(i+1)+'</text>';
+    s+='<text x="'+(x+19)+'" y="243" font-size="10" text-anchor="middle" fill="#666">'+fm(w)+'</text>';
+    s+='<text x="'+(x+19)+'" y="259" font-size="10" text-anchor="middle" fill="#E35205" font-weight="700">'+fm(q[i])+'</text>';
+    s+='<text x="'+(x+19)+'" y="275" font-size="10" text-anchor="middle" fill="'+(Math.abs(w-q[i])>sc/2*0.8?'#a33':'#888')+'">'+((q[i]-w)>=0?'+':'−')+Math.abs(q[i]-w).toFixed(2)+'</text>';});
+  s+='<text x="'+(x0-10)+'" y="226" font-size="10" text-anchor="end" fill="#888">weight</text><text x="'+(x0-10)+'" y="243" font-size="10" text-anchor="end" fill="#666">original</text><text x="'+(x0-10)+'" y="259" font-size="10" text-anchor="end" fill="#E35205" font-weight="700">stored</text><text x="'+(x0-10)+'" y="275" font-size="10" text-anchor="end" fill="#888">error</text>';
+  s+='<rect x="'+x0+'" y="8" width="12" height="12" fill="#bbb"/><text x="'+(x0+17)+'" y="18" font-size="11" fill="#555">original value of the weight (16-bit)</text>';
+  s+='<rect x="'+(x0+290)+'" y="8" width="12" height="12" fill="#E35205"/><text x="'+(x0+307)+'" y="18" font-size="11" fill="#555">value after rounding to the nearest allowed level</text>';
+  if(lv<=7)s+='<line x1="'+(x0+640)+'" x2="'+(x0+664)+'" y1="14" y2="14" stroke="#E35205" stroke-dasharray="4 3"/><text x="'+(x0+670)+'" y="18" font-size="11" fill="#555">allowed levels</text>';
+  $('qsvg').innerHTML=s;
+  $('qres').innerHTML='Memory: <span style="color:#E35205">'+b+'</span> bits per weight instead of 16 → <b>'+f(16/b,1)+'× smaller</b> &nbsp; · &nbsp; average squared error = '+f(mse,4)+'<br><span style="font-weight:400;font-size:13px;color:#555">Allowed levels are multiples of the scale = max|w| / '+lv+' = '+f(sc,3)+'. Each weight is rounded to the nearest multiple, so the error is at most half a step ('+f(sc/2,3)+'). Fewer bits → bigger steps → bigger errors (red numbers = large error).</span>';
+}
+$('qb').oninput=r4;
+
+drawOv();r0();r2();r3a();r3d(1);buildT();tinit();cmpDraw();r4();
+</script>
+</body>
+</html>
