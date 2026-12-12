@@ -50,6 +50,7 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 - [**Transformer (Q·K·V · 2 layers)**](https://llm-ce-kmitl.github.io/learning/transformer/qkv-layer.html) — 2-layer, 2-head transformer with editable vectors and matrices, causal mask and feed-forward
 - [**Pretraining**](https://llm-ce-kmitl.github.io/learning/train/pretrain.html) — next-token prediction, cross-entropy loss, a tiny model you train live, the training loop and the cost of real runs
 - [**Fine-tuning**](https://llm-ce-kmitl.github.io/learning/train/finetune.html) — full fine-tuning vs Adapter vs LoRA vs QLoRA: what is trained, trainable params and memory, a low-rank toy, 4-bit quantization
+- [**Distillation**](https://llm-ce-kmitl.github.io/learning/train/distillation.html) — teacher and student, and an animation of a student learning from the teacher's soft labels
 
 ## Agents
 

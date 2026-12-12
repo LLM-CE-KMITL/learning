@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Knowledge Distillation</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--blue:#1f5fbf;--tint:#fdeee5;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 20px 28px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:14px;line-height:1.6;max-width:900px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .card h2{margin:0 0 6px;font-size:17px} .card h2 i{font-style:normal;color:var(--signal);margin-right:6px}
+  .card p{margin:6px 0 10px;font-size:14px;line-height:1.6;color:#333}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:9px 12px;font-size:13.5px;line-height:1.6;margin:10px 0 2px}
+  .sl{display:flex;gap:10px;align-items:center;font-size:13px;flex-wrap:wrap;margin:8px 0}
+  .sl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);min-width:118px}
+  .sl input[type=range]{width:220px;accent-color:#E35205}
+  .sl .v{font-family:var(--mono);font-weight:700;min-width:40px}
+  table.t{border-collapse:collapse;width:100%;font-size:13.5px}
+  table.t th,table.t td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+  table.t th{font:600 12px var(--sans);color:var(--dim)}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+  svg text{font-family:var(--mono)}
+  code{background:#f1f1f1;border-radius:4px;padding:0 4px;font-size:12.5px}
+  .res{font:700 15px var(--sans);margin:8px 0}
+  button{font:600 13px var(--sans);border:1px solid #bbb;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}
+  button.pri{background:var(--signal);border-color:var(--signal);color:#fff}
+  button:hover{filter:brightness(.95)}
+  .tok{display:inline-block;border:1px solid #bbb;border-radius:6px;padding:4px 9px;margin:2px;font:13px var(--mono);background:#fff}
+  .tok.in{background:#eef3fb;border-color:#8fb0e6} .tok.tg{background:var(--tint);border-color:var(--signal);font-weight:700}
+  .tok.off{opacity:.3}
+  .row{margin:6px 0;font-size:13px} .row b{display:inline-block;min-width:72px;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .bar{display:flex;align-items:center;gap:8px;font:13px var(--mono);margin:3px 0}
+  .bar .n{min-width:64px} .bar .b{height:16px;background:#cfd8e6;border-radius:3px} .bar.ok .b{background:var(--signal)}
+  .gen{font:14px/1.7 var(--mono);background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:8px 10px;min-height:44px;white-space:pre-wrap;word-break:break-all}
+  input[type=text]{font:14px var(--mono);padding:5px 8px;border:1px solid #bbb;border-radius:6px;width:240px}
+  select{font:13px var(--sans);padding:4px 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Knowledge <span>Distillation</span></h1>
+  <div class="sub">A big model (the <b>teacher</b>) is accurate but slow and expensive to run. A small model (the <b>student</b>) is cheap but, trained alone, less accurate. <b>Distillation</b> trains the student to <b>imitate the teacher</b>. The key trick: the teacher does not only say which answer is right, it also says <i>how plausible every other answer is</i>, and that extra information teaches the student more than a plain label.</div>
+
+  <div class="card"><h2><i>1</i>Soft-label distillation: the student copies the teacher's softmax</h2>
+    <p>Input flows through both models. Each outputs a <b>softmax</b> (a probability for each next word). A <b>loss</b> measures how different the student's softmax is from the teacher's. Then the error is sent <b>backwards</b> through the student (<b>backpropagation</b>) and updates its weights. Repeat, and the student's softmax gets closer and closer to the teacher's. Press Play. The student starts with <b>random</b> weights, so its first softmax is random; <b>Reset</b> draws a new random start.</p>
+    <div class="sl"><button class="pri" id="aplay">▶ Play</button><button id="astep">One step</button><button id="areset">Reset</button>
+      <b style="min-width:auto">Speed</b><select id="aspd"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select><span class="v" style="min-width:auto" id="astat"></span></div>
+    <div style="font-size:12.5px;color:#555;display:flex;gap:16px;flex-wrap:wrap;margin:2px 0">
+      <span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#1f5fbf;vertical-align:middle"></span> data moving forward</span>
+      <span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#E35205;vertical-align:middle"></span> error moving backward (backpropagation)</span></div>
+    <svg id="aidea" viewBox="0 0 916 398" width="100%">
+      <defs><marker id="aar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker>
+        <marker id="aao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#E35205"/></marker></defs>
+      <g fill="none" stroke="#999" stroke-width="2">
+        <path d="M130 170H160V62H190" marker-end="url(#aar)"/><path d="M130 170H160V298H190" marker-end="url(#aar)"/>
+        <line x1="370" y1="62" x2="428" y2="62" marker-end="url(#aar)"/><line x1="370" y1="298" x2="428" y2="298" marker-end="url(#aar)"/>
+        <path d="M658 70H682V150H718" marker-end="url(#aar)"/><path d="M658 290H682V190H718" marker-end="url(#aar)"/>
+      </g>
+      <path d="M810 210V388H280V344" fill="none" stroke="#E35205" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#aao)"/>
+      <g font-size="12" text-anchor="middle">
+        <rect x="8" y="138" width="122" height="64" rx="8" fill="#fff" stroke="#888"/><text x="69" y="164" font-weight="700">Input</text><text x="69" y="182" font-size="9" fill="#666">"The cat sat on the"</text>
+        <rect x="190" y="22" width="180" height="80" rx="10" fill="#eee" stroke="#999"/><text x="280" y="52" font-weight="700" fill="#555">Teacher</text><text x="280" y="70" font-size="10" fill="#666">big, frozen (not updated)</text>
+        <rect id="astbox" x="190" y="258" width="180" height="80" rx="10" fill="#fdeee5" stroke="#E35205" stroke-width="2"/><text x="280" y="288" font-weight="700" fill="#E35205">Student</text><text x="280" y="306" font-size="10" fill="#666">small, weights updated</text><text id="astupd" x="280" y="324" font-size="10" fill="#E35205" font-weight="700"></text>
+        <rect x="718" y="140" width="184" height="64" rx="8" fill="#fdeee5" stroke="#E35205" stroke-width="2"/><text x="810" y="164" font-weight="700" fill="#E35205">Loss (KL divergence)</text><text id="alv" x="810" y="188" font-size="14" font-weight="700">0.000</text>
+      </g>
+      <g text-anchor="start"><rect x="430" y="0" width="230" height="132" rx="10" fill="#fff" stroke="#999" stroke-width="2"/><text x="442" y="20" font-size="12" font-weight="700" fill="#555">Teacher's softmax</text><text x="442" y="39" font-size="10" fill="#555">mat</text><rect id="atb0" x="492" y="30" width="2" height="10" rx="2" fill="#999"/><text id="atp0" x="587" y="39" font-size="10" fill="#555"></text><text x="442" y="55" font-size="10" fill="#555">floor</text><rect id="atb1" x="492" y="46" width="2" height="10" rx="2" fill="#999"/><text id="atp1" x="587" y="55" font-size="10" fill="#555"></text><text x="442" y="71" font-size="10" fill="#555">couch</text><rect id="atb2" x="492" y="62" width="2" height="10" rx="2" fill="#999"/><text id="atp2" x="587" y="71" font-size="10" fill="#555"></text><text x="442" y="87" font-size="10" fill="#555">rug</text><rect id="atb3" x="492" y="78" width="2" height="10" rx="2" fill="#999"/><text id="atp3" x="587" y="87" font-size="10" fill="#555"></text><text x="442" y="103" font-size="10" fill="#555">moon</text><rect id="atb4" x="492" y="94" width="2" height="10" rx="2" fill="#999"/><text id="atp4" x="587" y="103" font-size="10" fill="#555"></text><text x="442" y="119" font-size="10" fill="#555">banana</text><rect id="atb5" x="492" y="110" width="2" height="10" rx="2" fill="#999"/><text id="atp5" x="587" y="119" font-size="10" fill="#555"></text><rect x="430" y="238" width="230" height="132" rx="10" fill="#fff" stroke="#E35205" stroke-width="2"/><text x="442" y="258" font-size="12" font-weight="700" fill="#E35205">Student's softmax</text><text x="442" y="277" font-size="10" fill="#555">mat</text><rect id="asb0" x="492" y="268" width="2" height="10" rx="2" fill="#E35205"/><text id="asp0" x="587" y="277" font-size="10" fill="#555"></text><text x="442" y="293" font-size="10" fill="#555">floor</text><rect id="asb1" x="492" y="284" width="2" height="10" rx="2" fill="#E35205"/><text id="asp1" x="587" y="293" font-size="10" fill="#555"></text><text x="442" y="309" font-size="10" fill="#555">couch</text><rect id="asb2" x="492" y="300" width="2" height="10" rx="2" fill="#E35205"/><text id="asp2" x="587" y="309" font-size="10" fill="#555"></text><text x="442" y="325" font-size="10" fill="#555">rug</text><rect id="asb3" x="492" y="316" width="2" height="10" rx="2" fill="#E35205"/><text id="asp3" x="587" y="325" font-size="10" fill="#555"></text><text x="442" y="341" font-size="10" fill="#555">moon</text><rect id="asb4" x="492" y="332" width="2" height="10" rx="2" fill="#E35205"/><text id="asp4" x="587" y="341" font-size="10" fill="#555"></text><text x="442" y="357" font-size="10" fill="#555">banana</text><rect id="asb5" x="492" y="348" width="2" height="10" rx="2" fill="#E35205"/><text id="asp5" x="587" y="357" font-size="10" fill="#555"></text></g>
+      <g id="adots"></g>
+    </svg>
+    <div class="note"><b>Reading the animation:</b> the two blue dots carry the same input through both models. They arrive as probability bars (gray = teacher, orange = student). The loss box compares the two bars. Then orange dots run <b>backwards</b> into the student, which changes its weights, so on the next round its bars move toward the teacher's. The teacher never changes. Note that the student also learns that <b>floor, couch, rug</b> are plausible, which a plain "mat = 1, everything else = 0" label would never tell it.<br><span style="color:#555">Simplification: here the "student" is just six adjustable output scores, so backpropagation updates only those. In a real student the error flows back through all of its layers.</span></div>
+  </div>
+
+  <div class="card"><h2><i>2</i>Hard-label training: the student copies a single right answer</h2>
+    <p>For comparison, ordinary training <b>without a teacher</b>. The data only says the right next word is <b>mat</b>. That label is a <b>hard label</b>: 100% for "mat", 0% for every other word. The loss is the usual cross-entropy. The error again flows backwards through the student, and it learns to put all its probability on "mat". Press Play and compare the end result with the soft-label example above.</p>
+    <div class="sl"><button class="pri" id="bplay">▶ Play</button><button id="bstep">One step</button><button id="breset">Reset</button>
+      <b style="min-width:auto">Speed</b><select id="bspd"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select><span class="v" style="min-width:auto" id="bstat"></span></div>
+    <div style="font-size:12.5px;color:#555;display:flex;gap:16px;flex-wrap:wrap;margin:2px 0">
+      <span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#1f5fbf;vertical-align:middle"></span> data moving forward</span>
+      <span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#E35205;vertical-align:middle"></span> error moving backward (backpropagation)</span></div>
+    <svg id="bidea" viewBox="0 0 916 398" width="100%">
+      <defs><marker id="bar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker>
+        <marker id="bao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#E35205"/></marker></defs>
+      <g fill="none" stroke="#999" stroke-width="2">
+        <path d="M130 170H160V62H190" marker-end="url(#bar)"/><path d="M130 170H160V298H190" marker-end="url(#bar)"/>
+        <line x1="370" y1="62" x2="428" y2="62" marker-end="url(#bar)"/><line x1="370" y1="298" x2="428" y2="298" marker-end="url(#bar)"/>
+        <path d="M658 70H682V150H718" marker-end="url(#bar)"/><path d="M658 290H682V190H718" marker-end="url(#bar)"/>
+      </g>
+      <path d="M810 210V388H280V344" fill="none" stroke="#E35205" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#bao)"/>
+      <g font-size="12" text-anchor="middle">
+        <rect x="8" y="138" width="122" height="64" rx="8" fill="#fff" stroke="#888"/><text x="69" y="164" font-weight="700">Input</text><text x="69" y="182" font-size="9" fill="#666">"The cat sat on the"</text>
+        <rect x="190" y="22" width="180" height="80" rx="10" fill="#eee" stroke="#999"/><text x="280" y="52" font-weight="700" fill="#555">Label from the data</text><text x="280" y="70" font-size="10" fill="#666">right answer: "mat"</text>
+        <rect id="bstbox" x="190" y="258" width="180" height="80" rx="10" fill="#fdeee5" stroke="#E35205" stroke-width="2"/><text x="280" y="288" font-weight="700" fill="#E35205">Student</text><text x="280" y="306" font-size="10" fill="#666">small, weights updated</text><text id="bstupd" x="280" y="324" font-size="10" fill="#E35205" font-weight="700"></text>
+        <rect x="718" y="140" width="184" height="64" rx="8" fill="#fdeee5" stroke="#E35205" stroke-width="2"/><text x="810" y="164" font-weight="700" fill="#E35205">Loss (cross-entropy)</text><text id="blv" x="810" y="188" font-size="14" font-weight="700">0.000</text>
+      </g>
+      <g text-anchor="start"><rect x="430" y="0" width="230" height="132" rx="10" fill="#fff" stroke="#999" stroke-width="2"/><text x="442" y="20" font-size="12" font-weight="700" fill="#555">Hard label (one-hot)</text><text x="442" y="39" font-size="10" fill="#555">mat</text><rect id="btb0" x="492" y="30" width="2" height="10" rx="2" fill="#999"/><text id="btp0" x="587" y="39" font-size="10" fill="#555"></text><text x="442" y="55" font-size="10" fill="#555">floor</text><rect id="btb1" x="492" y="46" width="2" height="10" rx="2" fill="#999"/><text id="btp1" x="587" y="55" font-size="10" fill="#555"></text><text x="442" y="71" font-size="10" fill="#555">couch</text><rect id="btb2" x="492" y="62" width="2" height="10" rx="2" fill="#999"/><text id="btp2" x="587" y="71" font-size="10" fill="#555"></text><text x="442" y="87" font-size="10" fill="#555">rug</text><rect id="btb3" x="492" y="78" width="2" height="10" rx="2" fill="#999"/><text id="btp3" x="587" y="87" font-size="10" fill="#555"></text><text x="442" y="103" font-size="10" fill="#555">moon</text><rect id="btb4" x="492" y="94" width="2" height="10" rx="2" fill="#999"/><text id="btp4" x="587" y="103" font-size="10" fill="#555"></text><text x="442" y="119" font-size="10" fill="#555">banana</text><rect id="btb5" x="492" y="110" width="2" height="10" rx="2" fill="#999"/><text id="btp5" x="587" y="119" font-size="10" fill="#555"></text><rect x="430" y="238" width="230" height="132" rx="10" fill="#fff" stroke="#E35205" stroke-width="2"/><text x="442" y="258" font-size="12" font-weight="700" fill="#E35205">Student's softmax</text><text x="442" y="277" font-size="10" fill="#555">mat</text><rect id="bsb0" x="492" y="268" width="2" height="10" rx="2" fill="#E35205"/><text id="bsp0" x="587" y="277" font-size="10" fill="#555"></text><text x="442" y="293" font-size="10" fill="#555">floor</text><rect id="bsb1" x="492" y="284" width="2" height="10" rx="2" fill="#E35205"/><text id="bsp1" x="587" y="293" font-size="10" fill="#555"></text><text x="442" y="309" font-size="10" fill="#555">couch</text><rect id="bsb2" x="492" y="300" width="2" height="10" rx="2" fill="#E35205"/><text id="bsp2" x="587" y="309" font-size="10" fill="#555"></text><text x="442" y="325" font-size="10" fill="#555">rug</text><rect id="bsb3" x="492" y="316" width="2" height="10" rx="2" fill="#E35205"/><text id="bsp3" x="587" y="325" font-size="10" fill="#555"></text><text x="442" y="341" font-size="10" fill="#555">moon</text><rect id="bsb4" x="492" y="332" width="2" height="10" rx="2" fill="#E35205"/><text id="bsp4" x="587" y="341" font-size="10" fill="#555"></text><text x="442" y="357" font-size="10" fill="#555">banana</text><rect id="bsb5" x="492" y="348" width="2" height="10" rx="2" fill="#E35205"/><text id="bsp5" x="587" y="357" font-size="10" fill="#555"></text></g>
+      <g id="bdots"></g>
+    </svg>
+    <div class="note"><b>Compare with section 1:</b> the student gets very good at saying "mat", but <b>floor, couch and rug are pushed down to about 1% each</b>, the same as <i>moon</i> and <i>banana</i>. A hard label contains no information about which wrong answers are nearly right, so the student never learns it. With soft labels from a teacher it would. <span style="color:#555">Hard labels still have an advantage: they are free and are the true answer, while a teacher can be wrong. In practice the two are often mixed.</span></div>
+  </div>
+  <div class="card"><h2><i>3</i>Result: fit a curve through the training points</h2>
+    <p>A simpler version of the same idea. Each dot is one example: its position on the line is some measurement (x), and it belongs to class <b style="color:#2e9d4f">A</b> (green) or class <b style="color:#8a3ffc">B</b> (purple). The two classes overlap in the middle, so near x = 0 it is genuinely uncertain which class a new point is. The student is a smooth S-shaped curve: <b>"how likely is class B at this x?"</b> It must fit the dots using only <b>n examples</b>. Both students get the <i>same</i> dots; they only differ in what height each dot is given.</p>
+    <div class="sl"><button class="pri" id="eplay">▶ Play</button><button id="enew">New random sample</button><button id="e40">Average over 40 samples</button>
+      <b style="min-width:auto">Examples n</b><input type="range" id="en" min="4" max="40" value="8"><span class="v" id="env"></span><span class="v" style="min-width:auto" id="estat"></span></div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">
+<div style="flex:1;min-width:300px"><div style="font-size:13px"><b>Hard labels: every dot sits at 0 or 1</b></div><div style="font-size:11.5px;color:#666;margin-bottom:2px">"This one is definitely B (1), this one definitely A (0)"</div><svg id="pH" viewBox="0 0 440 240" width="100%"></svg></div><div style="flex:1;min-width:300px"><div style="font-size:13px"><b>Soft labels: every dot sits on the teacher's curve</b></div><div style="font-size:11.5px;color:#666;margin-bottom:2px">"At this x the teacher says B is, say, 80% likely"</div><svg id="pS" viewBox="0 0 440 240" width="100%"></svg></div>
+    </div>
+    <div style="font-size:12.5px;color:#555;display:flex;gap:16px;flex-wrap:wrap;margin:4px 0">
+      <span><span style="display:inline-block;width:16px;border-top:2px dashed #888;vertical-align:middle"></span> teacher's curve (true probability)</span>
+      <span><span style="display:inline-block;width:16px;height:3px;background:#1f5fbf;vertical-align:middle"></span> hard-label student's curve</span>
+      <span><span style="display:inline-block;width:16px;height:3px;background:#E35205;vertical-align:middle"></span> soft-label student's curve</span>
+      <span>vertical line = where the student switches from "A" to "B"</span></div>
+    <div style="font-size:12px;color:#666;margin:10px 0 2px">Accuracy on 3,000 fresh points while training (dashed = teacher):</div>
+    <svg id="ecurve" viewBox="0 0 640 190" width="100%" style="max-width:640px"></svg>
+    <div class="res" id="eres" style="line-height:1.7"></div>
+    <div class="note"><b>What to notice:</b> the hard-label student has to pass through dots at exactly 0 and 1, so its curve becomes <b>much steeper</b> than the teacher's and the switching line lands wherever the few examples happen to leave a gap, often away from 0. It is over-confident about a boundary it has really only seen a handful of times. The soft-label student only has to follow the teacher's gentle curve, so it keeps the right steepness and the line stays near x = 0. Press "New random sample" a few times to see the hard-label line jump around while the soft-label one stays put. <span style="color:#555">Caveat: this teacher knows the exact probabilities and the student can match them exactly (an ideal case); a real teacher is imperfect, so real gains are smaller.</span></div>
+  </div>
+</div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+function f(x,d){return x.toFixed(d)}
+function sm(z){var m=Math.max.apply(null,z),e=z.map(function(v){return Math.exp(v-m)}),s=e.reduce(function(a,b){return a+b},0);return e.map(function(v){return v/s})}
+var NS='http://www.w3.org/2000/svg',ZT=[5,4,3.6,3.3,0.8,-0.5];
+function Anim(P,PT,thr,maxR){
+  var LR=3,DUR=3200,zs,steps=0,c=0,running=false,once=false,last=0;
+  var E=function(id){return $(P+id)};
+  function kl(z){var p=sm(z),s=0;for(var i=0;i<6;i++)if(PT[i]>0)s+=PT[i]*Math.log(PT[i]/Math.max(p[i],1e-12));return s}
+  function mkpath(d){var p=document.createElementNS(NS,'path');p.setAttribute('d',d);return p}
+  var pF=[mkpath('M130 170H160V62H658H682V150H718'),mkpath('M130 170H160V298H658H682V190H718')],pbp=mkpath('M810 210V388H280V344');
+  function mkdot(col){var g=document.createElementNS(NS,'circle');g.setAttribute('r','7');g.setAttribute('fill',col);g.setAttribute('stroke','#fff');g.setAttribute('stroke-width','2');g.setAttribute('visibility','hidden');E('dots').appendChild(g);return g}
+  var dF=[mkdot('#1f5fbf'),mkdot('#1f5fbf')],dB=[mkdot('#E35205'),mkdot('#E35205'),mkdot('#E35205')];
+  function place(dot,path,t){if(t<0||t>1){dot.setAttribute('visibility','hidden');return}var L=path.getTotalLength(),pt=path.getPointAtLength(L*t);dot.setAttribute('cx',pt.x);dot.setAttribute('cy',pt.y);dot.setAttribute('visibility','visible')}
+  function ease(x){return x<0?0:x>1?1:x*x*(3-2*x)}
+  function bars(zd){var p=sm(zd);for(var i=0;i<6;i++){
+    var wt=Math.max(2,PT[i]*112),ws=Math.max(2,p[i]*112);
+    E('tb'+i).setAttribute('width',wt);E('tp'+i).textContent=f(PT[i]*100,1)+'%';E('tp'+i).setAttribute('x',504+wt);
+    E('sb'+i).setAttribute('width',ws);E('sp'+i).textContent=f(p[i]*100,1)+'%';E('sp'+i).setAttribute('x',504+ws)}}
+  function frame(){
+    var p=sm(zs),zN=zs.map(function(v,i){return v-LR*(p[i]-PT[i])});
+    var zd=zs.map(function(v,i){return v+(zN[i]-v)*ease((c-0.82)/0.16)});
+    bars(zd);E('lv').textContent=f(kl(zd),3);
+    var tf=c/0.45;place(dF[0],pF[0],c<0.45?tf:-1);place(dF[1],pF[1],c<0.45?tf:-1);
+    var tb=(c-0.5)/0.3;[0,1,2].forEach(function(k){place(dB[k],pbp,(c>=0.5&&c<=0.88)?(tb-k*0.12):-1)});
+    E('stupd').textContent=(c>0.8&&c<1)?'↻ weights updated':'';
+    E('stbox').setAttribute('stroke-width',(c>0.78&&c<1)?4:2);
+    E('stat').textContent='round '+steps+' · loss '+f(kl(zs),3)+(kl(zs)<thr?' · student ≈ target ✓':'');
+    return zN}
+  function done(){return kl(zs)<thr||steps>=maxR}
+  function loop(ts){if(!running)return;var dt=Math.min(60,ts-last);last=ts;c+=dt/(DUR/(+E('spd').value));
+    if(c>=1){var zN=frame();zs=zN;steps++;c=0;if(done()||once){running=false;once=false;E('play').textContent='▶ Play';frame();return}}
+    frame();requestAnimationFrame(loop)}
+  function start(single){if(running)return;if(done())reset();running=true;once=!!single;last=performance.now();E('play').textContent='⏸ Pause';requestAnimationFrame(loop)}
+  function rndInit(){var z,t=0;do{z=[];for(var i=0;i<6;i++)z.push((Math.random()*2-1)*2.2);t++}while(kl(z)<0.4&&t<50);return z}
+  function reset(){running=false;once=false;E('play').textContent='▶ Play';zs=rndInit();steps=0;c=0;frame()}
+  E('play').onclick=function(){if(running){running=false;E('play').textContent='▶ Play';return}start(false)};
+  E('step').onclick=function(){if(running){running=false;E('play').textContent='▶ Play'}c=0;start(true)};
+  E('reset').onclick=reset;reset();
+}
+Anim('a',sm(ZT),0.01,40);
+Anim('b',[1,0,0,0,0,0],0.02,40);
+
+(function(){
+var SGM=1.1,K=2/(SGM*SGM),TS=400,LRN=0.5,CA='#2e9d4f',CB='#8a3ffc';
+var rs=1;function rnd(){rs=(rs*1664525+1013904223)>>>0;return rs/4294967296}
+function gs(){return Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd())}
+function sig(z){return 1/(1+Math.exp(-z))}
+function samp(n){var X=[],y=[];for(var i=0;i<n;i++){var k=rnd()<0.5?0:1;X.push((k?1:-1)+SGM*gs());y.push(k)}return {X:X,y:y}}
+var s0=rs;rs=777;var TEST=samp(3000);rs=s0;
+function acc(w,b){var c=0;for(var i=0;i<TEST.X.length;i++)if((w*TEST.X[i]+b>0?1:0)==TEST.y[i])c++;return c/TEST.X.length*100}
+function stepM(M,X,t){var n=X.length,dw=0,db=0;for(var i=0;i<n;i++){var p=sig(M.w*X[i]+M.b);dw+=(p-t[i])*X[i];db+=p-t[i]}M.w-=LRN*dw/n;M.b-=LRN*db/n}
+var XL=-4.5,XH=4.5;
+function panel(id,M,t,col){var W=440,H=240,L=44,R=10,T=10,B=30;function X(x){return L+(W-L-R)*(x-XL)/(XH-XL)}function Y(p){return T+(H-T-B)*(1-p)}
+  var o='',v,i;
+  [0,0.5,1].forEach(function(v){o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#eee"/><text x="'+(L-4)+'" y="'+(Y(v)+4)+'" font-size="10" text-anchor="end" fill="#777">'+v+'</text>'});
+  for(v=-4;v<=4;v+=2)o+='<text x="'+X(v)+'" y="'+(H-14)+'" font-size="10" text-anchor="middle" fill="#777">'+v+'</text>';
+  o+='<text x="'+(L+(W-L-R)/2)+'" y="'+(H-2)+'" font-size="10" text-anchor="middle" fill="#777">x (measurement)</text><text x="9" y="'+(T+(H-T-B)/2)+'" font-size="10" fill="#777" text-anchor="middle" transform="rotate(-90 9 '+(T+(H-T-B)/2)+')">P(class B)</text>';
+  o+='<line x1="'+X(0)+'" x2="'+X(0)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#bbb" stroke-dasharray="3 3"/>';
+  var q='';for(i=0;i<=120;i++){var x=XL+(XH-XL)*i/120;q+=X(x)+','+Y(sig(K*x))+' '}o+='<polyline points="'+q+'" fill="none" stroke="#888" stroke-width="1.8" stroke-dasharray="5 4"/>';
+  q='';for(i=0;i<=120;i++){var x2=XL+(XH-XL)*i/120;q+=X(x2)+','+Y(sig(M.w*x2+M.b))+' '}o+='<polyline points="'+q+'" fill="none" stroke="'+col+'" stroke-width="3"/>';
+  if(Math.abs(M.w)>1e-6){var xb=-M.b/M.w;if(xb>XL&&xb<XH)o+='<line x1="'+X(xb)+'" x2="'+X(xb)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="'+col+'" stroke-width="2"/>'}
+  for(i=0;i<S.X.length;i++)o+='<circle cx="'+X(Math.max(XL,Math.min(XH,S.X[i])))+'" cy="'+Y(t[i])+'" r="5.5" fill="'+(S.y[i]?CB:CA)+'" stroke="#fff" stroke-width="1.5"/>';
+  $(id).innerHTML=o}
+var S,Th,Ts,Mh,Ms,st,hh,hs,accT,timer=null;
+function curve(){var w=640,H=190,L=40,R=10,T=10,B=26,lo=50,hi=90;function X(i){return L+(w-L-R)*i/TS}function Y(v){return T+(H-T-B)*(1-(v-lo)/(hi-lo))}
+  var o='',v;for(v=50;v<=90;v+=10)o+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#eee"/><text x="'+(L-4)+'" y="'+(Y(v)+4)+'" font-size="10" text-anchor="end" fill="#777">'+v+'%</text>';
+  o+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+Y(accT)+'" y2="'+Y(accT)+'" stroke="#888" stroke-dasharray="5 4"/>';
+  function pl(a,c){var q='';for(var i=0;i<a.length;i++)q+=X(i)+','+Y(Math.max(lo,a[i]))+' ';return '<polyline points="'+q+'" fill="none" stroke="'+c+'" stroke-width="2.5"/>'}
+  o+=pl(hh,'#1f5fbf')+pl(hs,'#E35205')+'<text x="'+(L+(w-L-R)/2)+'" y="'+(H-6)+'" font-size="10" text-anchor="middle" fill="#777">training steps →</text>';
+  $('ecurve').innerHTML=o}
+function show(){panel('pH',Mh,Th,'#1f5fbf');panel('pS',Ms,Ts,'#E35205');
+  var a=hh[hh.length-1],b=hs[hs.length-1];$('estat').textContent='step '+st;
+  function bd(M){return Math.abs(M.w)>1e-6?f(-M.b/M.w,2):'–'}
+  $('eres').innerHTML='Step '+st+': <b style="color:#1f5fbf">hard-label</b> student switches at x = '+bd(Mh)+', accuracy <b style="color:#1f5fbf">'+f(a,1)+'%</b> · <b style="color:#E35205">soft-label</b> student switches at x = '+bd(Ms)+', accuracy <b style="color:#E35205">'+f(b,1)+'%</b> · teacher switches at x = 0, accuracy <b>'+f(accT,1)+'%</b>';curve()}
+function rec(){hh.push(acc(Mh.w,Mh.b));hs.push(acc(Ms.w,Ms.b))}
+function fresh(){stop();var n=+$('en').value;$('env').textContent=n;rs=(Math.random()*4e9)>>>0;S=samp(n);
+  Th=S.y.slice();Ts=S.X.map(function(x){return sig(K*x)});Mh={w:0,b:0};Ms={w:0,b:0};st=0;hh=[];hs=[];accT=acc(1,0);rec();show()}
+function stop(){if(timer){clearInterval(timer);timer=null}$('eplay').textContent='▶ Play'}
+$('eplay').onclick=function(){if(timer){stop();return}if(st>=TS)fresh();$('eplay').textContent='⏸ Pause';
+  timer=setInterval(function(){for(var i=0;i<5&&st<TS;i++){stepM(Mh,S.X,Th);stepM(Ms,S.X,Ts);st++;rec()}show();if(st>=TS)stop()},60)};
+$('enew').onclick=fresh;$('en').oninput=fresh;
+$('e40').onclick=function(){stop();var n=+$('en').value,R=40,a=0,b=0;for(var r=0;r<R;r++){rs=(Math.random()*4e9)>>>0;var Q=samp(n),M1={w:0,b:0},M2={w:0,b:0},T2=Q.X.map(function(x){return sig(K*x)});for(var i=0;i<TS;i++){stepM(M1,Q.X,Q.y);stepM(M2,Q.X,T2)}a+=acc(M1.w,M1.b);b+=acc(M2.w,M2.b)}
+  $('eres').innerHTML='Average over '+R+' random samples of '+n+' examples, after '+TS+' steps: hard-label student <b style="color:#1f5fbf">'+f(a/R,1)+'%</b> · soft-label student <b style="color:#E35205">'+f(b/R,1)+'%</b> · teacher <b>'+f(accT,1)+'%</b> accuracy on fresh points'};
+fresh();
+})();
+</script>
+</body>
+</html>
