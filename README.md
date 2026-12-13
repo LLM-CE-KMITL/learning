@@ -12,6 +12,12 @@
 
 ---
 
+## Start here
+
+[**Learning Path**](https://llm-ce-kmitl.github.io/learning/) (`index.html`) — the home page: 8 stages from foundations to hardware, each with a preview screenshot of a key page and an ordered list of pages that open in a new tab.
+
+---
+
 ## About
 
 Welcome to the **LLM Learning Hub** — an interactive educational initiative designed to make machine learning, deep learning, and language models **visual and intuitive**.
@@ -44,7 +50,7 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 - [**BPE Tokenizer**](https://llm-ce-kmitl.github.io/learning/token/bpe.html) — Learn subword merges step by step and tokenize any word
 - [**Transformer (Text)**](https://llm-ce-kmitl.github.io/learning/transformer/text-gen.html) — Step through text generation, token by token
 - [**Transformer (Line)**](https://llm-ce-kmitl.github.io/learning/transformer/line-gen.html) — Visualize transformer attention on sequences
-- [**Q·K·V 101**](https://llm-ce-kmitl.github.io/learning/transformer/qkv-101.html) — Q, K and V explained by asking two friends for directions (a doctor and a foodie): your need is the query, their expertise the keys, the places they point to the values, and the blended arrow lands in between; plus the matrix view
+- [**Q·K·V 101**](https://llm-ce-kmitl.github.io/learning/transformer/qkv-101.html) — Q, K and V explained by asking two friends for directions (a doctor and a foodie, or a hiker and a diver): your need is the query, their expertise the keys, the places they point to the values, and the blended arrow lands in between; two switchable stories (food and a mountain-vs-sea trip), the Q vector shown live, a key/value swap demo, and the matrix view
 - [**Self-Attention (Q·K·V)**](https://llm-ce-kmitl.github.io/learning/transformer/qkv.html) — one attention head, one layer: Q/K/V, scores, softmax and output with editable cells, add/remove tokens and step-by-step arithmetic
 - [**Positional Embedding**](https://llm-ce-kmitl.github.io/learning/transformer/pe-sinusoidal.html) — why attention needs position, why integers and binary bits fail, and why sine/cosine (clock hands, rotation by offset)
 - [**RoPE**](https://llm-ce-kmitl.github.io/learning/transformer/pe-rope.html) — rotary position embedding: rotate Q and K by position so the attention score depends only on the gap between tokens

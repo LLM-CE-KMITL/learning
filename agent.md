@@ -17,7 +17,7 @@ ml/          linear.html, mlp.html, activations.html
 dl/          rnn.html, dqn.html
 seq2seq/     rnn.html
 token/       cbow.html (Word2Vec CBOW), bpe.html (BPE tokenizer)
-transformer/ text-gen.html (next-word generation), qkv-101.html (Q/K/V explained by asking a doctor and a foodie for directions), line-gen.html, pe-sinusoidal.html (positional embedding: integer vs binary vs sin/cos), pe-rope.html (rotary embedding)
+transformer/ text-gen.html (next-word generation), qkv-101.html (Q/K/V explained by asking two friends for directions; scenario tabs: doctor vs foodie, hiker vs diver; key/value swap demo, matrix view), line-gen.html, pe-sinusoidal.html (positional embedding: integer vs binary vs sin/cos), pe-rope.html (rotary embedding)
 train/        pretrain.html (next-token pretraining: examples, loss, live tiny LM, sliding window, LR schedule, compute), finetune.html (full vs adapter vs LoRA vs QLoRA), distillation.html (teacher/student idea, animated soft-label and hard-label training, hard vs soft curve-fit result), rlhf.html (preference pairs, reward model as X·w, animated RL loop, where it sits in a transformer)
 math/        softmax.html (why softmax, temperature)
 eval/        distance.html (cosine / dot / Euclidean on draggable vectors), bert.html (BERTScore P/R/F1, toy embeddings), rouge.html (ROUGE-1/2/3/L), perplexity.html (toy bigram LM perplexity)
@@ -110,3 +110,5 @@ No test suite. Verify by running pages:
 - Move the removed matrix-heavy "Signal Lab" text-gen view into its own page (it exists in git history).
 - Add more agent pages (for example multi-agent, reflection).
 - Make bars and ranking tables sortable.
+
+index.html (repo root): home page / learning path. 8 stages (Foundations, Sequences, Words and tokens, The transformer, Training language models, Evaluating, Agents, Hardware), data in a JS array `ST` inside the file; links open in a new tab. Preview images are assets/index/s1.jpg to s8.jpg (screenshots of ml/mlp, seq2seq/mtrans-attn, token/bpe, transformer/qkv-101, train/rlhf, eval/perplexity, agent/react, hardware/gpu). When adding a page, add it to `ST` as well as PAGES in assets/site.js.
