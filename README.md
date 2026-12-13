@@ -44,13 +44,15 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 - [**BPE Tokenizer**](https://llm-ce-kmitl.github.io/learning/token/bpe.html) — Learn subword merges step by step and tokenize any word
 - [**Transformer (Text)**](https://llm-ce-kmitl.github.io/learning/transformer/text-gen.html) — Step through text generation, token by token
 - [**Transformer (Line)**](https://llm-ce-kmitl.github.io/learning/transformer/line-gen.html) — Visualize transformer attention on sequences
+- [**Q·K·V 101**](https://llm-ce-kmitl.github.io/learning/transformer/qkv-101.html) — Q, K and V explained by asking two friends for directions (a doctor and a foodie): your need is the query, their expertise the keys, the places they point to the values, and the blended arrow lands in between; plus the matrix view
 - [**Self-Attention (Q·K·V)**](https://llm-ce-kmitl.github.io/learning/transformer/qkv.html) — one attention head, one layer: Q/K/V, scores, softmax and output with editable cells, add/remove tokens and step-by-step arithmetic
 - [**Positional Embedding**](https://llm-ce-kmitl.github.io/learning/transformer/pe-sinusoidal.html) — why attention needs position, why integers and binary bits fail, and why sine/cosine (clock hands, rotation by offset)
 - [**RoPE**](https://llm-ce-kmitl.github.io/learning/transformer/pe-rope.html) — rotary position embedding: rotate Q and K by position so the attention score depends only on the gap between tokens
 - [**Transformer (Q·K·V · 2 layers)**](https://llm-ce-kmitl.github.io/learning/transformer/qkv-layer.html) — 2-layer, 2-head transformer with editable vectors and matrices, causal mask and feed-forward
 - [**Pretraining**](https://llm-ce-kmitl.github.io/learning/train/pretrain.html) — next-token prediction, cross-entropy loss, a tiny model you train live, the training loop and the cost of real runs
 - [**Fine-tuning**](https://llm-ce-kmitl.github.io/learning/train/finetune.html) — full fine-tuning vs Adapter vs LoRA vs QLoRA: what is trained, trainable params and memory, a low-rank toy, 4-bit quantization
-- [**Distillation**](https://llm-ce-kmitl.github.io/learning/train/distillation.html) — teacher and student, and an animation of a student learning from the teacher's soft labels
+- [**Distillation**](https://llm-ce-kmitl.github.io/learning/train/distillation.html) — teacher and student, animated soft-label and hard-label training (data forward, loss, backpropagation), and a curve-fitting comparison of what hard vs soft labels produce
+- [**RLHF**](https://llm-ce-kmitl.github.io/learning/train/rlhf.html) — learning from human preferences: comparison data you can edit, a reward model shown as a matrix multiply (X·w) you can train, and an animated RL loop that tunes a policy to earn higher reward, plus where RLHF sits in a transformer (which weights train, and the scalar reward head)
 
 ## Agents
 

@@ -18,6 +18,7 @@
     'token/bpe':['Language Models','BPE Tokenizer'],
     'transformer/text-gen':['Language Models','Transformer (Text)'],
     'transformer/line-gen':['Language Models','Transformer (Line)'],
+    'transformer/qkv-101':['Language Models','Q·K·V 101'],
     'transformer/qkv':['Language Models','Self-Attention (Q·K·V)'],
     'math/softmax':['Math','Why Softmax'],
     'eval/distance':['Evaluation','Vector Distance'],
@@ -32,7 +33,8 @@
     'transformer/qkv-layer':['Language Models','Transformer (Q·K·V · 2 layers)'],
     'train/pretrain':['Language Models','Pretraining'],
     'train/finetune':['Language Models','Fine-tuning'],
-    'train/distillation':['Language Models','Distillation']
+    'train/distillation':['Language Models','Distillation'],
+    'train/rlhf':['Language Models','RLHF']
   };
   var m=location.pathname.match(/([^\/]+\/[^\/]+?)(?:\.html)?$/);
   var info=(m&&PAGES[m[1]])||['',document.title];

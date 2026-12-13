@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Q·K·V 101: Asking for Directions</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--blue:#1f5fbf;--tint:#fdeee5;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 20px 28px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:14px;line-height:1.6;max-width:900px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .card h2{margin:0 0 6px;font-size:17px} .card h2 i{font-style:normal;color:var(--signal);margin-right:6px}
+  .card p{margin:6px 0 10px;font-size:14px;line-height:1.6;color:#333}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:9px 12px;font-size:13.5px;line-height:1.6;margin:10px 0 2px}
+  .sl{display:flex;gap:10px;align-items:center;font-size:13px;flex-wrap:wrap;margin:8px 0}
+  .sl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);min-width:118px}
+  .sl input[type=range]{width:220px;accent-color:#E35205}
+  .sl .v{font-family:var(--mono);font-weight:700;min-width:40px}
+  table.t{border-collapse:collapse;width:100%;font-size:13.5px}
+  table.t th,table.t td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+  table.t th{font:600 12px var(--sans);color:var(--dim)}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+  svg text{font-family:var(--mono)}
+  code{background:#f1f1f1;border-radius:4px;padding:0 4px;font-size:12.5px}
+  .res{font:700 15px var(--sans);margin:8px 0}
+  button{font:600 13px var(--sans);border:1px solid #bbb;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}
+  button.pri{background:var(--signal);border-color:var(--signal);color:#fff}
+  button:hover{filter:brightness(.95)}
+  .tok{display:inline-block;border:1px solid #bbb;border-radius:6px;padding:4px 9px;margin:2px;font:13px var(--mono);background:#fff}
+  .tok.in{background:#eef3fb;border-color:#8fb0e6} .tok.tg{background:var(--tint);border-color:var(--signal);font-weight:700}
+  .tok.off{opacity:.3}
+  .row{margin:6px 0;font-size:13px} .row b{display:inline-block;min-width:72px;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .bar{display:flex;align-items:center;gap:8px;font:13px var(--mono);margin:3px 0}
+  .bar .n{min-width:64px} .bar .b{height:16px;background:#cfd8e6;border-radius:3px} .bar.ok .b{background:var(--signal)}
+  .gen{font:14px/1.7 var(--mono);background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:8px 10px;min-height:44px;white-space:pre-wrap;word-break:break-all}
+  input[type=text]{font:14px var(--mono);padding:5px 8px;border:1px solid #bbb;border-radius:6px;width:240px}
+  select{font:13px var(--sans);padding:4px 6px}
+</style>
+</head>
+<body>
+<style>.cn{display:flex;gap:12px;flex-wrap:wrap}.cn>div{flex:1;min-width:210px;border:1.5px solid #E35205;background:#fdeee5;border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.5}.cn b.h{display:block;color:#E35205;font-size:15px;margin-bottom:2px}.dd{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle}</style>
+<div class="wrap">
+  <h1>Q·K·V <span>101</span>: Asking for Directions</h1>
+  <div class="sub">Attention is a way to <b>ask several sources and blend their answers</b>, trusting each one according to how relevant it is to your question. Here it is as something you do every day: you are hungry, and two friends tell you where to go.</div>
+
+  <div class="card" id="s1"><h2><i>1</i>Two friends, two favourite places</h2>
+    <p>You want to eat. You ask two friends, and each always points to <b>their own favourite place</b>:</p>
+    <div class="cn">
+      <div style="background:#eaf1fb;border-color:#1f5fbf"><b class="h" style="color:#1f5fbf">The Doctor</b>Expert on <b>health</b>. Always points <b>up</b>, to the <b>hospital</b>.</div>
+      <div><b class="h">The Foodie</b>Loves to eat; an expert on <b>what tastes great</b> (fried, sweet, greasy). Always points <b>right</b>, to <b>fried chicken + bubble tea</b>.</div>
+    </div>
+    <p style="margin-top:12px">Between those two extremes there are other places: a <b>salad shop</b>, a <b>noodle shop</b>, a <b>BBQ buffet</b>. Nobody points to them directly; you reach them by <b>blending</b> the two pieces of advice.</p>
+    <div class="cn">
+      <div><b class="h">Query (Q)</b>What <b>you</b> need right now: how worried you are about your health, and how much you crave something tasty.</div>
+      <div><b class="h">Key (K)</b>What each <b>friend is an expert on</b>. Used only to decide <i>how much to trust</i> them for your question.</div>
+      <div><b class="h">Value (V)</b>Where each friend <b>points</b>. It does not change with your question. Your answer is a blend of these.</div>
+    </div>
+    <div class="note">Real friends would adapt their advice to your question; in attention, <b>each source's value is fixed</b>, and only the <b>trust</b> given to it changes. That is the whole trick.</div>
+  </div>
+
+  <div class="card" id="s2"><h2><i>2</i>Ask a question, follow the arrow</h2>
+    <p>Describe your situation with the two sliders (or click the left map, or pick an example). The <b>left map</b> is "topic space": where your question sits relative to each friend's expertise. The <b>right map</b> is "place space": the two friends' advice arrows, and the blended arrow that results.</p>
+    <div class="sl"><button id="pr0">Doctor says no fried food</button><button id="pr1">Stomach ache, but hungry</button><button id="pr2">Birthday, a bit worried about health</button><button id="pr3">Celebrating, eat everything</button></div>
+    <div class="sl"><b>Health worry</b><span style="font-size:12px;color:#666">none</span><input type="range" id="qh" min="0" max="100" value="80"><span style="font-size:12px;color:#666">high</span><span class="v" id="qhv"></span></div>
+    <div class="sl"><b>Craving</b><span style="font-size:12px;color:#666">none</span><input type="range" id="qc" min="0" max="100" value="70"><span style="font-size:12px;color:#666">strong</span><span class="v" id="qcv"></span></div>
+    <div class="sl"><b>Listen to</b><span style="font-size:12px;color:#666">both friends</span><input type="range" id="bt" min="0" max="100" value="66"><span style="font-size:12px;color:#666">mostly one</span><span class="v" id="btv"></span></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:0 0 330px;max-width:100%"><div style="font-size:12.5px;font-weight:700;margin-bottom:2px">Topic space (keys and your query)</div><svg id="tmap" viewBox="0 0 330 330" width="100%" style="cursor:crosshair"></svg></div>
+      <div style="flex:0 0 400px;max-width:100%"><div style="font-size:12.5px;font-weight:700;margin-bottom:2px">Place space (values and the answer)</div><svg id="pmap" viewBox="0 0 400 340" width="100%"></svg></div>
+    </div>
+    <table class="t" id="mtab" style="margin-top:6px"></table>
+    <div class="res" id="outtxt" style="line-height:1.7;margin-top:6px"></div>
+    <div class="note"><b>Reading it:</b> the match score is the <b>dot product</b> <code>health<sub>Q</sub> × health<sub>K</sub> + craving<sub>Q</sub> × craving<sub>K</sub></code>. A softmax turns the two scores into shares that add up to 100%. The blended arrow is <code>share<sub>doctor</sub> × (up) + share<sub>foodie</sub> × (right)</code>. When the friends disagree the arrow <b>gets shorter</b>: you are less sure. Finally we <i>read</i> the arrow by looking for the nearest place by direction; that last step is not part of attention.<br><span style="color:#555">The places' directions (70°, 45°, 20°) are placed by hand for illustration. The sharpness (how strongly the more relevant friend wins) is a setting we chose.</span></div>
+  </div>
+
+  <div class="card" id="s3"><h2><i>3</i>Why keep key and value separate?</h2>
+    <p><b>Demo A: change who is trusted, not where they point.</b> Swap the two friends' expertise (keys) but leave their advice (values) alone: now the Doctor is the one who knows about cravings, yet still points to the hospital. Try the example "Celebrating, eat everything" and compare.</p>
+    <div class="sl"><button id="pr3b">Use "Celebrating, eat everything"</button><button class="pri" id="swap">Swap the friends' expertise</button><span id="swapst" style="font-size:13px;color:#555"></span></div>
+    <div style="display:flex;gap:18px;flex-wrap:wrap">
+      <div style="flex:1;min-width:260px"><div style="font-size:13px;margin-bottom:2px"><b>Original expertise</b></div><div id="cmpA" style="font-size:13px;line-height:1.55"></div></div>
+      <div style="flex:1;min-width:260px"><div style="font-size:13px;margin-bottom:2px"><b>Expertise swapped</b></div><div id="cmpB" style="font-size:13px;line-height:1.55"></div></div>
+    </div>
+    <div class="note">The keys decide <b>who gets the most trust</b>; the values decide <b>where that trust sends you</b>. In a real transformer both are learned, separately, so a word can learn "I should be consulted for this kind of question" independently from "here is the information I hand over".</div>
+    <p style="margin-top:14px"><b>Demo B: the answer can only lie between the advice.</b></p>
+    <div class="sl"><label style="font-size:13.5px"><input type="checkbox" id="park"> Add a park (up and to the left on the place map)</label></div>
+    <div class="note" id="parknote">Tick the box, then try any question: the arrow always stays between "up" and "right". <b>Attention can only return a blend of the values it has</b>, so a place that no friend points toward is unreachable.</div>
+  </div>
+
+  <div class="card" id="s4"><h2><i>4</i>The same thing as matrices</h2>
+    <p>Two matrix multiplications. The numbers follow your question and the swap in section 3.</p>
+    <div style="overflow-x:auto"><svg id="mx" viewBox="0 0 900 330" width="100%" style="min-width:700px"></svg></div>
+    <div class="note"><b>Top row:</b> your question Q (1×2) times the friends' expertise Kᵀ (2×2) gives one score per friend. <b>Softmax</b> turns scores into shares. <b>Bottom row:</b> shares (1×2) times the advice V (2×2: one row per friend, columns are "right" and "up") gives the arrow (1×2). In a real model there are many questions at once (Q has one row per word) and keys and values are long vectors, but the steps are the same.</div>
+  </div>
+
+  <div class="card" id="s5"><h2><i>5</i>From friends to words</h2>
+    <table class="t">
+      <tr><th>In this page</th><th>In a language model</th></tr>
+      <tr><td>You, hungry and deciding where to go</td><td>The word being processed right now. It forms a <b>Query</b>: "what do I need to know?"</td></tr>
+      <tr><td>The two friends</td><td>The words that came earlier in the sentence</td></tr>
+      <tr><td>What each friend is an expert on</td><td>Each earlier word's <b>Key</b>: what it is about</td></tr>
+      <tr><td>Where each friend points</td><td>Each earlier word's <b>Value</b>: the information it can hand over</td></tr>
+      <tr><td>The blended arrow</td><td>The new, context-aware vector for the current word</td></tr>
+      <tr><td>Reading the arrow as the nearest place</td><td>Analogy: at the very end of a model, an output vector is read as the nearest word</td></tr>
+    </table>
+    <div class="note">Honest differences: here keys are 2 numbers we chose and values are 2D arrows. In a real model they are <b>learned vectors with hundreds or thousands of numbers</b> and no human names, and a model <b>computes</b> every word's Q, K and V from its embedding with learned matrices. See the full mechanics in <a href="qkv.html">Self-Attention (Q·K·V)</a> and <a href="qkv-layer.html">the 2-layer transformer</a>.</div>
+  </div>
+</div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+function f(x,d){return x.toFixed(d)}
+function sm(z){var m=Math.max.apply(null,z),e=z.map(function(v){return Math.exp(v-m)}),s=e.reduce(function(a,b){return a+b},0);return e.map(function(v){return v/s})}
+function sg(v,d){return (v<0?'−':'')+f(Math.abs(v),d)}
+function cc(v,mx){var a=Math.min(1,Math.abs(v)/mx);return v>=0?'rgba(227,82,5,'+(0.08+0.82*a)+')':'rgba(31,95,191,'+(0.08+0.82*a)+')'}
+var PL=[{n:'Hospital',a:90},{n:'Salad shop',a:70},{n:'Noodle shop',a:45},{n:'BBQ buffet',a:20},{n:'Fried chicken + bubble tea',a:0}],PARK={n:'Park',a:135};
+var SW=false,PK=false,Q=[0.8,0.7],BETA=3,DOC='#1f5fbf',CRI='#E35205';
+function KEY(sw){return sw?{d:[0.2,1.0],c:[1.0,0.2]}:{d:[1.0,0.2],c:[0.2,1.0]}}
+function mix(sw){var k=KEY(sw),sd=Q[0]*k.d[0]+Q[1]*k.d[1],sc=Q[0]*k.c[0]+Q[1]*k.c[1],w=sm([sd*BETA,sc*BETA]),up=w[0],rt=w[1],ang=Math.atan2(up,rt)*180/Math.PI;
+  var pl=PL.slice();if(PK)pl.push(PARK);var best=pl[0];pl.forEach(function(p){if(Math.abs(p.a-ang)<Math.abs(best.a-ang))best=p});
+  return {sd:sd,sc:sc,wd:w[0],wc:w[1],up:up,rt:rt,ang:ang,len:Math.sqrt(up*up+rt*rt),pl:best}}
+/* topic map */
+var TX=function(h){return 50+260*h},TY=function(c){return 280-260*c};
+function drawT(){var m=mix(SW),k=KEY(SW),o='';
+  o+='<rect x="50" y="20" width="260" height="260" fill="#fafafa" stroke="#ddd"/><text x="180" y="308" text-anchor="middle" font-size="11" fill="#666">health worry →</text><text x="14" y="150" font-size="11" fill="#666" text-anchor="middle" transform="rotate(-90 14 150)">craving →</text>';
+  o+='<text x="50" y="296" font-size="10" fill="#999">0</text><text x="310" y="296" font-size="10" fill="#999" text-anchor="end">1</text><text x="44" y="282" font-size="10" fill="#999" text-anchor="end">0</text><text x="44" y="30" font-size="10" fill="#999" text-anchor="end">1</text>';
+  [[k.d,m.wd,DOC,'D','Doctor'],[k.c,m.wc,CRI,'F','Foodie']].forEach(function(r){o+='<line x1="'+TX(Q[0])+'" y1="'+TY(Q[1])+'" x2="'+TX(r[0][0])+'" y2="'+TY(r[0][1])+'" stroke="'+r[2]+'" stroke-width="'+(1+10*r[1])+'" stroke-opacity="'+(0.25+0.6*r[1])+'"/>'});
+  [[k.d,m.wd,DOC,'D','Doctor'],[k.c,m.wc,CRI,'F','Foodie']].forEach(function(r){var x=TX(r[0][0]),y=TY(r[0][1]);o+='<circle cx="'+x+'" cy="'+y+'" r="15" fill="'+r[2]+'" stroke="#fff" stroke-width="2"/><text x="'+x+'" y="'+(y+4)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">'+r[3]+'</text><text x="'+(x>230?x+16:x)+'" y="'+(y<50?y+32:y-22)+'" text-anchor="'+(x>230?'end':'middle')+'" font-size="11" font-weight="700" fill="'+r[2]+'">'+r[4]+' '+f(r[1]*100,0)+'%</text>'});
+  o+='<g transform="translate('+TX(Q[0])+' '+TY(Q[1])+') rotate(45)"><rect x="-9" y="-9" width="18" height="18" fill="#111" stroke="#fff" stroke-width="2"/></g><text x="'+TX(Q[0])+'" y="'+(TY(Q[1])+4)+'" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">Q</text>';
+  $('tmap').innerHTML=o}
+/* place map */
+var OX=150,OY=296,R=200;
+function pp(a,r){return [OX+r*Math.cos(a*Math.PI/180),OY-r*Math.sin(a*Math.PI/180)]}
+function drawP(){var m=mix(SW),o='',i;
+  o+='<defs><marker id="mk1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="'+DOC+'"/></marker><marker id="mk2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="'+CRI+'"/></marker><marker id="mk3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#111"/></marker></defs>';
+  var a0=0,a1=PK?135:90,pts='';for(i=a0;i<=a1;i+=3){var p=pp(i,R);pts+=p[0]+','+p[1]+' '}
+  o+='<polyline points="'+pts+'" fill="none" stroke="#ccc" stroke-dasharray="4 4"/>';
+  var pl=PL.slice();if(PK)pl.push(PARK);
+  pl.forEach(function(p){var c=pp(p.a,R),hit=(p===m.pl),lx,ly,an;
+    if(p.a>=85&&p.a<=95){lx=c[0]-14;ly=c[1]+4;an='end'}else if(p.a>=60&&p.a<85){lx=c[0]+18;ly=c[1]+4;an='start'}else if(p.a>=30&&p.a<60){lx=c[0]+18;ly=c[1]+4;an='start'}else if(p.a>=10&&p.a<30){lx=c[0]-10;ly=c[1]-9;an='end'}else if(p.a>=100){lx=c[0]+10;ly=c[1]-8;an='start'}else{lx=392;ly=334;an='end'}
+    if(hit)o+='<circle cx="'+c[0]+'" cy="'+c[1]+'" r="13" fill="none" stroke="#111" stroke-width="2"/>';
+    o+='<circle cx="'+c[0]+'" cy="'+c[1]+'" r="6" fill="'+(hit?'#E35205':'#fff')+'" stroke="#555" stroke-width="1.5"/><text x="'+lx+'" y="'+ly+'" text-anchor="'+an+'" font-size="11" '+(hit?'font-weight="700" fill="#111"':'fill="#555"')+'>'+p.n+'</text>'});
+  var L=190,ld=L*m.wd,lc=L*m.wc;
+  o+='<line x1="'+OX+'" y1="'+OY+'" x2="'+OX+'" y2="'+(OY-ld)+'" stroke="'+DOC+'" stroke-width="3" marker-end="url(#mk1)"/><line x1="'+OX+'" y1="'+OY+'" x2="'+(OX+lc)+'" y2="'+OY+'" stroke="'+CRI+'" stroke-width="3" marker-end="url(#mk2)"/>';
+  o+='<line x1="'+OX+'" y1="'+(OY-ld)+'" x2="'+(OX+lc)+'" y2="'+(OY-ld)+'" stroke="#aaa" stroke-dasharray="3 3"/><line x1="'+(OX+lc)+'" y1="'+OY+'" x2="'+(OX+lc)+'" y2="'+(OY-ld)+'" stroke="#aaa" stroke-dasharray="3 3"/>';
+  o+='<line x1="'+OX+'" y1="'+OY+'" x2="'+(OX+lc)+'" y2="'+(OY-ld)+'" stroke="#111" stroke-width="4.5" marker-end="url(#mk3)"/>';
+  o+='<text x="'+(OX-8)+'" y="'+(OY-ld/2)+'" text-anchor="end" font-size="11" font-weight="700" fill="'+DOC+'">Doctor '+f(m.wd*100,0)+'%</text><text x="'+(OX+18)+'" y="'+(OY+17)+'" text-anchor="start" font-size="11" font-weight="700" fill="'+CRI+'">Foodie '+f(m.wc*100,0)+'%</text>';
+  o+='<circle cx="'+OX+'" cy="'+OY+'" r="7" fill="#111"/><text x="'+OX+'" y="318" text-anchor="middle" font-size="11" font-weight="700">You</text>';
+  $('pmap').innerHTML=o}
+function drawTab(){var m=mix(SW),k=KEY(SW),t='<tr><th>Friend</th><th>Expertise (key) [health, craving]</th><th>Match with your question</th><th>Share</th></tr>';
+  [['Doctor',DOC,k.d,m.sd,m.wd,'up'],['Foodie',CRI,k.c,m.sc,m.wc,'right']].forEach(function(r){t+='<tr><td><span class="dd" style="background:'+r[1]+'"></span> <b>'+r[0]+'</b><br><span style="font-size:11.5px;color:#888">points '+r[5]+'</span></td><td style="font-family:monospace">['+f(r[2][0],1)+', '+f(r[2][1],1)+']</td><td style="font-family:monospace;font-size:12px">'+f(Q[0],2)+'×'+f(r[2][0],1)+' + '+f(Q[1],2)+'×'+f(r[2][1],1)+'<br><b>= '+f(r[3],2)+'</b></td><td><span style="display:inline-block;height:11px;width:'+(r[4]*90)+'px;background:'+r[1]+';border-radius:3px;vertical-align:middle"></span> <b>'+f(r[4]*100,0)+'%</b></td></tr>'});
+  $('mtab').innerHTML=t;
+  $('outtxt').innerHTML='Answer: <b>'+f(m.wd*100,0)+'% Doctor (up)</b> + <b>'+f(m.wc*100,0)+'% Foodie (right)</b> → arrow at <b>'+f(m.ang,0)+'°</b>, length <b>'+f(m.len,2)+'</b> (shorter = less sure) → nearest place: <b style="color:#E35205">'+m.pl.n+'</b>'}
+function cmp(id,sw){var m=mix(sw),k=KEY(sw);$(id).innerHTML='Doctor expertise ['+f(k.d[0],1)+', '+f(k.d[1],1)+'] → trusted <b>'+f(m.wd*100,0)+'%</b><br>Foodie expertise ['+f(k.c[0],1)+', '+f(k.c[1],1)+'] → trusted <b>'+f(m.wc*100,0)+'%</b><br>Arrow at <b>'+f(m.ang,0)+'°</b> → <b style="color:#E35205">'+m.pl.n+'</b>'}
+function mxDraw(){var m=mix(SW),k=KEY(SW),cw=64,rh=34,o='';
+  function cell(x,y,fill,txt,col,b){return '<rect x="'+x+'" y="'+y+'" width="'+cw+'" height="'+rh+'" fill="'+fill+'" stroke="#fff" stroke-width="2"/><text x="'+(x+cw/2)+'" y="'+(y+rh/2+4)+'" text-anchor="middle" font-size="12" fill="'+(col||'#222')+'"'+(b?' font-weight="700"':'')+'>'+txt+'</text>'}
+  function hd(x,y,t){return '<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="11" font-weight="700" fill="#E35205">'+t+'</text>'}
+  function lb(x,y,t,a){return '<text x="'+x+'" y="'+y+'" text-anchor="'+(a||'middle')+'" font-size="10.5" fill="#555">'+t+'</text>'}
+  function op(x,y,t){return '<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="20" fill="#666">'+t+'</text>'}
+  o+='<text x="20" y="16" font-size="12" font-weight="700" fill="#333">Step 1: how much to trust each friend</text>';
+  var x0=20,yK=58,yQ=yK+rh/2,xK=250,xS=xK+cw*2+44;
+  o+=hd(x0+cw,32,'Q (1×2): your question')+lb(x0+cw/2,50,'health')+lb(x0+cw*1.5,50,'craving')+cell(x0,yQ,cc(Q[0],1),sg(Q[0],2))+cell(x0+cw,yQ,cc(Q[1],1),sg(Q[1],2))+op(166,yQ+rh/2+7,'·');
+  o+=hd(xK+cw,32,'Kᵀ (2×2): expertise')+lb(xK+cw/2,50,'Doctor')+lb(xK+cw*1.5,50,'Foodie')+lb(xK-8,yK+rh/2+4,'health','end')+lb(xK-8,yK+rh+rh/2+4,'craving','end');
+  o+=cell(xK,yK,cc(k.d[0],1),sg(k.d[0],1))+cell(xK+cw,yK,cc(k.c[0],1),sg(k.c[0],1))+cell(xK,yK+rh,cc(k.d[1],1),sg(k.d[1],1))+cell(xK+cw,yK+rh,cc(k.c[1],1),sg(k.c[1],1));
+  o+=op(xK+cw*2+20,yQ+rh/2+7,'=')+hd(xS+cw,32,'scores (1×2)')+lb(xS+cw/2,50,'Doctor')+lb(xS+cw*1.5,50,'Foodie')+cell(xS,yQ,cc(m.sd,1.2),sg(m.sd,2),null,true)+cell(xS+cw,yQ,cc(m.sc,1.2),sg(m.sc,2),null,true);
+  o+='<text x="20" y="172" font-size="12" font-weight="700" fill="#333">softmax: scores → shares that add up to 100%</text><text x="'+(xS+cw)+'" y="172" text-anchor="middle" font-size="18" fill="#666">↓</text>';
+  o+='<text x="20" y="206" font-size="12" font-weight="700" fill="#333">Step 2: blend where they point</text>';
+  var yV=246,yW=yV+rh/2;
+  o+=hd(x0+cw,226,'shares (1×2)')+lb(x0+cw/2,yW-6,'Doctor')+lb(x0+cw*1.5,yW-6,'Foodie')+cell(x0,yW,'rgba(227,82,5,'+(0.08+0.82*m.wd)+')',f(m.wd*100,0)+'%',null,true)+cell(x0+cw,yW,'rgba(227,82,5,'+(0.08+0.82*m.wc)+')',f(m.wc*100,0)+'%',null,true);
+  o+=op(166,yW+rh/2+7,'×');
+  o+=hd(xK+cw,226,'V (2×2): where they point')+lb(xK+cw/2,240,'right')+lb(xK+cw*1.5,240,'up')+lb(xK-8,yV+rh/2+4,'Doctor','end')+lb(xK-8,yV+rh+rh/2+4,'Foodie','end');
+  o+=cell(xK,yV,'#f3f3f3','0')+cell(xK+cw,yV,cc(1,1),'1',null,true)+cell(xK,yV+rh,cc(1,1),'1',null,true)+cell(xK+cw,yV+rh,'#f3f3f3','0');
+  o+=op(xK+cw*2+20,yW+rh/2+7,'=')+hd(xS+cw,226,'arrow (1×2)')+lb(xS+cw/2,yW-6,'right')+lb(xS+cw*1.5,yW-6,'up')+cell(xS,yW,cc(m.rt,1),f(m.rt,2),null,true)+cell(xS+cw,yW,cc(m.up,1),f(m.up,2),null,true);
+  o+='<text x="'+(xS+cw*2+24)+'" y="'+(yW+14)+'" font-size="12" fill="#333">angle ≈ <tspan font-weight="700">'+f(m.ang,0)+'°</tspan>, length '+f(m.len,2)+'</text><text x="'+(xS+cw*2+24)+'" y="'+(yW+32)+'" font-size="12" fill="#333">nearest place: <tspan font-weight="700" fill="#E35205">'+m.pl.n+'</tspan></text>';
+  $('mx').innerHTML=o}
+function all(){$('qhv').textContent=f(Q[0],2);$('qcv').textContent=f(Q[1],2);$('btv').textContent='sharpness '+f(BETA,1);drawT();drawP();drawTab();cmp('cmpA',false);cmp('cmpB',true);mxDraw();$('swapst').textContent=SW?'Expertise is swapped now (the maps and matrices above use it).':'Expertise is in its original place.';$('swap').className=SW?'':'pri'}
+function setQ(h,c){Q=[Math.max(0,Math.min(1,h)),Math.max(0,Math.min(1,c))];$('qh').value=Math.round(Q[0]*100);$('qc').value=Math.round(Q[1]*100);all()}
+$('qh').oninput=function(){Q[0]=this.value/100;all()};$('qc').oninput=function(){Q[1]=this.value/100;all()};
+$('bt').oninput=function(){BETA=10*Math.pow(0.03,1-this.value/100);all()};
+[[0.9,0.2],[0.8,0.7],[0.5,0.8],[0.1,0.9]].forEach(function(q,i){$('pr'+i).onclick=function(){setQ(q[0],q[1])}});
+$('pr3b').onclick=function(){setQ(0.1,0.9)};
+$('tmap').onclick=function(ev){var r=this.getBoundingClientRect(),sx=330/r.width,sy=330/r.height,x=(ev.clientX-r.left)*sx,y=(ev.clientY-r.top)*sy;setQ((x-50)/260,(280-y)/260)};
+$('swap').onclick=function(){SW=!SW;all()};
+$('park').onchange=function(){PK=this.checked;all()};
+BETA=10*Math.pow(0.03,0.343);all();
+</script>
+</body>
+</html>
