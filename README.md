@@ -14,7 +14,7 @@
 
 ## Start here
 
-[**Learning Path**](https://llm-ce-kmitl.github.io/learning/) (`index.html`) — the home page: 8 stages from foundations to hardware, each with a preview screenshot of a key page and an ordered list of pages that open in a new tab.
+[**Learning Path**](https://llm-ce-kmitl.github.io/learning/) (`index.html`) — the home page: 8 stages from foundations to hardware, each with an auto-rotating screenshot carousel of its key pages and an ordered list of pages that open in a new tab.
 
 ---
 

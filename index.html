@@ -26,23 +26,32 @@
   .goal b{display:block;font-size:15px;margin-bottom:4px}
   .goal span{font-size:13px;color:var(--dim);line-height:1.5}
   .goal em{display:block;margin-top:8px;font-style:normal;font-size:12px;font-weight:700;color:var(--signal)}
-  .nav{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);margin:22px -20px 0;padding:8px 20px;display:flex;gap:6px;flex-wrap:wrap}
+  :root{--hh:48px;--nh:46px}
+  .site-header{position:sticky;top:0;z-index:30}
+  .nav{position:sticky;top:var(--hh);z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);margin:22px -20px 0;padding:8px 20px;display:flex;gap:6px;flex-wrap:wrap}
   .nav a{font-size:12.5px;font-weight:600;color:#333;text-decoration:none;border:1px solid #ccc;border-radius:999px;padding:4px 11px;background:#fff}
   .nav a:hover{border-color:var(--signal);color:var(--signal)}
-  @media(max-width:820px){.nav{position:static}}
-  .stage{padding:28px 0 6px;border-bottom:1px solid var(--line);scroll-margin-top:48px}
+  @media(max-width:820px){.nav{position:static}.stage{scroll-margin-top:var(--hh)}}
+  .stage{padding:28px 0 6px;border-bottom:1px solid var(--line);scroll-margin-top:calc(var(--hh) + var(--nh))}
   .st-head{display:flex;align-items:baseline;gap:12px;margin-bottom:4px}
   .st-n{font-size:34px;font-weight:800;color:var(--signal);line-height:1}
   .st-t{font-size:22px;font-weight:800;margin:0}
   .st-why{color:var(--dim);font-size:14.5px;line-height:1.6;margin:2px 0 14px;max-width:860px}
   .st-body{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start;margin-bottom:22px}
   @media(max-width:820px){.st-body{grid-template-columns:1fr}}
-  .shot{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;position:sticky;top:60px}
+  .shot{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;position:sticky;top:calc(var(--hh) + var(--nh) + 12px)}
   @media(max-width:820px){.shot{position:static}}
-  .shot img{display:block;width:100%;aspect-ratio:1100/687;object-fit:cover;object-position:top;background:#f4f4f4}
-  .shot figcaption,.shot .cap{display:block;padding:8px 12px;font-size:12.5px;color:var(--dim);border-top:1px solid var(--line);line-height:1.5}
-  .shot .cap b{color:var(--ink)}
-  .shot:hover{border-color:var(--signal)}
+  .slides{position:relative;aspect-ratio:1100/687;background:#f4f4f4}
+  .slides img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;opacity:0;transition:opacity .6s ease}
+  .slides img.on{opacity:1}
+  .rm .slides img{transition:none}
+  .cap{display:block;padding:8px 12px;font-size:12.5px;color:var(--dim);border-top:1px solid var(--line);line-height:1.5;min-height:3.6em}
+  .cap b{color:var(--ink)}
+  .ctl{display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px 9px}
+  .ctl button{border:1px solid #ccc;background:#fff;color:#444;border-radius:50%;width:26px;height:26px;font-size:12px;cursor:pointer;padding:0;line-height:1}
+  .ctl button:hover{border-color:var(--signal);color:var(--signal)}
+  .ctl .dot{width:9px;height:9px;border-radius:50%;padding:0;border:0;background:#ccc}
+  .ctl .dot.on{background:var(--signal);width:22px;border-radius:5px}
   ol.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
   ol.steps li a{display:flex;gap:11px;align-items:flex-start;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 13px;background:#fff;transition:border-color .15s,background .15s}
   ol.steps li a:hover{border-color:var(--signal);background:var(--tint)}
@@ -81,24 +90,24 @@
 <script>
 var ST=[
 {t:'Foundations',why:'The ideas everything else is built on: fitting a function, a neuron, a layer, and turning numbers into probabilities.',
- img:'s1',feat:'ml/mlp',cap:'Multilayer Perceptron: watch a small network bend its decision boundary as it trains.',
+ imgs:[["Multilayer Perceptron", "Watch a small network bend its decision boundary as it trains."], ["Linear Regression", "Drag points and watch gradient descent fit the line."], ["Activation Functions", "Stack sigmoid, tanh and ReLU and see how the curve reshapes."], ["Why Softmax", "Raw scores become probabilities, one fix at a time."]],
  p:[['ml/linear','Linear Regression','Watch a model fit a line to data in real time.'],
     ['ml/activations','Activation Functions','Visualize ReLU, Sigmoid, Tanh and more.'],
     ['math/softmax','Why Softmax','Why dividing by the sum, abs, square or ReLU fail, step by step.'],
     ['ml/mlp','Multilayer Perceptron','How neurons and layers combine to learn, with backpropagation.']]},
 {t:'Sequences',why:'Language is a sequence. See how recurrent networks read one, how an encoder and decoder translate, and why attention was invented.',
- img:'s2',feat:'seq2seq/mtrans-attn',cap:'Seq2Seq Attention: each decoder step weights every encoder state.',
+ imgs:[["Seq2Seq Attention", "Each decoder step weights every encoder state."], ["RNN", "Shape a time series and watch a recurrent network learn it."], ["Seq2Seq", "An encoder reads a sequence and a decoder writes another."]],
  p:[['dl/rnn','RNN','How recurrent networks process sequences.'],
     ['seq2seq/rnn','Seq2Seq','Encoder-decoder sequence modeling.'],
     ['seq2seq/mtrans','Seq2Seq Translation','An RNN encoder passing hidden states for English to Japanese translation.'],
     ['seq2seq/mtrans-attn','Seq2Seq Attention','The same translation model with attention.']]},
 {t:'Words and tokens',why:'A model never sees letters or words, only token IDs and vectors. Learn how text is split and how meaning becomes geometry.',
- img:'s3',feat:'token/bpe',cap:'BPE Tokenizer: merge frequent pairs of symbols and tokenize any word.',
+ imgs:[["BPE Tokenizer", "Merge frequent pairs of symbols and tokenize any word."], ["Word2Vec (CBOW)", "Train word vectors live and watch them move in 2D."], ["Vector Distance", "Drag vectors and compare cosine, dot product and distance."]],
  p:[['token/bpe','BPE Tokenizer','Learn subword merges step by step.'],
     ['token/cbow','Word2Vec (CBOW)','Understand how words become vectors.'],
     ['eval/distance','Vector Distance','Compare vectors with cosine, dot product and distance.']]},
 {t:'The transformer',why:'The architecture behind modern LLMs. Start with an everyday picture of Q, K and V, then open up the real mechanism.',
- img:'s4',feat:'transformer/qkv-101',cap:'Q·K·V 101: ask two friends for directions and blend their answers.',
+ imgs:[["Q·K·V 101", "Ask two friends for directions and blend their answers."], ["Self-Attention (Q·K·V)", "One head, one layer, every number visible."], ["RoPE", "Rotate Q and K by position inside every attention block."], ["Transformer (Q·K·V · 2 layers)", "Two layers, two heads, editable vectors."]],
  p:[['transformer/qkv-101','Q·K·V 101','Q, K and V explained by asking friends for directions.','start'],
     ['transformer/qkv','Self-Attention (Q·K·V)','One attention head, one layer, with every number visible.'],
     ['transformer/pe-sinusoidal','Positional Embedding','Why attention needs position, and why sin/cos works.'],
@@ -107,25 +116,25 @@ var ST=[
     ['transformer/text-gen','Transformer (Text)','Step through text generation, token by token.'],
     ['transformer/line-gen','Transformer (Line)','Visualize transformer attention on sequences.']]},
 {t:'Training language models',why:'How a model goes from random weights to a helpful assistant: learn the language, specialize, shrink, and align with people.',
- img:'s5',feat:'train/rlhf',cap:'RLHF: three steps from supervised fine-tuning to reinforcement learning.',
+ imgs:[["RLHF", "Three steps from supervised fine-tuning to reinforcement learning."], ["Pretraining", "Every position in a text is a next-token training example."], ["Fine-tuning", "Full fine-tuning vs Adapter vs LoRA vs QLoRA."], ["Distillation", "A student copies the teacher's softmax."]],
  p:[['train/pretrain','Pretraining','Next-token prediction, cross-entropy loss, and a tiny model you train live.'],
     ['train/finetune','Fine-tuning','Full fine-tuning vs Adapter vs LoRA vs QLoRA.'],
     ['train/distillation','Distillation','A student copies a teacher, with soft and hard labels.'],
     ['dl/dqn','DQN','Deep reinforcement learning through a game.','side'],
     ['train/rlhf','RLHF','Learning from human preferences with a reward model.']]},
 {t:'Evaluating',why:'How do you know a model or an output is any good? Three common ways to score text, and what each one misses.',
- img:'s6',feat:'eval/perplexity',cap:'Perplexity: how surprised a tiny language model is by each word.',
+ imgs:[["Perplexity", "How surprised a tiny language model is by each word."], ["ROUGE", "Score a summary by n-gram overlap."], ["BERTScore", "Match words by embedding similarity."]],
  p:[['eval/perplexity','Perplexity','How surprised a model is by a text.'],
     ['eval/rouge','ROUGE','Score by n-gram overlap and longest common subsequence.'],
     ['eval/bert','BERTScore','Match words by embedding similarity instead of exact overlap.']]},
 {t:'Agents',why:'An LLM becomes more useful when it can call tools, look things up and plan. See each pattern as a flow you can step through.',
- img:'s7',feat:'agent/react',cap:'ReAct Agent: intent, memory, a loop guard and MCP tools, step by step.',
+ imgs:[["ReAct Agent", "Intent, memory, a loop guard and MCP tools, step by step."], ["RAG", "Embed, search, top-k, augment, generate."], ["Tool Use", "The LLM asks for a tool call as JSON, your app runs it."], ["Planning Agent", "A planner writes steps, an executor runs them in parallel."]],
  p:[['agent/tooluse','Tool Use','The LLM asks for a tool call as JSON, your app runs it.'],
     ['agent/rag','RAG','Embed, search, top-k, augment, generate.'],
     ['agent/react','ReAct Agent','Think and act in a loop with tools.'],
     ['agent/plan','Planning Agent','A planner writes steps, an executor runs them in parallel.']]},
 {t:'Hardware',why:'Where all this computation actually happens: GPUs, the cores inside them, and the scheduler that shares them.',
- img:'s8',feat:'hardware/gpu',cap:'GPU Inference Flow: weights move from RAM to VRAM, kernels run on the GPU.',
+ imgs:[["GPU Inference Flow", "Weights move from RAM to VRAM, kernels run on the GPU."], ["GPU Core (SM)", "How a kernel is cut into tiles for streaming multiprocessors."], ["Slurm Scheduler", "Jobs queue and get scheduled onto GPUs."]],
  p:[['hardware/gpu','GPU Inference Flow','CPU loads weights into VRAM and launches kernels.'],
     ['hardware/sm','GPU Core (SM)','How a kernel is cut into tiles for streaming multiprocessors.'],
     ['hardware/slurm','Slurm Scheduler','Submit GPU jobs and watch queueing and scheduling.']]}
@@ -141,11 +150,30 @@ ST.forEach(function(s,i){
     if(!side)k++;
     steps+='<li><a href="'+x[0]+'.html" target="_blank" rel="noopener"><span class="num'+(side?' side':'')+'">'+(side?'opt':k)+'</span><span class="tx"><b>'+x[1]+'</b>'+(st?'<span class="tag">start here</span>':'')+(side?'<span class="tag">optional</span>':'')+'<p>'+x[2]+'</p></span><span class="ext" title="Opens in a new tab">↗</span></a></li>';
   });
+  var im='',dots='';
+  s.imgs.forEach(function(x,j){im+='<img src="assets/index/s'+n+'_'+(j+1)+'.jpg" alt="Preview of '+x[0]+'"'+(j?' loading="lazy"':'')+(j?'':' class="on"')+'>';dots+='<button class="dot'+(j?'':' on')+'" aria-label="Show preview '+(j+1)+'"></button>'});
   out+='<section class="stage" id="stage'+n+'"><div class="st-head"><span class="st-n">'+n+'</span><h2 class="st-t">'+s.t+'</h2></div><p class="st-why">'+s.why+'</p>'+
-   '<div class="st-body"><a class="shot" href="'+s.feat+'.html" target="_blank" rel="noopener"><img src="assets/index/'+s.img+'.jpg" alt="Preview of '+NAME[s.feat]+'"><span class="cap"><b>Preview · '+NAME[s.feat]+'</b><br>'+s.cap+'</span></a><ol class="steps">'+steps+'</ol></div></section>';
+   '<div class="st-body"><div class="shot" data-n="'+n+'"><div class="slides">'+im+'</div><span class="cap"></span><div class="ctl"><button class="prev" aria-label="Previous preview">&#9664;</button>'+dots+'<button class="next" aria-label="Next preview">&#9654;</button></div></div><ol class="steps">'+steps+'</ol></div></section>';
 });
 document.getElementById('nav').innerHTML=nav;
+function setH(){var h=document.querySelector('.site-header'),n=document.getElementById('nav');if(h)document.documentElement.style.setProperty('--hh',h.offsetHeight+'px');if(n)document.documentElement.style.setProperty('--nh',n.offsetHeight+'px')}
+window.addEventListener('load',setH);window.addEventListener('resize',setH);setH();
 document.getElementById('stages').innerHTML=out;
+(function(){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('rm');
+  document.querySelectorAll('.shot').forEach(function(box,bi){
+    var st=ST[+box.getAttribute('data-n')-1],imgs=box.querySelectorAll('.slides img'),dots=box.querySelectorAll('.dot'),cap=box.querySelector('.cap'),cur=0,tm=null,vis=false;
+    function show(i){cur=(i+imgs.length)%imgs.length;imgs.forEach(function(m,j){m.classList.toggle('on',j===cur)});dots.forEach(function(d,j){d.classList.toggle('on',j===cur)});cap.innerHTML='<b>Preview · '+st.imgs[cur][0]+'</b><br>'+st.imgs[cur][1]}
+    function stop(){if(tm){clearInterval(tm);tm=null}}
+    function play(){stop();if(vis&&!document.hidden)tm=setInterval(function(){show(cur+1)},4500)}
+    box.querySelector('.prev').onclick=function(){show(cur-1);play()};
+    box.querySelector('.next').onclick=function(){show(cur+1);play()};
+    dots.forEach(function(d,j){d.onclick=function(){show(j);play()}});
+        document.addEventListener('visibilitychange',play);
+    if('IntersectionObserver' in window)new IntersectionObserver(function(e){vis=e[0].isIntersecting;play()},{threshold:0.1}).observe(box);else{vis=true;play()}
+    show(0);
+  });
+})();
 </script>
 </body>
 </html>
