@@ -34,7 +34,10 @@
     'train/pretrain':['Language Models','Pretraining'],
     'train/finetune':['Language Models','Fine-tuning'],
     'train/distillation':['Language Models','Distillation'],
-    'train/rlhf':['Language Models','RLHF']
+    'train/rlhf':['Language Models','RLHF'],
+    'advanced/kv-cache':['Advanced','KV Cache & GQA'],
+    'advanced/quantization':['Advanced','Quantization'],
+    'advanced/moe':['Advanced','Mixture of Experts']
   };
   var m=location.pathname.match(/([^\/]+\/[^\/]+?)(?:\.html)?$/);
   var info=(m&&PAGES[m[1]])||['',document.title];

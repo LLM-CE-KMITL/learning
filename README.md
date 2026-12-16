@@ -60,6 +60,12 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 - [**Distillation**](https://llm-ce-kmitl.github.io/learning/train/distillation.html) — teacher and student, animated soft-label and hard-label training (data forward, loss, backpropagation), and a curve-fitting comparison of what hard vs soft labels produce
 - [**RLHF**](https://llm-ce-kmitl.github.io/learning/train/rlhf.html) — learning from human preferences: comparison data you can edit, a reward model shown as a matrix multiply (X·w) you can train, and an animated RL loop that tunes a policy to earn higher reward, plus where RLHF sits in a transformer (which weights train, and the scalar reward head)
 
+## Advanced
+
+- [**KV Cache & GQA**](https://llm-ce-kmitl.github.io/learning/advanced/kv-cache.html) — why generation recomputes K/V without a cache (side-by-side step grids), what one cached step reuses, a cache-size calculator (model, context, batch, FP16/FP8), and how GQA/MQA shrink it
+- [**Quantization**](https://llm-ce-kmitl.github.io/learning/advanced/quantization.html) — round weights onto a 2-8 bit grid (horizontal lines show the allowed values), click any weight to see its 16/8/4-bit patterns and the value after rounding, drag a 2-D output to see when the nearest word flips, error vs bits, and weight memory for FP16/INT8/INT4
+- [**Mixture of Experts**](https://llm-ce-kmitl.github.io/learning/advanced/moe.html) — the router as a matrix (scores = W·x), a 6-step Play animation (router scores, top-k, experts compute, mix, pass to the next block), and a real example: Qwen3.5-35B-A3B (256 experts, 8 routed + 1 shared, 40 layers)
+
 ## Agents
 
 - [**RAG**](https://llm-ce-kmitl.github.io/learning/agent/rag.html) — Follow retrieval-augmented generation: embed, search, top-k, augment, generate

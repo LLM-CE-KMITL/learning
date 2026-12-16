@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quantization</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--blue:#1f5fbf;--tint:#fdeee5;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 20px 28px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:14px;line-height:1.6;max-width:900px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .card h2{margin:0 0 6px;font-size:17px} .card h2 i{font-style:normal;color:var(--signal);margin-right:6px}
+  .card p{margin:6px 0 10px;font-size:14px;line-height:1.6;color:#333}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:9px 12px;font-size:13.5px;line-height:1.6;margin:10px 0 2px}
+  .sl{display:flex;gap:10px;align-items:center;font-size:13px;flex-wrap:wrap;margin:8px 0}
+  .sl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);min-width:118px}
+  .sl input[type=range]{width:220px;accent-color:#E35205}
+  .sl .v{font-family:var(--mono);font-weight:700;min-width:40px}
+  table.t{border-collapse:collapse;width:100%;font-size:13.5px}
+  table.t th,table.t td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+  table.t th{font:600 12px var(--sans);color:var(--dim)}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+  svg text{font-family:var(--mono)}
+  code{background:#f1f1f1;border-radius:4px;padding:0 4px;font-size:12.5px}
+  .res{font:700 15px var(--sans);margin:8px 0}
+  button{font:600 13px var(--sans);border:1px solid #bbb;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}
+  button.pri{background:var(--signal);border-color:var(--signal);color:#fff}
+  button:hover{filter:brightness(.95)}
+  .tok{display:inline-block;border:1px solid #bbb;border-radius:6px;padding:4px 9px;margin:2px;font:13px var(--mono);background:#fff}
+  .tok.in{background:#eef3fb;border-color:#8fb0e6} .tok.tg{background:var(--tint);border-color:var(--signal);font-weight:700}
+  .tok.off{opacity:.3}
+  .row{margin:6px 0;font-size:13px} .row b{display:inline-block;min-width:72px;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .bar{display:flex;align-items:center;gap:8px;font:13px var(--mono);margin:3px 0}
+  .bar .n{min-width:64px} .bar .b{height:16px;background:#cfd8e6;border-radius:3px} .bar.ok .b{background:var(--signal)}
+  .gen{font:14px/1.7 var(--mono);background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:8px 10px;min-height:44px;white-space:pre-wrap;word-break:break-all}
+  input[type=text]{font:14px var(--mono);padding:5px 8px;border:1px solid #bbb;border-radius:6px;width:240px}
+  select{font:13px var(--sans);padding:4px 6px}
+  .cn{display:flex;gap:12px;flex-wrap:wrap}.cn>div{flex:1;min-width:210px;border:1.5px solid #E35205;background:#fdeee5;border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.5}.cn b.h{display:block;color:#E35205;font-size:15px;margin-bottom:2px}
+  .sw{display:inline-block;width:13px;height:13px;border-radius:3px;vertical-align:-2px;margin:0 4px 0 10px}
+  .legend{font-size:12.5px;color:#555;margin:6px 0}
+  .seg{display:inline-flex;gap:0}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+  .wbar{display:inline-block;height:12px;border-radius:3px;background:#E35205;vertical-align:middle}
+  .big{font-size:22px;font-weight:800;color:var(--signal)}
+  .bx{display:inline-block;width:19px;height:26px;line-height:26px;text-align:center;font:700 12px var(--mono);border:1px solid #fff;border-radius:3px;color:#222}.bx.sp{width:8px;border:0;background:none}
+  .chip{padding:3px 8px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Quantization: <span>fewer bits per weight</span></h1>
+  <div class="sub">A model is mostly a huge list of numbers (weights). <b>Quantization</b> stores each number with fewer bits, for example 4 instead of 16, so the model takes much less memory and is cheaper to read. The price is rounding error. This page lets you round real-looking numbers yourself and see when that hurts.</div>
+
+  <div class="card" id="s0"><h2><i>0</i>The short answer</h2>
+    <div class="cn">
+      <div><b class="h">What</b>Replace each weight by the nearest value on a small <b>grid</b> of 2<sup>bits</sup> levels, plus one stored <b>scale</b> that stretches the grid to fit.</div>
+      <div><b class="h">Why</b>Fewer bits = less memory and less data to move. A 7B model drops from about 14 GB (16-bit) to about 4 GB (4-bit).</div>
+      <div><b class="h">Cost</b>Every weight is now slightly wrong. The fewer the bits, the coarser the grid and the bigger the error, until the model starts to say different words.</div>
+    </div>
+    <div class="note">Here we only quantize <b>weights</b> with a simple symmetric rounding rule, so you can see the idea. Real methods (GPTQ, AWQ, NF4 used by QLoRA, LLM.int8 and others) are cleverer about <i>which</i> grid to use and how to fix the error, but they all start from this picture.</div>
+  </div>
+
+  <div class="card" id="s1"><h2><i>1</i>Round every weight onto a grid</h2>
+    <p>These 16 numbers stand in for a small slice of a weight matrix. The grid has <b>2<sup>bits</sup> − 1</b> usable levels (we use symmetric rounding: with 4 bits the integers go from −7 to 7), spaced by a <b>scale</b> chosen so the biggest weight just fits. Grey bars are the original (16-bit) weights. The <b>horizontal dashed lines are the only values the grid allows</b> (each labelled with its number); the orange dot shows where each weight lands, always on a line.</p>
+    <div class="sl"><b>Bits</b><input type="range" id="b1" min="2" max="8" value="4"><span class="v" id="b1v" style="min-width:150px"></span><button id="nw">New random weights</button></div>
+    <div style="overflow-x:auto"><svg id="l1" viewBox="0 0 800 250" width="100%" style="min-width:640px"></svg></div>
+    <div id="t1" style="overflow-x:auto"></div>
+    <div class="res" id="r1"></div>
+    <h3 style="margin:16px 0 4px;font-size:15px">Look inside one number</h3>
+    <p style="margin:4px 0 8px">Click a weight value (a bar, a button or a table column) to see how <b>that one number</b> is stored with 16, 8 and 4 bits, and what comes back after rounding. Each box is one bit.</p>
+    <div class="sl" id="chips" style="gap:4px"></div>
+    <div id="insp" style="overflow-x:auto"></div>
+    <div class="note"><b>Reading it:</b> the integer is what is actually stored (a few bits). To use a weight, the computer multiplies it by the scale again ("dequantizes"). Drag the slider down to 2 or 3 bits: the grid gets so sparse that many different weights collapse onto the same level.</div>
+  </div>
+
+  <div class="card" id="sw"><h2><i>2</i>When rounding changes the word</h2>
+    <p>Words live in a space of vectors; here we squeeze that space into <b>2 numbers</b> so you can see it, and we only look at the <b>animal</b> zone (grid lines every 0.1). The model's final vector points at the word it will say (the nearest word). Now the weights of a tiny layer are quantized, so the final vector comes out <b>slightly off</b>, and a different word can become the nearest one. <b>Drag the blue point</b> (the exact output) anywhere and change the bits.</p>
+    <div class="sl"><b>Bits</b><input type="range" id="bw" min="2" max="8" value="3"><span class="v" id="bwv" style="min-width:80px"></span><button id="rw">Drop it near a word boundary</button></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:0 0 460px;max-width:100%"><svg id="wm" viewBox="0 0 460 460" width="100%" style="touch-action:none;cursor:grab"></svg></div>
+      <div style="flex:1 1 300px;min-width:260px"><div id="wt" style="font-size:14px;line-height:1.7"></div><div id="wmat" style="margin-top:8px"></div></div>
+    </div>
+    <div class="legend"><span class="sw" style="background:#1f5fbf"></span>exact output (16-bit weights)<span class="sw" style="background:#E35205"></span>output with quantized weights<span class="sw" style="background:#bbb"></span>animal words (hand-placed in 2-D)</div>
+    <p style="margin-top:10px"><b>How often does the word flip?</b> 400 random output points in the animal zone, checked at every bit width (the bar for your current bits is highlighted):</p>
+    <div style="overflow-x:auto"><svg id="fl" viewBox="0 0 640 230" width="100%" style="min-width:520px;max-width:720px"></svg></div>
+    <div class="note"><b>Reading it:</b> a flip needs two things: the output is moved by the rounding error, <i>and</i> it was already close to the border between two words. Points deep inside a word's area never flip, so a small error is usually harmless, and the dangerous cases are near-ties. Honest limits: this uses 2 numbers and 4 weights, so the error here is much larger than the averaged-out error of a real model with thousands of numbers; and the word positions are made up. It shows the mechanism, not how often a real model changes its word.</div>
+  </div>
+
+  <div class="card" id="s3"><h2><i>3</i>Does the layer still work?</h2>
+    <p>What matters is not each weight but the <b>output</b> of the layer. This toy takes a layer with 256 weights, feeds it 200 random inputs, and measures how far the output moves after quantization (relative to the output size, on a log scale). Lower is better.</p>
+        <div style="overflow-x:auto"><svg id="c3" viewBox="0 0 640 300" width="100%" style="min-width:560px;max-width:760px"></svg></div>
+        <div class="res" id="r3"></div>
+    <div class="note">The error roughly <b>doubles for every bit you remove</b> (each bit halves the grid spacing), so the damage is small at 8 bits, moderate at 4 and large at 2 to 3. Real models also differ in how sensitive each layer is, which this toy does not show. The numbers come from random weights and inputs, so they illustrate the trend, not a measured model quality.</div>
+  </div>
+
+  <div class="card" id="s4"><h2><i>4</i>How much memory does it save?</h2>
+    <p>Weight memory = parameters × bits ÷ 8. Real methods store one 16-bit scale for each small <b>group</b> of weights (for example 64), so the true cost per weight is <b>bits + 16 ÷ group size</b>.</p>
+    <div class="sl"><b>Model size</b><select id="ms"><option value="1">1B parameters</option><option value="7">7B parameters</option><option value="13">13B parameters</option><option value="70" selected>70B parameters</option></select><b style="min-width:auto;margin-left:10px">Group size</b><select id="gz"><option value="32">32</option><option value="64" selected>64</option><option value="128">128</option></select></div>
+    <div id="mem" style="overflow-x:auto"></div>
+    <div class="note"><b>Speed too:</b> generating text is mostly limited by how fast the GPU can <i>read</i> the weights from memory, so fewer bytes per weight often means faster decoding, not only a smaller model. (In the common "weight-only" schemes the numbers are converted back to 16-bit just before the arithmetic.) <b>Related:</b> QLoRA in <a href="../train/finetune.html">Fine-tuning</a> keeps the frozen base model in 4 bits; the cache from <a href="kv-cache.html">KV Cache &amp; GQA</a> can be stored in 8 bits too; and <a href="../hardware/gpu.html">GPU Inference Flow</a> shows why VRAM size decides what fits. The 24 GB and 80 GB GPUs are just example sizes; real usage also needs room for the KV cache and activations.</div>
+  </div>
+
+  <div class="card" id="s5"><h2><i>5</i>What to remember</h2>
+    <table class="t">
+      <tr><td><b>The idea</b></td><td>Store each weight as a small integer plus a shared scale. Fewer bits → smaller and faster, but rougher.</td></tr>
+      <tr><td><b>Words</b></td><td>A small error only matters when the output was already near the border between two words; lower bits make that happen more often.</td></tr>
+      <tr><td><b>Rule of thumb</b></td><td>Error grows quickly below 4 bits. 8-bit is nearly free, 4-bit is widely used with care, 2 to 3 bits needs special methods.</td></tr>
+      <tr><td><b>Next</b></td><td>Mixture of Experts (coming next in this section) is another way to run a big model cheaply.</td></tr>
+    </table>
+  </div>
+</div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+function f(x,d){return x.toFixed(d)}
+function sg(v,d){return (v<0?'−':'')+Math.abs(v).toFixed(d)}
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){var u=1-r(),v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function mkW(n,seed,sd){var r=rng(seed),a=[],i;for(i=0;i<n;i++)a.push(gauss(r)*sd);return a}
+function qz(w,bits,gs){var L=Math.pow(2,bits-1)-1,o={q:[],d:[],sc:[]},g,i,n=w.length;gs=gs||n;
+  for(g=0;g<n;g+=gs){var m=0,e=Math.min(n,g+gs);for(i=g;i<e;i++)m=Math.max(m,Math.abs(w[i]));var sc=m/L||1;
+    for(i=g;i<e;i++){var q=Math.max(-L,Math.min(L,Math.round(w[i]/sc)));o.q.push(q);o.d.push(q*sc);o.sc.push(sc)}}
+  return o}
+var SEED=7,W1,SELI=1;
+function newW(){W1=mkW(16,SEED,0.3)}
+/* ---- section 1 ---- */
+function half(x){var sign=(x<0)?1:0,a=Math.abs(x),e,mant,exp,val;
+  if(a===0)return {s:sign,e:'00000',m:'0000000000',val:0};
+  e=Math.floor(Math.log2(a));
+  if(e<-14){mant=Math.round(a*Math.pow(2,24));exp=0;val=mant*Math.pow(2,-24)}
+  else{mant=Math.round((a/Math.pow(2,e)-1)*1024);if(mant===1024){mant=0;e++}exp=e+15;val=(1+mant/1024)*Math.pow(2,e)}
+  return {s:sign,e:('00000'+exp.toString(2)).slice(-5),m:('0000000000'+mant.toString(2)).slice(-10),val:sign?-val:val,ex:exp-15,sub:e<-14}}
+function tc(q,n){var v=q<0?(1<<n)+q:q;return ('00000000'+v.toString(2)).slice(-n)}
+function bxs(str,cols){var o='',i;for(i=0;i<str.length;i++){o+='<span class="bx" style="background:'+cols[i]+'">'+str[i]+'</span>'}return o}
+function drawInsp(){var i=SELI,w=W1[i],m=0,j;for(j=0;j<16;j++)m=Math.max(m,Math.abs(W1[j]));
+  var h=half(w),s8=m/127,s4=m/7,q8=Math.max(-127,Math.min(127,Math.round(w/s8))),q4=Math.max(-7,Math.min(7,Math.round(w/s4))),d8=q8*s8,d4=q4*s4;
+  var t='<table class="t" style="min-width:760px"><tr><th>Format</th><th>The bits that are stored</th><th>What they mean</th><th>Value used afterwards</th><th>Error</th></tr>';
+  t+='<tr><td><b>16-bit</b><br><span style="font-size:12px;color:#888">FP16, the original</span></td><td style="white-space:nowrap">'+bxs(String(h.s),['#f4c7c3'])+'<span class="bx sp"></span>'+bxs(h.e,Array(5).fill('#cfe0f7'))+'<span class="bx sp"></span>'+bxs(h.m,Array(10).fill('#e8e8e8'))+'</td><td style="font-size:12.5px"><span style="background:#f4c7c3;padding:0 3px">sign '+h.s+'</span> <span style="background:#cfe0f7;padding:0 3px">exponent '+h.e+' ('+(h.sub?'tiny number':(h.ex>=0?'+':'\u2212')+Math.abs(h.ex))+')</span> <span style="background:#e8e8e8;padding:0 3px">mantissa</span><br>a floating-point number: 16 bits give about 3 digits</td><td style="font-family:monospace"><b>'+sg(h.val,5)+'</b></td><td style="font-family:monospace">'+sg(h.val-w,6)+'</td></tr>';
+  t+='<tr><td><b>8-bit</b><br><span style="font-size:12px;color:#888">INT8</span></td><td style="white-space:nowrap">'+bxs(tc(q8,8),Array(8).fill('#fdeee5'))+'</td><td style="font-size:12.5px">integer <b>'+q8+'</b> (range \u2212127 to 127)<br>\u00d7 scale '+f(s8,5)+'</td><td style="font-family:monospace"><b>'+sg(d8,5)+'</b></td><td style="font-family:monospace;color:#555">'+sg(d8-w,5)+'</td></tr>';
+  t+='<tr><td><b>4-bit</b><br><span style="font-size:12px;color:#888">INT4</span></td><td style="white-space:nowrap">'+bxs(tc(q4,4),Array(4).fill('#fbd9c4'))+'</td><td style="font-size:12.5px">integer <b>'+q4+'</b> (range \u22127 to 7)<br>\u00d7 scale '+f(s4,4)+'</td><td style="font-family:monospace"><b>'+sg(d4,5)+'</b></td><td style="font-family:monospace;color:'+(Math.abs(d4-w)>s4*0.3?'#c0392b':'#555')+'">'+sg(d4-w,5)+'</td></tr></table>';
+  $('insp').innerHTML='<div style="font-size:14px;margin-bottom:4px">Weight <b>#'+(i+1)+'</b>, exact value <b style="font-family:monospace">'+sg(w,6)+'</b></div>'+t+'<div style="font-size:12.5px;color:#555;margin-top:6px">The scale is stored once and shared by all 16 weights: it is the biggest weight divided by 127 (8-bit) or by 7 (4-bit). Integers are stored as two\'s complement: the first bit says negative. 8-bit and 4-bit store <b>whole numbers</b>, not floating point, which is why the scale is needed.</div>';
+  var c='',n;for(n=0;n<16;n++)c+='<button class="chip'+(n===i?' pri':'')+'" data-i="'+n+'" style="font-family:var(--mono)">'+sg(W1[n],3)+'</button>';$('chips').innerHTML='<b style="min-width:92px">Pick a weight</b>'+c}
+function draw1(){var bits=+$('b1').value,L=Math.pow(2,bits-1)-1,r=qz(W1,bits),i,m=0,o='';
+  $('b1v').textContent=bits+' bits → integers −'+L+' to '+L+' ('+(2*L+1)+' levels)';
+  for(i=0;i<16;i++)m=Math.max(m,Math.abs(W1[i]));var M=m*1.1,Y=function(v){return 125-v/M*105},X=function(i){return 96+i*43},sc=r.sc[0];
+  if(2*L+1<=33){for(var k=-L;k<=L;k++){o+='<line x1="70" y1="'+Y(k*sc)+'" x2="780" y2="'+Y(k*sc)+'" stroke="#E35205" stroke-opacity="'+(k===0?.6:.3)+'" stroke-dasharray="'+(k===0?'':'4 3')+'"/><text x="64" y="'+(Y(k*sc)+3.5)+'" text-anchor="end" font-size="'+(L>7?8:9.5)+'" fill="#c4580f">'+sg(k*sc,3)+'</text>'}}
+  else{o+='<line x1="70" y1="125" x2="780" y2="125" stroke="#999"/><text x="64" y="'+(Y(M)+3)+'" text-anchor="end" font-size="9" fill="#888">'+sg(M,2)+'</text><text x="64" y="'+(Y(-M)+3)+'" text-anchor="end" font-size="9" fill="#888">'+sg(-M,2)+'</text><text x="776" y="14" text-anchor="end" font-size="11" fill="#888">'+(2*L+1)+' levels: too many lines to draw one by one</text>'}
+  for(i=0;i<16;i++){var cx=X(i);if(i===SELI)o+='<rect x="'+(cx-20)+'" y="4" width="40" height="234" rx="6" fill="#fdeee5"/>';o+='<line x1="'+cx+'" y1="125" x2="'+cx+'" y2="'+Y(W1[i])+'" stroke="#bbb" stroke-width="9"/><circle cx="'+cx+'" cy="'+Y(r.d[i])+'" r="6" fill="#E35205" stroke="#fff" stroke-width="1.5"/><text x="'+cx+'" y="246" text-anchor="middle" font-size="10" fill="#888">'+(i+1)+'</text>'}
+  o+='<text x="'+X(7.5)+'" y="236" text-anchor="middle" font-size="10" fill="#888"></text>';
+  for(i=0;i<16;i++)o+='<rect class="hit" data-i="'+i+'" x="'+(X(i)-21)+'" y="4" width="42" height="240" fill="transparent" style="cursor:pointer"/>';
+  $('l1').innerHTML=o;
+  var t='<table class="t" style="min-width:820px;font-family:monospace;font-size:12px"><tr><th style="font-family:sans-serif">weight #</th>',a=['original','integer stored','restored','error'],rows=['','','',''],mae=0,mx=0,used={};
+  for(i=0;i<16;i++){var er=r.d[i]-W1[i];mae+=Math.abs(er);mx=Math.max(mx,Math.abs(er));used[r.q[i]]=1;var bg=i===SELI?' background:#fdeee5;':'';t+='<th style="font-family:monospace;cursor:pointer;'+bg+'">'+(i+1)+'</th>';
+    rows[0]+='<td style="cursor:pointer;'+bg+'">'+sg(W1[i],3)+'</td>';rows[1]+='<td style="cursor:pointer;'+bg+'"><b>'+r.q[i]+'</b></td>';rows[2]+='<td style="cursor:pointer;'+bg+'">'+sg(r.d[i],3)+'</td>';rows[3]+='<td style="cursor:pointer;color:'+(Math.abs(er)>sc*0.3?'#c0392b':'#555')+';'+bg+'">'+sg(er,3)+'</td>'}
+  t+='</tr>';for(i=0;i<4;i++)t+='<tr><th style="font-family:sans-serif;white-space:nowrap">'+a[i]+'</th>'+rows[i]+'</tr>';t+='</table>';
+  $('t1').innerHTML=t;mae/=16;drawInsp();
+  $('r1').innerHTML='Average error per weight: <b>'+f(mae,4)+'</b> &nbsp; largest error: <b>'+f(mx,4)+'</b> &nbsp; distinct levels actually used: <b>'+Object.keys(used).length+'</b> of '+(2*L+1)}
+function pick(ev){var el=ev.target.closest&&ev.target.closest('[data-i]');if(!el)return;SELI=+el.getAttribute('data-i');draw1()}
+$('l1').addEventListener('click',pick);$('chips').addEventListener('click',pick);$('t1').addEventListener('click',function(ev){var c=ev.target.closest('td,th');if(!c||!c.parentNode)return;var idx=Array.prototype.indexOf.call(c.parentNode.children,c)-1;if(idx>=0&&idx<16){SELI=idx;draw1()}});
+$('b1').oninput=draw1;$('nw').onclick=function(){SEED++;newW();all()};
+/* ---- section 3 ---- */
+var XS=null;
+function inputs(){var r=rng(99),a=[],i,j;for(j=0;j<200;j++){var x=[];for(i=0;i<256;i++)x.push(gauss(r));a.push(x)}return a}
+function relErr(W,bits){var q=qz(W,bits).d,s2=0,e2=0,j,i;
+  for(j=0;j<XS.length;j++){var y=0,yq=0,x=XS[j];for(i=0;i<256;i++){y+=W[i]*x[i];yq+=q[i]*x[i]}s2+=y*y;e2+=(yq-y)*(yq-y)}return Math.sqrt(e2/s2)}
+function draw3(){if(!XS)XS=inputs();var W=mkW(256,SEED+1,0.3),b,o='',pts=[],i;
+  for(b=2;b<=8;b++)pts.push(relErr(W,b));
+  var X=function(b){return 70+(b-2)*80},lo=Math.log10(0.002),hi=0,Y=function(e){return 250-(Math.log10(Math.max(e,0.002))-lo)/(hi-lo)*230};
+  [0.01,0.1,1].forEach(function(t){var y=Y(t);o+='<line x1="60" y1="'+y+'" x2="560" y2="'+y+'" stroke="#eee"/><text x="54" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#888">'+(t*100)+'%</text>'});
+  for(b=2;b<=8;b++)o+='<text x="'+X(b)+'" y="272" text-anchor="middle" font-size="11" fill="#555">'+b+'</text>';
+  o+='<text x="310" y="292" text-anchor="middle" font-size="11" fill="#555">bits per weight</text><text x="8" y="12" font-size="10" fill="#888">output error</text>';
+  var d='';for(i=0;i<7;i++)d+=(i?'L':'M')+X(i+2)+' '+Y(pts[i])+' ';
+  o+='<path d="'+d+'" fill="none" stroke="#E35205" stroke-width="2.5"/>';
+  for(i=0;i<7;i++)o+='<circle cx="'+X(i+2)+'" cy="'+Y(pts[i])+'" r="3.5" fill="#E35205"/><text x="'+(X(i+2)+6)+'" y="'+(Y(pts[i])-8)+'" font-size="10.5" font-weight="700" fill="#E35205">'+f(pts[i]*100,pts[i]<0.1?2:1)+'%</text>';
+  $('c3').innerHTML=o;
+  $('r3').innerHTML='Output error: <b>'+f(pts[6]*100,2)+'%</b> at 8 bits, <b>'+f(pts[2]*100,1)+'%</b> at 4 bits, <b>'+f(pts[0]*100,0)+'%</b> at 2 bits.'}
+/* ---- section 4 ---- */
+function draw4(){var P=+$('ms').value,gs=+$('gz').value,sc=420/150,F=[['FP16 (16-bit)',16,0],['INT8',8,16/gs],['INT4',4,16/gs]],t='<table class="t"><tr><th>Format</th><th>Effective bits</th><th>Weight memory</th><th>Fits on</th></tr>';
+  F.forEach(function(r){var eb=r[1]+r[2],g=P*eb/8,fits=[];if(g<=24)fits.push('24 GB GPU');if(g<=80)fits.push('80 GB GPU');
+    t+='<tr><td><b>'+r[0]+'</b></td><td style="font-family:monospace">'+f(eb,2)+'</td><td style="white-space:nowrap"><span class="wbar" style="width:'+Math.max(3,g*sc)+'px;background:'+(r[1]===16?'#8fb0e6':'#E35205')+'"></span> <b>'+(g>=100?f(g,0):g>=10?f(g,1):f(g,2))+' GB</b></td><td>'+(fits.length?'✓ '+fits.join(', '):'<span style="color:#c0392b">neither</span>')+'</td></tr>'});
+  t+='</table>';var g16=P*16/8,g4=P*(4+16/gs)/8;
+  t+='<div class="res">'+P+'B parameters: FP16 '+f(g16,1)+' GB → INT4 '+f(g4,1)+' GB, about <span style="color:#E35205">'+f(g16/g4,1)+'× smaller</span> (not exactly 4×, because of the scales).</div>';
+  $('mem').innerHTML=t}
+$('ms').onchange=draw4;$('gz').onchange=draw4;
+/* ---- words section ---- */
+var WORDS=[['cat',.50,.58],['dog',.64,.46],['lion',.30,.80],['tiger',.44,.90],['wolf',.76,.62],['fox',.60,.72],['mouse',.78,.86],['rabbit',.90,.72],['horse',.20,.38],['cow',.36,.22],['pig',.54,.30],['sheep',.14,.60]];
+var WL=[[0.9,0.35],[-0.3,0.8]],WY=[0.52,0.62];
+function nearest(p){var b=0,bd=1e9,i;for(i=0;i<WORDS.length;i++){var d=Math.hypot(WORDS[i][1]-p[0],WORDS[i][2]-p[1]);if(d<bd){bd=d;b=i}}return b}
+function wOut(y,bits){var det=WL[0][0]*WL[1][1]-WL[0][1]*WL[1][0],x=[(WL[1][1]*y[0]-WL[0][1]*y[1])/det,(-WL[1][0]*y[0]+WL[0][0]*y[1])/det],
+  q=qz([WL[0][0],WL[0][1],WL[1][0],WL[1][1]],bits).d;return {x:x,q:q,yq:[q[0]*x[0]+q[1]*x[1],q[2]*x[0]+q[3]*x[1]]}}
+function drawW(){var bits=+$('bw').value,y=WY,r=wOut(y,bits),i0=nearest(y),i1=nearest(r.yq),flip=i0!==i1,o='',S=function(v){return 40+v*380},SY=function(v){return 420-v*380};$('bwv').textContent=bits+' bits';
+  o+='<rect x="2" y="2" width="456" height="456" fill="#fafafa" stroke="#ddd"/>';for(var g=0;g<=10;g++){var gv=g/10;o+='<line x1="'+S(gv)+'" y1="'+SY(0)+'" x2="'+S(gv)+'" y2="'+SY(1)+'" stroke="'+(g%5===0?'#d0d0d0':'#e8e8e8')+'"/><line x1="'+S(0)+'" y1="'+SY(gv)+'" x2="'+S(1)+'" y2="'+SY(gv)+'" stroke="'+(g%5===0?'#d0d0d0':'#e8e8e8')+'"/>';if(g%2===0)o+='<text x="'+S(gv)+'" y="438" text-anchor="middle" font-size="10" fill="#888">'+gv.toFixed(1)+'</text><text x="34" y="'+(SY(gv)+3)+'" text-anchor="end" font-size="10" fill="#888">'+gv.toFixed(1)+'</text>'}o+='<text x="230" y="454" text-anchor="middle" font-size="10" fill="#888">dimension 1</text><text x="10" y="230" font-size="10" fill="#888" transform="rotate(-90 10 230)" text-anchor="middle">dimension 2</text>';
+  WORDS.forEach(function(w,i){var hit0=i===i0,hit1=i===i1;o+='<circle cx="'+S(w[1])+'" cy="'+SY(w[2])+'" r="'+(hit0||hit1?8:5)+'" fill="'+(hit0||hit1?'#fff':'#bbb')+'" stroke="'+(hit1&&flip?'#E35205':hit0?'#1f5fbf':'#999')+'" stroke-width="'+(hit0||hit1?2.5:1)+'"/><text x="'+(S(w[1])+11)+'" y="'+(SY(w[2])+4)+'" stroke="#fafafa" stroke-width="3" paint-order="stroke" font-size="12" '+(hit0||hit1?'font-weight="700" fill="#111"':'fill="#666"')+'>'+w[0]+'</text>'});
+  o+='<line x1="'+S(y[0])+'" y1="'+SY(y[1])+'" x2="'+S(r.yq[0])+'" y2="'+SY(r.yq[1])+'" stroke="#888" stroke-dasharray="3 3"/><circle cx="'+S(r.yq[0])+'" cy="'+SY(r.yq[1])+'" r="7" fill="#E35205" stroke="#fff" stroke-width="2"/><circle id="wd" cx="'+S(y[0])+'" cy="'+SY(y[1])+'" r="9" fill="#1f5fbf" stroke="#fff" stroke-width="2.5" style="cursor:grab"/>';
+  $('wm').innerHTML=o;
+  var sh=Math.hypot(r.yq[0]-y[0],r.yq[1]-y[1]);
+  $('wt').innerHTML='Exact output → nearest word: <b style="color:#1f5fbf">'+WORDS[i0][0]+'</b><br>With '+bits+'-bit weights the output moves by <b>'+f(sh,3)+'</b> → nearest word: <b style="color:#E35205">'+WORDS[i1][0]+'</b><br><span style="font-weight:700;color:'+(flip?'#c0392b':'#2e7d32')+'">'+(flip?'⚠ The word flips: "'+WORDS[i0][0]+'" becomes "'+WORDS[i1][0]+'".':'✓ Same word. The error was too small to cross a border.')+'</span>';
+  var Wq=r.q,t='<table class="t" style="font-family:monospace;font-size:12px"><tr><th style="font-family:sans-serif">layer weights W</th><th>16-bit</th><th>'+bits+'-bit</th></tr>';
+  [['W11',WL[0][0],Wq[0]],['W12',WL[0][1],Wq[1]],['W21',WL[1][0],Wq[2]],['W22',WL[1][1],Wq[3]]].forEach(function(z){t+='<tr><td>'+z[0]+'</td><td>'+f(z[1],3)+'</td><td><b>'+f(z[2],3)+'</b> <span style="color:#888">('+sg(z[2]-z[1],3)+')</span></td></tr>'});
+  $('wmat').innerHTML=t+'</table><div style="font-size:12px;color:#666;margin-top:4px">output = W × input. The input is whatever gives the exact output you dragged to.</div>';
+  drawFlip(bits)}
+var FLIP=null;
+function flipRates(){if(FLIP)return FLIP;var r=rng(5),pts=[],i,b;for(i=0;i<400;i++)pts.push([.1+r()*.8,.1+r()*.8]);FLIP=[];
+  for(b=2;b<=8;b++){var c=0;pts.forEach(function(p){if(nearest(p)!==nearest(wOut(p,b).yq))c++});FLIP.push(c/400*100)}return FLIP}
+function drawFlip(cur){var R=flipRates(),mx=Math.max(10,Math.ceil(Math.max.apply(null,R)/10)*10),o='',Y=function(v){return 190-v/mx*165},i;
+  for(var g=0;g<=mx;g+=10)o+='<line x1="56" y1="'+Y(g)+'" x2="600" y2="'+Y(g)+'" stroke="'+(g===0?'#999':'#e4e4e4')+'"/><text x="50" y="'+(Y(g)+4)+'" text-anchor="end" font-size="10" fill="#888">'+g+'%</text>';
+  for(i=0;i<7;i++){var b=i+2,x=80+i*78,h=R[i]/mx*165;o+='<rect x="'+x+'" y="'+(190-h)+'" width="46" height="'+h+'" rx="3" fill="'+(b===cur?'#E35205':'#f1b595')+'"/><text x="'+(x+23)+'" y="'+(190-h-5)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#333">'+f(R[i],1)+'%</text><text x="'+(x+23)+'" y="208" text-anchor="middle" font-size="11" fill="#555">'+b+' bits</text>'}
+  o+='<text x="8" y="12" font-size="10" fill="#888">points whose word flips</text>';$('fl').innerHTML=o}
+function wpt(ev){var svg=$('wm'),r=svg.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*460,y=(ev.clientY-r.top)/r.height*460;WY=[Math.max(0,Math.min(1,(x-40)/380)),Math.max(0,Math.min(1,(420-y)/380))];drawW()}
+var DRAG=false;$('wm').addEventListener('pointerdown',function(e){DRAG=true;try{this.setPointerCapture(e.pointerId)}catch(_){}wpt(e)});
+$('wm').addEventListener('pointermove',function(e){if(DRAG)wpt(e)});$('wm').addEventListener('pointerup',function(){DRAG=false});$('wm').addEventListener('pointercancel',function(){DRAG=false});
+$('bw').oninput=drawW;
+$('rw').onclick=function(){var bits=+$('bw').value,r=rng(Math.floor(Math.random()*1e6)),best=null,bd=1e9,i;
+  for(i=0;i<300;i++){var p=[.15+r()*.7,.15+r()*.7],srt=WORDS.map(function(w){return Math.hypot(w[1]-p[0],w[2]-p[1])}).sort(function(a,b){return a-b}),gap=srt[1]-srt[0];if(gap<bd){bd=gap;best=p}}
+  WY=best;drawW()};
+function all(){draw1();drawW();draw3();draw4()}
+newW();all();
+</script>
+</body>
+</html>

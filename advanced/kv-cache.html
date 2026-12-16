@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KV Cache &amp; GQA</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+<style>
+  :root{--bg:#fff;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--blue:#1f5fbf;--tint:#fdeee5;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 20px 28px}
+  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
+  .sub{color:var(--dim);font-size:14px;line-height:1.6;max-width:900px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .card h2{margin:0 0 6px;font-size:17px} .card h2 i{font-style:normal;color:var(--signal);margin-right:6px}
+  .card p{margin:6px 0 10px;font-size:14px;line-height:1.6;color:#333}
+  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:9px 12px;font-size:13.5px;line-height:1.6;margin:10px 0 2px}
+  .sl{display:flex;gap:10px;align-items:center;font-size:13px;flex-wrap:wrap;margin:8px 0}
+  .sl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);min-width:118px}
+  .sl input[type=range]{width:220px;accent-color:#E35205}
+  .sl .v{font-family:var(--mono);font-weight:700;min-width:40px}
+  table.t{border-collapse:collapse;width:100%;font-size:13.5px}
+  table.t th,table.t td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+  table.t th{font:600 12px var(--sans);color:var(--dim)}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+  svg text{font-family:var(--mono)}
+  code{background:#f1f1f1;border-radius:4px;padding:0 4px;font-size:12.5px}
+  .res{font:700 15px var(--sans);margin:8px 0}
+  button{font:600 13px var(--sans);border:1px solid #bbb;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}
+  button.pri{background:var(--signal);border-color:var(--signal);color:#fff}
+  button:hover{filter:brightness(.95)}
+  .tok{display:inline-block;border:1px solid #bbb;border-radius:6px;padding:4px 9px;margin:2px;font:13px var(--mono);background:#fff}
+  .tok.in{background:#eef3fb;border-color:#8fb0e6} .tok.tg{background:var(--tint);border-color:var(--signal);font-weight:700}
+  .tok.off{opacity:.3}
+  .row{margin:6px 0;font-size:13px} .row b{display:inline-block;min-width:72px;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .bar{display:flex;align-items:center;gap:8px;font:13px var(--mono);margin:3px 0}
+  .bar .n{min-width:64px} .bar .b{height:16px;background:#cfd8e6;border-radius:3px} .bar.ok .b{background:var(--signal)}
+  .gen{font:14px/1.7 var(--mono);background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:8px 10px;min-height:44px;white-space:pre-wrap;word-break:break-all}
+  input[type=text]{font:14px var(--mono);padding:5px 8px;border:1px solid #bbb;border-radius:6px;width:240px}
+  select{font:13px var(--sans);padding:4px 6px}
+  .cn{display:flex;gap:12px;flex-wrap:wrap}.cn>div{flex:1;min-width:210px;border:1.5px solid #E35205;background:#fdeee5;border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.5}.cn b.h{display:block;color:#E35205;font-size:15px;margin-bottom:2px}
+  .sw{display:inline-block;width:13px;height:13px;border-radius:3px;vertical-align:-2px;margin:0 4px 0 10px}
+  .legend{font-size:12.5px;color:#555;margin:6px 0}
+  .seg{display:inline-flex;gap:0}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+  .wbar{display:inline-block;height:12px;border-radius:3px;background:#E35205;vertical-align:middle}
+  .big{font-size:22px;font-weight:800;color:var(--signal)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>KV Cache <span>&amp; GQA</span></h1>
+  <div class="sub">A language model writes one token at a time, and every new token must look back at all the earlier ones. Doing that naively repeats a lot of work. The <b>KV cache</b> removes the repetition, but it uses a lot of memory, and <b>GQA</b> is one way to shrink it. This page shows both, step by step.</div>
+
+  <div class="card" id="s0"><h2><i>0</i>The short answer</h2>
+    <div class="cn">
+      <div><b class="h">KV cache</b>Keep the <b>K</b> and <b>V</b> vectors of every token that has already been processed, so the next step only computes them for the <b>one new token</b>.</div>
+      <div><b class="h">The price</b>The cache grows with <b>context length × batch size × model depth</b>. For long contexts it can be as large as the model weights.</div>
+      <div><b class="h">GQA</b>Let several query heads <b>share</b> one K/V head. The cache shrinks by the sharing factor, with a small quality cost.</div>
+    </div>
+    <div class="note">You should already know Q, K and V from <a href="../transformer/qkv-101.html">Q·K·V 101</a> and <a href="../transformer/qkv.html">Self-Attention</a>. Only the <b>K and V</b> of old tokens are cached; the query Q is needed for the newest token only, so there is nothing to cache for it.</div>
+  </div>
+
+  <div class="card" id="s1"><h2><i>1</i>Without a cache, every step starts over</h2>
+    <p>The prompt is <b>"The cat sat on"</b> (4 tokens) and the model then writes 8 more tokens. Each row is one step; each square is "compute K and V for this token at this step". Press <b>Next step</b>: each square needs time to calculate (a <b>spinning</b> circle means "wait"), while a <b>snowflake</b> means the value is frozen in the cache and costs nothing.</p>
+    <div class="sl"><button class="pri" id="n1">Next step</button><button id="p1">Play</button><button id="e1">Jump to end</button><button id="r1">Reset</button><span style="font-size:12px;color:#666;margin-left:6px">Speed</span><select id="sp1"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select><span id="st1" style="font-size:13px;color:#555"></span></div>
+    <div class="legend"><span class="sw" style="background:#E35205"></span>calculated (done)<span class="sw" style="background:#fde3d3;border:1px solid #E35205"></span>spinning = being calculated now, others wait in line<span class="sw" style="background:#cfe0f7;border:1px solid #8fb0e6"></span>❄ frozen: read from the cache, no work</div>
+    <div class="two">
+      <div style="overflow-x:auto"><div style="font-size:13px;font-weight:700;margin-bottom:2px">No cache</div><svg id="g0" viewBox="0 0 480 242" width="100%" style="min-width:440px"></svg><div class="res" id="c0"></div><div id="s0t" style="font-size:13px;color:#555;min-height:20px"></div></div>
+      <div style="overflow-x:auto"><div style="font-size:13px;font-weight:700;margin-bottom:2px">With KV cache</div><svg id="g1" viewBox="0 0 480 242" width="100%" style="min-width:440px"></svg><div class="res" id="c1"></div><div id="s1t" style="font-size:13px;color:#555;min-height:20px"></div></div>
+    </div>
+    <div class="res" id="gain" style="color:#E35205"></div>
+    <div class="note">Both versions produce <b>exactly the same text</b>: the cache is only a shortcut, never an approximation. Without it the work grows like 1 + 2 + 3 + … (quadratically) as the text gets longer; with it, each step costs the same.</div>
+  </div>
+
+  <div class="card" id="s2"><h2><i>2</i>One step in detail: what the cache holds</h2>
+    <p>Generation is part-way through. Choose how many tokens are already in the cache. The <b>new token</b> makes a query <code>q</code> and a new pair <code>k, v</code> (computed now). It then scores <code>q · k</code> against <b>every</b> key, the cached ones and its own, applies softmax and mixes the values.</p>
+    <div class="sl"><b>Tokens in cache</b><input type="range" id="nc" min="2" max="8" value="5"><span class="v" id="ncv"></span></div>
+    <div id="det" style="overflow-x:auto"></div>
+    <div class="note">The vectors here have only 2 numbers and were chosen by hand for illustration; real models use vectors with 64 to 128 numbers per head. The point is <b>which things are reused</b>: the cached rows are copied, not recomputed. After this step, <code>k</code> and <code>v</code> of the new token are appended and the cache is one row longer.</div>
+  </div>
+
+  <div class="card" id="s3"><h2><i>3</i>How big is the cache?</h2>
+    <p>For every token, every layer stores one K vector and one V vector per KV head:</p>
+    <p style="text-align:center"><code style="white-space:normal;word-break:break-word">cache bytes = 2 (K and V) × layers × KV heads × head size × tokens × batch × bytes per number</code></p>
+    <div class="sl"><b>Model</b><select id="md"><option value="0">7B-like (32 layers, 32 heads)</option><option value="1">13B-like (40 layers, 40 heads)</option><option value="2">70B-like (80 layers, 64 heads)</option></select></div>
+    <div class="sl"><b>Context length</b><input type="range" id="cx" min="0" max="5" value="2"><span class="v" id="cxv" style="min-width:70px"></span></div>
+    <div class="sl"><b>Batch size</b><input type="range" id="bs" min="1" max="32" value="1"><span class="v" id="bsv"></span></div>
+    <div class="sl"><b>Number format</b><select id="dt"><option value="2">FP16 (2 bytes)</option><option value="1">FP8 / INT8 (1 byte)</option></select></div>
+    <div id="mem" style="margin-top:8px;overflow-x:auto"></div>
+    <div class="note">These models are <b>simplified stand-ins</b> that assume plain multi-head attention (every head has its own K and V), 128 numbers per head and FP16 weights. Real models differ in details, and many large ones already use GQA, the next section. The weights line is just parameters × 2 bytes, so the bars compare sizes rather than predict an exact GPU memory use. Compare this with <a href="../hardware/gpu.html">GPU Inference Flow</a>, where the KV cache also takes VRAM.</div>
+  </div>
+
+  <div class="card" id="s4"><h2><i>4</i>GQA: share K and V between query heads</h2>
+    <p>In standard multi-head attention (<b>MHA</b>) each query head has its own K/V head. <b>GQA</b> (grouped-query attention) makes groups of query heads share one K/V head. <b>MQA</b> (multi-query attention) is the extreme: all query heads share a single K/V head. The diagram has 8 query heads for illustration.</p>
+    <div class="sl"><b>KV heads</b><span class="seg"><button id="k8">8 · MHA</button><button id="k4">4 · GQA</button><button id="k2">2 · GQA</button><button id="k1">1 · MQA</button></span></div>
+    <div style="overflow-x:auto"><svg id="gq" viewBox="0 0 640 196" width="100%" style="min-width:560px;max-width:760px"></svg></div>
+    <div class="res" id="gqt"></div>
+    <p style="margin-top:10px">What this does to the three stand-in models above, at the context length and batch size chosen in section 3 (FP16 or FP8 as chosen):</p>
+    <div id="gqtab" style="overflow-x:auto"></div>
+    <div class="note"><b>Why decoding gets faster, not only smaller:</b> at every new token the GPU must read the whole cache from memory, and for long contexts that reading, not the arithmetic, is the bottleneck. Fewer KV heads means fewer bytes to read. <b>The cost:</b> K and V now have less capacity, so quality can drop a little. MQA saves the most and loses the most; GQA with a handful of KV heads is the usual compromise. Published GQA models usually report quality close to full MHA, but exact numbers depend on the model.</div>
+  </div>
+
+  <div class="card" id="s5"><h2><i>5</i>What to remember</h2>
+    <table class="t">
+      <tr><td><b>KV cache</b></td><td>Trades memory for speed. Each step computes K and V once per token instead of once per token per step. Same output.</td></tr>
+      <tr><td><b>Why it matters</b></td><td>Long contexts and large batches make the cache a major user of GPU memory, sometimes comparable to the weights.</td></tr>
+      <tr><td><b>GQA / MQA</b></td><td>Fewer KV heads → smaller cache and faster decoding, with a small quality cost. Queries still have all their heads.</td></tr>
+      <tr><td><b>Next</b></td><td>Another way to save memory is to store numbers with fewer bits: see Quantization (coming next in this section).</td></tr>
+    </table>
+  </div>
+</div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+function f(x,d){return x.toFixed(d)}
+/* ---------- section 1 ---------- */
+var TOK=['The','cat','sat','on','the','mat','and','looked','at','the','bird','.'],P=4,G=8,ST=0,PG=[P,P],TM=null,PLAYING=false,NXT=null,BUSY=false;
+function work(c,s){var t=P,i;for(i=1;i<=s;i++)t+=c?1:(P+i);return t}
+function need(c,s){return s===0?P:(c?1:P+s)}
+function ct(){return 350/(+$('sp1').value)}
+function cellIdx(cache,s,j){return (cache&&s>0)?0:j}
+function grid(id,cache,pn){var cw=34,rh=22,x0=62,y0=34,o='',j,s;
+  for(j=0;j<TOK.length;j++){o+='<text x="'+(x0+j*cw+cw/2)+'" y="24" text-anchor="middle" font-size="9.5" '+(j<P?'font-weight="700" fill="#111"':'fill="#777"')+'>'+TOK[j]+'</text>'}
+  o+='<text x="'+x0+'" y="10" font-size="9.5" fill="#111" font-weight="700">prompt</text><text x="'+(x0+P*cw)+'" y="10" font-size="9.5" fill="#777">written by the model</text>';
+  for(s=0;s<=G;s++){var y=y0+s*rh;o+='<text x="'+(x0-6)+'" y="'+(y+14)+'" text-anchor="end" font-size="10" fill="'+(s<=ST?'#333':'#bbb')+'">'+(s?'step '+s:'prefill')+'</text>';
+    for(j=0;j<TOK.length;j++){var ex=j<P+s,x=x0+j*cw,rx=x+1,ry=y+1,rw=cw-2,rhh=rh-2,cx=x+cw/2,cy=y+rh/2;
+      if(s>ST||!ex){o+='<rect x="'+rx+'" y="'+ry+'" width="'+rw+'" height="'+rhh+'" rx="3" fill="'+(s>ST?'#f6f6f6':'none')+'" stroke="#eee"/>';continue}
+      var comp=!cache||s===0||j===P+s-1;
+      if(!comp){o+='<rect x="'+rx+'" y="'+ry+'" width="'+rw+'" height="'+rhh+'" rx="3" fill="#cfe0f7" stroke="#8fb0e6"/><text x="'+cx+'" y="'+(cy+4.5)+'" text-anchor="middle" font-size="13" fill="#3f78c9">&#10052;</text>';continue}
+      var k=cellIdx(cache,s,j),st=s<ST?'done':(k<PG[pn]?'done':(k===PG[pn]&&BUSY?'spin':'wait'));
+      if(st==='done')o+='<rect x="'+rx+'" y="'+ry+'" width="'+rw+'" height="'+rhh+'" rx="3" fill="#E35205" stroke="#E35205"/><text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">&#10003;</text>';
+      else if(st==='spin')o+='<rect x="'+rx+'" y="'+ry+'" width="'+rw+'" height="'+rhh+'" rx="3" fill="#fde3d3" stroke="#E35205"/><circle cx="'+cx+'" cy="'+cy+'" r="5.5" fill="none" stroke="#E35205" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="19 16"><animateTransform attributeName="transform" type="rotate" from="0 '+cx+' '+cy+'" to="360 '+cx+' '+cy+'" dur="'+(ct()/1000).toFixed(2)+'s" repeatCount="indefinite"/></circle>';
+      else o+='<rect x="'+rx+'" y="'+ry+'" width="'+rw+'" height="'+rhh+'" rx="3" fill="#fff" stroke="#E35205" stroke-dasharray="3 2" stroke-opacity=".6"/>'}}
+  $(id).innerHTML=o}
+function done(c,pn){var base=ST>=1?work(c,ST-1):0;return base+(ST===0?PG[pn]:Math.min(PG[pn],need(c,ST)))}
+function draw1(){grid('g0',false,0);grid('g1',true,1);var a=done(false,0),b=done(true,1);
+  $('c0').innerHTML='K/V computed so far: <span style="color:#E35205">'+a+'</span>';$('c1').innerHTML='K/V computed so far: <span style="color:#1f5fbf">'+b+'</span>';
+  [[0,false,'s0t'],[1,true,'s1t']].forEach(function(r){var pn=r[0],n=need(r[1],ST),el=$(r[2]);
+    if(BUSY&&PG[pn]<n){var j=r[1]&&ST>0?P+ST-1:PG[pn];el.innerHTML='<span style="color:#E35205">&#9203; calculating "'+TOK[j]+'" ('+(PG[pn]+1)+' of '+n+')… wait</span>'}
+    else if(BUSY){el.innerHTML='<span style="color:#2e7d32">&#10003; finished this step; the other side is still waiting for its turn</span>'}
+    else el.innerHTML=ST===0?'':'<span style="color:#2e7d32">&#10003; step '+ST+' done: '+n+' square'+(n>1?'s':'')+' calculated'+(r[1]?', the rest read from the cache':'')+'</span>'});
+  $('gain').textContent=ST===0?'Both versions start by processing the 4-token prompt: the same work.':(BUSY?'Each square takes the same time, so the left side makes you wait '+need(false,ST)+'× in this step and the right side 1×.':'After '+ST+' generated token'+(ST>1?'s':'')+', the cache does '+f(a/b,1)+'× less K/V work ('+b+' vs '+a+').');
+  $('st1').textContent='Step '+ST+' of '+G;$('n1').disabled=BUSY||ST>=G;$('e1').disabled=false}
+function haltAnim(){if(TM){clearInterval(TM);TM=null}if(NXT){clearTimeout(NXT);NXT=null}BUSY=false}
+function stop1(){PLAYING=false;$('p1').textContent='Play'}
+function startStep(){if(ST>=G){PLAYING=false;stopBtn();return}ST++;PG=[0,0];BUSY=true;draw1();
+  TM=setInterval(function(){var n0=need(false,ST),n1=need(true,ST);if(PG[0]<n0)PG[0]++;if(PG[1]<n1)PG[1]++;
+    if(PG[0]>=n0&&PG[1]>=n1){haltAnim();draw1();if(PLAYING)NXT=setTimeout(function(){NXT=null;startStep()},600);else stopBtn()}else draw1()},ct())}
+function stopBtn(){if(!PLAYING)$('p1').textContent='Play';draw1()}
+$('n1').onclick=function(){if(!BUSY){PLAYING=false;startStep()}};
+$('e1').onclick=function(){haltAnim();stop1();ST=G;PG=[need(false,G),need(true,G)];draw1()};
+$('r1').onclick=function(){haltAnim();stop1();ST=0;PG=[P,P];draw1()};
+$('p1').onclick=function(){if(PLAYING){PLAYING=false;$('p1').textContent='Play';return}
+  if(ST>=G&&!BUSY){ST=0;PG=[P,P]}PLAYING=true;$('p1').textContent='Pause';if(!BUSY)startStep()};
+/* ---------- section 2 ---------- */
+var KT=['The','cat','sat','on','the','mat','and','looked','at'];
+var KK=[[0.9,0.2],[0.3,0.9],[-0.4,0.8],[0.6,-0.5],[0.8,0.3],[0.2,0.7],[-0.6,-0.2],[0.5,0.6],[0.7,-0.3]];
+var VV=[[1.0,0.0],[0.2,0.9],[-0.5,0.4],[0.3,-0.8],[0.9,0.5],[0.0,1.0],[-0.7,0.1],[0.6,0.7],[0.4,-0.6]];
+var QQ=[[0.6,0.5],[0.7,0.2],[0.3,0.8],[0.5,0.6],[0.8,0.1],[0.2,0.9],[0.6,0.4],[0.4,0.7],[0.9,0.3]];
+function sm(z){var m=Math.max.apply(null,z),e=z.map(function(v){return Math.exp(v-m)}),s=e.reduce(function(a,b){return a+b},0);return e.map(function(v){return v/s})}
+function v2(a){return '['+f(a[0],1)+', '+f(a[1],1)+']'}
+function draw2(){var N=+$('nc').value,q=QQ[N],sc=[],j,t='';$('ncv').textContent=N;
+  for(j=0;j<=N;j++)sc.push((q[0]*KK[j][0]+q[1]*KK[j][1])/Math.SQRT2);
+  var w=sm(sc),out=[0,0];for(j=0;j<=N;j++){out[0]+=w[j]*VV[j][0];out[1]+=w[j]*VV[j][1]}
+  t+='<div style="font-size:13.5px;margin-bottom:6px">New token: <b>"'+KT[N]+'"</b> &nbsp; query <code>q = '+v2(q)+'</code> <span style="color:#E35205;font-weight:700">(computed now, not cached)</span></div>';
+  t+='<table class="t"><tr><th>Token</th><th>Key k</th><th>Value v</th><th>Where it comes from</th><th>Score q·k/√2</th><th>Attention weight</th></tr>';
+  for(j=0;j<=N;j++){var nw=j===N;t+='<tr'+(nw?' style="background:#fdeee5"':'')+'><td><b>'+KT[j]+'</b></td><td style="font-family:monospace">'+v2(KK[j])+'</td><td style="font-family:monospace">'+v2(VV[j])+'</td><td>'+(nw?'<span style="color:#E35205;font-weight:700">computed now, then appended to the cache</span>':'<span style="color:#1f5fbf">read from the cache</span>')+'</td><td style="font-family:monospace">'+f(sc[j],2)+'</td><td><span class="wbar" style="width:'+Math.round(w[j]*120)+'px;background:'+(nw?'#E35205':'#6f9be0')+'"></span> <b>'+f(w[j]*100,0)+'%</b></td></tr>'}
+  t+='</table><div class="res">Output for "'+KT[N]+'" = Σ weight × v = '+v2(out)+'</div>';
+  t+='<div style="font-size:13px;color:#555">Cache before this step: '+N+' K/V pairs &nbsp;→&nbsp; after: '+(N+1)+'. Only 1 new pair was computed.</div>';
+  $('det').innerHTML=t}
+$('nc').oninput=draw2;
+/* ---------- section 3 ---------- */
+var MD=[{L:32,H:32,pb:7},{L:40,H:40,pb:13},{L:80,H:64,pb:70}],CX=[512,2048,4096,8192,32768,131072],HD=128;
+function cache(m,ctx,b,by,kv){return 2*m.L*kv*HD*ctx*b*by}
+function gb(x){return x/1e9}
+function fmt(g){return g>=100?f(g,0):g>=10?f(g,1):f(g,2)}
+function ctxl(n){return n>=1024?(n/1024)+'k':n}
+function draw3(){var m=MD[+$('md').value],ctx=CX[+$('cx').value],b=+$('bs').value,by=+$('dt').value;
+  $('cxv').textContent=ctxl(ctx)+' tokens';$('bsv').textContent=b;
+  var perTok=cache(m,1,1,by,m.H),kvg=gb(cache(m,ctx,b,by,m.H)),wg=gb(m.pb*1e9*2),tot=kvg+wg,mx=Math.max(kvg,wg,80),sc=380/mx;
+  var h='<table class="t"><tr><td style="width:150px">Per token</td><td><b>'+f(perTok/1024,0)+' KB</b> of cache for every token of every sequence</td></tr>';
+  h+='<tr><td>KV cache</td><td><span class="wbar" style="width:'+Math.max(2,kvg*sc)+'px"></span> <b class="big">'+fmt(kvg)+' GB</b></td></tr>';
+  h+='<tr><td>Model weights (FP16)</td><td><span class="wbar" style="width:'+(wg*sc)+'px;background:#8fb0e6"></span> <b>'+fmt(wg)+' GB</b></td></tr>';
+  h+='<tr><td>One 80 GB GPU</td><td><span class="wbar" style="width:'+(80*sc)+'px;background:#ddd"></span> <b>80 GB</b></td></tr></table>';
+  h+='<div class="res" style="color:'+(tot>80?'#c0392b':'#2e7d32')+'">Weights + cache = '+fmt(tot)+' GB → '+(tot>80?'does <u>not</u> fit on one 80 GB GPU':'fits on one 80 GB GPU')+(kvg>wg?' &nbsp;(the cache is bigger than the model)':'')+'</div>';
+  $('mem').innerHTML=h;draw4()}
+['md','cx','bs','dt'].forEach(function(i){$(i).oninput=draw3;$(i).onchange=draw3});
+/* ---------- section 4 ---------- */
+var KV=8;
+function draw4(){var o='',i,g=KV,per=8/g,bw=64,gap=14,x0=24;
+  o+='<text x="24" y="14" font-size="12" font-weight="700" fill="#333">Query heads (always 8)</text>';
+  for(i=0;i<8;i++){var x=x0+i*(bw+gap/1.4)*0+i*74;o+='<rect x="'+x+'" y="22" width="64" height="30" rx="6" fill="#fdeee5" stroke="#E35205"/><text x="'+(x+32)+'" y="42" text-anchor="middle" font-size="12" fill="#222">Q'+(i+1)+'</text>'}
+  o+='<text x="24" y="190" font-size="12" font-weight="700" fill="#333">K/V heads kept in the cache ('+g+')</text>';
+  for(i=0;i<g;i++){var gx=x0+i*per*74,gw=per*74-10,cx=gx+gw/2;
+    o+='<rect x="'+gx+'" y="118" width="'+gw+'" height="34" rx="6" fill="#cfe0f7" stroke="#6f9be0"/><text x="'+cx+'" y="139" text-anchor="middle" font-size="12" fill="#222">K'+(i+1)+' · V'+(i+1)+'</text>';
+    for(var j=0;j<per;j++){var qx=x0+(i*per+j)*74+32;o+='<line x1="'+qx+'" y1="52" x2="'+cx+'" y2="118" stroke="#E35205" stroke-opacity=".55" stroke-width="1.5"/>'}}
+  $('gq').innerHTML=o;
+  ['k8','k4','k2','k1'].forEach(function(id){var n=+id.slice(1);$(id).className=n===KV?'pri':''});
+  $('gqt').innerHTML=(KV===8?'MHA: every query head has its own K/V head.':KV===1?'MQA: all 8 query heads share a single K/V head.':'GQA: groups of '+(8/KV)+' query heads share one K/V head.')+' Cache size = <b>'+KV+'/8 = '+f(KV/8*100,1).replace('.0','')+'%</b> of MHA.';
+  var ctx=CX[+$('cx').value],b=+$('bs').value,by=+$('dt').value,t='<table class="t"><tr><th>Stand-in model</th><th>MHA (as section 3)</th><th>GQA, 8 KV heads</th><th>MQA, 1 KV head</th></tr>';
+  MD.forEach(function(m,i){t+='<tr><td><b>'+['7B-like','13B-like','70B-like'][i]+'</b> <span style="color:#888;font-size:12px">'+m.H+' query heads</span></td><td>'+fmt(gb(cache(m,ctx,b,by,m.H)))+' GB</td><td><b>'+fmt(gb(cache(m,ctx,b,by,8)))+' GB</b> <span style="color:#888;font-size:12px">('+f(8/m.H*100,0)+'%)</span></td><td><b>'+fmt(gb(cache(m,ctx,b,by,1)))+' GB</b> <span style="color:#888;font-size:12px">('+f(100/m.H,1)+'%)</span></td></tr>'});
+  t+='</table>';$('gqtab').innerHTML=t}
+[8,4,2,1].forEach(function(n){$('k'+n).onclick=function(){KV=n;draw4()}});
+draw1();draw2();draw3();
+</script>
+</body>
+</html>
