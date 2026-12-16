@@ -37,7 +37,9 @@
     'train/rlhf':['Language Models','RLHF'],
     'advanced/kv-cache':['Advanced','KV Cache & GQA'],
     'advanced/quantization':['Advanced','Quantization'],
-    'advanced/moe':['Advanced','Mixture of Experts']
+    'advanced/moe':['Advanced','Mixture of Experts'],
+    'advanced/vit':['Advanced','Vision Transformer (ViT)'],
+    'advanced/decision':['Advanced','Decision Model']
   };
   var m=location.pathname.match(/([^\/]+\/[^\/]+?)(?:\.html)?$/);
   var info=(m&&PAGES[m[1]])||['',document.title];

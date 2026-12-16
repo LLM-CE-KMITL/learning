@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vision Transformer (ViT)</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/viz.css">
+<script src="../assets/site.js"></script>
+<script src="../assets/viz.js"></script>
+
+</head>
+<body>
+<div class="wrap">
+  <h1>Vision Transformer: <span>an image is a sentence of patches</span></h1>
+  <div class="sub">Same transformer as for text, but the tokens are pieces of a picture. Play with a toy image: cut it, turn patches into tokens, and see how a question can join them.</div>
+
+  <div class="card" id="s0"><h2><i>0</i>The short answer</h2>
+    <div class="cn">
+      <div><b class="h">What</b>Cut the image into a grid of patches. Each patch becomes one token (a vector). Add a position and feed the sequence to a normal transformer.</div>
+      <div><b class="h">Why</b>No special image machinery (like convolutions) is needed. Attention lets any patch look at any other patch, even a far one, from the very first layer.</div>
+      <div><b class="h">Cost</b>Smaller patches = more tokens, and attention cost grows with tokens squared. Patch size is the main trade-off.</div>
+    </div>
+  </div>
+
+  <div class="card" id="s1"><h2><i>1</i>Cut the image into patches</h2>
+    <p>A toy 32 × 32 picture. Pick the patch size (it is used by the whole page); each square becomes one token. <b>Click a patch</b> to follow it.</p>
+    <div class="sl"><b>Patch size</b><span class="seg pseg"><button data-p="16">16 px</button><button data-p="8" class="pri">8 px</button><button data-p="4">4 px</button></span><span id="pn" style="font-size:13px;color:#555"></span></div>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:0 1 auto;min-width:0;max-width:100%"><svg id="im1"></svg></div>
+      <div style="flex:1 1 260px;font-size:14px;line-height:1.7" id="t1"></div>
+    </div>
+    <div class="note">Real example: the original ViT paper (<i>An Image is Worth 16x16 Words</i>) cuts a 224 × 224 image into 16 × 16 patches: 14 × 14 = <b>196 patches</b>, plus one extra [CLS] token = 197 tokens.</div>
+  </div>
+
+  <div class="card" id="s2"><h2><i>2</i>Patches become the transformer's input tokens</h2>
+    <p>For the patch selected above: flatten its pixels, multiply by a weight matrix <b>W</b> (a "linear projection") and add a <b>position</b> vector so the model knows <i>where</i> the patch came from. (Toy: grayscale and a 6-number token; a real ViT uses 3 colour channels and e.g. 768 numbers. W and positions are learned in training, here they are random.)</p>
+    <div id="pt" style="overflow-x:auto"></div>
+    <p style="margin-top:12px">Do this for <b>every</b> patch, put the tokens in a row in reading order and add a special <code>[CLS]</code> token in front. The whole row enters the transformer <b>at once</b>. Press play:</p>
+    <div class="sl"><button id="sqp" class="pri">▶ Play: build the input</button></div>
+    <div style="overflow-x:auto"><svg id="sq1" viewBox="0 0 900 300" width="100%" style="min-width:820px;max-width:900px"></svg></div>
+    <div id="sqt" style="font-size:14px;line-height:1.7"></div>
+    <div class="note"><code>[CLS]</code> has no patch of its own: after the encoder it has gathered information from all patches and a small classifier reads it ("cat", "dog"…). ViT-Base/16 has 12 encoder layers, 768 numbers per token and 12 heads; each layer is the attention + feed-forward block of <a href="../transformer/qkv-layer.html">Q·K·V inside a layer</a> (its feed-forward could even be experts, see <a href="moe.html">Mixture of Experts</a>). With 4 px patches the row shows the first 14 tokens, then …, then the last.</div>
+  </div>
+
+  <div class="card" id="s3"><h2><i>3</i>Patches look at each other (attention)</h2>
+    <p>Click a patch to make it the <b>query</b>; orange shows how much it attends to every other patch. <b>Toy rule:</b> patches with a similar colour attend to each other more (optionally nearby ones too). A trained ViT learns its own patterns; what is real is that <b>any patch can reach any patch</b> in one step, which a convolution cannot do. Uses the patch size chosen in section 1.</p>
+    <div class="sl"><b>Sharpness</b><input type="range" id="sh" min="0" max="100" value="40"><span class="v" id="shv" style="min-width:50px"></span><label style="font-size:13px"><input type="checkbox" id="nb"> nearby bonus</label></div>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:0 1 auto;min-width:0;max-width:100%"><svg id="im3"></svg></div>
+      <div style="flex:1 1 260px;font-size:14px;line-height:1.7" id="t3"></div>
+    </div>
+  </div>
+
+  <div class="card" id="s4"><h2><i>4</i>Why patch size matters: cost</h2>
+    <p>Every token is compared with every other token: an <b>N × N</b> table per head. For a 224 × 224 image:</p>
+    <div id="cst"></div>
+    <div class="note">Halving the patch size gives <b>4× more tokens</b> and <b>16× more attention entries</b> (one head, one layer, [CLS] ignored).</div>
+  </div>
+
+  <div class="card" id="vq"><h2><i>5</i>What if there is a question? (vision-language models)</h2>
+    <p>A vision-language model puts the <b>image tokens and the question tokens in one sequence</b>: patches go through a ViT (plus a small projection to the size of word vectors), the question is split into word tokens, and the language model reads it all as one list and writes the answer token by token. In this common layout the image comes first (order and marker tokens differ between models).</p>
+    <div class="sl"><b>Question</b><select id="vqs"><option value="0">What colour is the house?</option><option value="1">Is the sun shining?</option><option value="2">What is next to the house?</option></select><button id="vqp" class="pri">▶ Play: build the sequence</button></div>
+    <div style="overflow-x:auto"><svg id="vq1" viewBox="0 0 1060 320" width="100%" style="min-width:900px;max-width:1060px"></svg></div>
+    <div id="vqt" style="font-size:14px;line-height:1.7"></div>
+    <div class="note"><b>Click a question word</b> to see which patches it looks at. Toy: house, sun, tree, sky are matched to patches by colour, and the answer is a fixed example; in a real model this attention is learned.</div>
+  </div>
+</div>
+<script>
+/* ---- toy image 32x32 ---- */
+var IMG=(function(){var a=[],x,y;for(y=0;y<32;y++){var row=[];for(x=0;x<32;x++){var c=[135-y,190-y,235];
+  if(y>=25)c=[96,170,90];
+  if(Math.hypot(x+.5-24,y+.5-7)<=4)c=[250,205,60];
+  if(x>=24&&x<=25&&y>=18&&y<25)c=[110,70,45];
+  if(Math.hypot(x+.5-24.5,y+.5-14.5)<=4.2)c=[45,130,60];
+  if(x>=6&&x<16&&y>=15&&y<25)c=[200,70,60];
+  if(y>=9&&y<=14&&Math.abs(x+.5-11)<=(y-8)*1.15)c=[120,70,50];
+  if(x>=10&&x<=11&&y>=20&&y<25)c=[90,50,40];
+  if(x>=7&&x<=8&&y>=17&&y<=18)c=[250,230,160];
+  row.push(c)}a.push(row)}return a})();
+var P=8,SELP=27,SELQ=27,GAPS={16:12,8:7,4:3};
+function geom(ps,p){var n=32/p,g=GAPS[p]*ps/9,sz=32*ps+(n-1)*g;return {n:n,g:g,sz:sz,px:function(i){return Math.floor(i/n)},ox:function(c){return c*(p*ps+g)}}}
+function drawImg(svgId,ps,sel,weights){var G=geom(ps,P),n=G.n,o='',r,c,y,x;
+  for(r=0;r<n;r++)for(c=0;c<n;c++){var ox=G.ox(c),oy=G.ox(r);
+    for(y=0;y<P;y++)for(x=0;x<P;x++){var px=IMG[r*P+y][c*P+x];o+='<rect x="'+(ox+x*ps)+'" y="'+(oy+y*ps)+'" width="'+ps+'" height="'+ps+'" fill="rgb('+px[0]+','+px[1]+','+px[2]+')" shape-rendering="crispEdges"/>'}
+    var i=r*n+c,s=P*ps;
+    if(weights){var w=weights[i];o+='<rect x="'+ox+'" y="'+oy+'" width="'+s+'" height="'+s+'" fill="#E35205" fill-opacity="'+(0.05+0.85*w.rel)+'"/>';if(n<=4)o+='<text x="'+(ox+s/2)+'" y="'+(oy+s/2+4)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">'+Math.round(w.p*100)+'%</text>'}
+    o+='<rect class="pc" data-i="'+i+'" x="'+(ox-1)+'" y="'+(oy-1)+'" width="'+(s+2)+'" height="'+(s+2)+'" fill="transparent" stroke="'+(i===sel?(weights?'#1f5fbf':'#E35205'):'#fff')+'" stroke-width="'+(i===sel?3:0.5)+'" style="cursor:pointer"/>'}
+  var svg=$(svgId);svg.setAttribute('viewBox','0 0 '+G.sz+' '+G.sz);svg.removeAttribute('width');svg.removeAttribute('height');svg.style.width='min(100%,'+G.sz+'px)';svg.style.height='auto';svg.innerHTML=o}
+function patchPix(i){var n=32/P,r=Math.floor(i/n),c=i%n,out=[],y,x;for(y=0;y<P;y++)for(x=0;x<P;x++)out.push(IMG[r*P+y][c*P+x]);return out}
+function gray(px){return (0.3*px[0]+0.59*px[1]+0.11*px[2])/255}
+function patchMean(i){var a=patchPix(i),m=[0,0,0];a.forEach(function(p){m[0]+=p[0];m[1]+=p[1];m[2]+=p[2]});return m.map(function(v){return v/a.length/255})}
+/* ---- sections ---- */
+function draw1(){var n=32/P,N=n*n;if(SELP>=N)SELP=Math.floor(N/2)+Math.floor(n/2);drawImg('im1',9,SELP,null);
+  $('pn').textContent=n+' × '+n+' patches = '+N+' tokens';
+  var r=Math.floor(SELP/n),c=SELP%n;
+  $('t1').innerHTML='Patch size <b>'+P+' × '+P+'</b> pixels → <b>'+n+' × '+n+' = '+N+'</b> patches → a sequence of <b>'+N+' tokens</b> (plus [CLS]).<br>Selected: patch <b>#'+(SELP+1)+'</b> (row '+(r+1)+', column '+(c+1)+'), which holds <b>'+P+'×'+P+' = '+(P*P)+'</b> pixels.<br>The patches are read in order, left to right and top to bottom, like words in a sentence.'}
+function vecH(v,col){var o='<span style="display:inline-flex;gap:2px">';v.forEach(function(x){var a=Math.min(.85,.12+Math.abs(x)*.5);o+='<span style="display:inline-block;min-width:46px;text-align:center;padding:4px 0;border-radius:4px;font:12px var(--mono);background:'+(x>=0?'rgba(227,82,5,'+a+')':'rgba(31,95,191,'+a+')')+'">'+sn(x,2)+'</span>'});return o+'</span>'}
+function draw2(){clearInterval(FL.tm);var n=32/P,N=n*n,pix=patchPix(SELP).map(gray),d=6,r=rng(100+P),W=[],i,k,tok=[0,0,0,0,0,0],rp=rng(300+SELP),pos=[];
+  for(i=0;i<N*0+P*P;i++){var row=[];for(k=0;k<d;k++)row.push(gauss(r)*0.4);W.push(row)}
+  pix.forEach(function(g,i){for(k=0;k<d;k++)tok[k]+=(g-0.5)*W[i][k]});
+  for(k=0;k<d;k++)pos.push(gauss(rp)*0.5);
+  var fin=tok.map(function(v,k){return v+pos[k]});
+  $('pt').innerHTML='<div style="min-width:640px;line-height:2.1;font-size:13.5px">'
+   +'<div><b>1\u20132.</b> Patch #'+(SELP+1)+' ('+P+'\u00d7'+P+' pixels) is <b>flattened</b>: the pixels are read row by row into one list of <b>'+pix.length+'</b> numbers (grayscale 0\u20131). <button id="flp" class="pri" style="margin-left:6px">\u25b6 Play: flatten the pixels</button></div>'
+   +'<svg id="fl1" style="width:100%;max-width:640px;display:block"></svg>'
+   +'<div><b>3.</b> Multiply by W ('+pix.length+' × '+d+', learned): '+vecH(tok)+' <span style="color:#777">= token vector</span></div>'
+   +'<div><b>4.</b> Add the position vector of patch #'+(SELP+1)+': '+vecH(pos)+'</div>'
+   +'<div><b>5.</b> Result, the token the transformer receives: '+vecH(fin)+'</div>'
+   +'</div>';drawFlat(null)}
+/* ---- flatten animation ---- */
+var FL={tm:null,t0:0};
+function drawFlat(t){var n=P*P,c=Math.min(22,176/P),S=P*c,cw=(620-(P-1)*3)/n,y0=S+56,pix=patchPix(SELP),o='',i,
+  dt=(3400-500)/n,fly=500,xs=function(i){return 10+i*cw+Math.floor(i/P)*3};
+  o+='<text x="10" y="10" font-size="10" fill="#888">patch</text>';
+  for(i=0;i<n;i++){var gx=10+(i%P)*c,gy=16+Math.floor(i/P)*c,px=pix[i],g=Math.round(gray(px)*255),st=t==null?2:(t<i*dt?0:(t<i*dt+fly?1:2));
+    o+='<rect x="'+gx+'" y="'+gy+'" width="'+c+'" height="'+c+'" fill="rgb('+px[0]+','+px[1]+','+px[2]+')" stroke="#fff" stroke-width="'+(P>8?0.3:1)+'" opacity="'+(st===1?0.35:1)+'"/>';
+    var sx=xs(i)+cw/2;
+    if(st===2)o+='<rect x="'+xs(i)+'" y="'+y0+'" width="'+(cw+0.2)+'" height="24" fill="rgb('+g+','+g+','+g+')"/>';
+    else if(st===1){var u=(t-i*dt)/fly,e=u<.5?2*u*u:1-2*(1-u)*(1-u),fx=gx+c/2+(sx-gx-c/2)*e,fy=16+Math.floor(i/P)*c+c/2+(y0+12-16-Math.floor(i/P)*c-c/2)*e,sz=c+(Math.max(cw,3)-c)*e,r=Math.round(px[0]+(g-px[0])*e),gg=Math.round(px[1]+(g-px[1])*e),b=Math.round(px[2]+(g-px[2])*e);
+      o+='<rect x="'+(fx-sz/2)+'" y="'+(fy-sz/2)+'" width="'+sz+'" height="'+sz+'" fill="rgb('+r+','+gg+','+b+')" stroke="#E35205" stroke-width="1.5"/>'}}
+  o+='<rect x="9" y="'+(y0-1)+'" width="'+(620+2)+'" height="26" fill="none" stroke="#ccc"/>';
+  var done=t==null?n:Math.min(n,Math.max(0,Math.floor((t-fly)/dt)+1));
+  o+='<text x="'+(S+30)+'" y="34" font-size="12" fill="#444">Read row by row:</text><text x="'+(S+30)+'" y="50" font-size="12" fill="#444">row 1 left→right, then row 2, …</text><text x="'+(S+30)+'" y="74" font-size="12" font-weight="700" fill="#E35205">'+(t==null?'flat list: '+n+' numbers':done+' of '+n+' pixels flattened')+'</text>';
+  if(P<=8)for(i=0;i<P;i++)o+='<text x="'+(xs(i*P)+(P*cw)/2)+'" y="'+(y0+40)+'" text-anchor="middle" font-size="10" fill="#888">row '+(i+1)+'</text>';
+  var H=y0+(P<=8?50:34);var svg=$('fl1');if(!svg)return;svg.setAttribute('viewBox','0 0 640 '+H);svg.innerHTML=o}
+function playFlat(){clearInterval(FL.tm);var n=P*P,total=3400;FL.t0=Date.now();FL.tm=setInterval(function(){var t=Date.now()-FL.t0;if(t>=total){clearInterval(FL.tm);drawFlat(null);return}drawFlat(t)},33)}
+$('pt').addEventListener('click',function(e){if(e.target.id==='flp')playFlat()});
+function attn(){var n=32/P,N=n*n,F=[],i,j,s=+$('sh').value/10,nb=$('nb').checked;$('shv').textContent=f(s,1);
+  for(i=0;i<N;i++)F.push(patchMean(i));
+  var sc=[];for(j=0;j<N;j++){var d2=0,k;for(k=0;k<3;k++)d2+=(F[SELQ][k]-F[j][k])*(F[SELQ][k]-F[j][k]);var dr=(Math.floor(SELQ/n)-Math.floor(j/n))/n,dc=((SELQ%n)-(j%n))/n;sc.push(-s*3*d2-(nb?s*3*(dr*dr+dc*dc):0))}
+  var m=Math.max.apply(null,sc),e=sc.map(function(v){return Math.exp(v-m)}),t=e.reduce(function(a,b){return a+b},0),w=e.map(function(v){return {p:v/t}}),mx=Math.max.apply(null,w.map(function(x){return x.p}));w.forEach(function(x){x.rel=x.p/mx});return w}
+function draw3(){var n=32/P,N=n*n;if(SELQ>=N)SELQ=Math.floor(N/2)+Math.floor(n/2);var w=attn();drawImg('im3',8,SELQ,w);
+  var order=w.map(function(x,i){return [x.p,i]}).sort(function(a,b){return b[0]-a[0]}).slice(0,4),self=w[SELQ].p,far=0;
+  w.forEach(function(x,i){var dr=Math.abs(Math.floor(i/n)-Math.floor(SELQ/n)),dc=Math.abs(i%n-SELQ%n);if(Math.max(dr,dc)>=Math.ceil(n/2))far+=x.p});
+  $('t3').innerHTML='Query: patch <b>#'+(SELQ+1)+'</b> (blue outline). The weights over all '+N+' patches add up to 100%.<br>Most attended: '+order.map(function(o){return '#'+(o[1]+1)+' ('+f(o[0]*100,1)+'%)'}).join(', ')+'.<br>Itself: <b>'+f(self*100,1)+'%</b>. Patches in the far half of the image: <b>'+f(far*100,1)+'%</b>.<br><span style="color:#777;font-size:12.5px">Try the sky, the sun, the house, the tree. With sharpness 0 every patch gets the same share ('+f(100/N,1)+'%).</span>'}
+function draw4(){var rows=[[32,'32 px'],[16,'16 px'],[8,'8 px']],o='',mx=Math.pow(224/8,2);rows.forEach(function(r){var n=224/r[0],N=n*n,A=N*N;o+='<div class="bar" style="flex-wrap:wrap"><span class="n" style="min-width:100px">'+r[1]+' patches</span><span class="b" style="width:'+Math.max(3,A/(mx*mx)*Math.min(380,innerWidth-190))+'px;background:'+(r[0]===16?'#E35205':'#9db7e3')+'"></span><b>'+N+'</b> tokens → <b>'+A.toLocaleString('en-US')+'</b> attention entries '+(r[0]===16?'<span style="color:#E35205">(ViT-Base/16)</span>':'')+'</div>'});$('cst').innerHTML=o}
+/* ---- input sequence ---- */
+var SQ={k:99,fly:null,tm:null};
+function sqSlots(){var n=32/P,N=n*n,a=[{t:'cls'}],i;if(N<=16){for(i=0;i<N;i++)a.push({t:'p',id:i})}else{for(i=0;i<14;i++)a.push({t:'p',id:i});a.push({t:'dots'});a.push({t:'p',id:N-1})}return a}
+function sqThumb(id,x,y,sz,o){var c=id%(32/P),r=Math.floor(id/(32/P)),u=sz/P,yy,xx,out='';for(yy=0;yy<P;yy++)for(xx=0;xx<P;xx++){var px=IMG[r*P+yy][c*P+xx];out+='<rect x="'+(x+xx*u)+'" y="'+(y+yy*u)+'" width="'+(u+0.3)+'" height="'+(u+0.3)+'" fill="rgb('+px[0]+','+px[1]+','+px[2]+')" shape-rendering="crispEdges"'+(o?' opacity="'+o+'"':'')+'/>'}return out}
+function drawSQ(){var slots=sqSlots(),n=32/P,N=n*n,ps=4.5,G=geom(ps,P),o='',placed={},s,i,r,c;
+  for(s=0;s<slots.length&&s<SQ.k;s++)if(slots[s].t==='p')placed[slots[s].id]=1;
+  if(N>16&&SQ.k>=slots.length){for(i=0;i<N;i++)placed[i]=1}
+  o+='<text x="10" y="10" font-size="10" fill="#888">image (cut into patches)</text>';
+  for(r=0;r<n;r++)for(c=0;c<n;c++){var id=r*n+c;o+=sqThumb(id,10+G.ox(c),16+G.ox(r),P*ps,placed[id]?0.18:1)}
+  var done=SQ.k>=slots.length&&!SQ.fly,tx=560,ty=18;
+  o+='<rect x="'+tx+'" y="'+ty+'" width="330" height="108" rx="12" fill="'+(done?'#fdeee5':'#fafafa')+'" stroke="'+(done?'#E35205':'#ccc')+'" stroke-width="2"/><text x="'+(tx+165)+'" y="'+(ty+44)+'" text-anchor="middle" font-size="16" font-weight="700" fill="'+(done?'#111':'#aaa')+'">Transformer encoder</text><text x="'+(tx+165)+'" y="'+(ty+64)+'" text-anchor="middle" font-size="11" fill="#888">attention + feed-forward, × L layers</text><text x="'+(tx+165)+'" y="'+(ty+88)+'" text-anchor="middle" font-size="12" font-weight="700" fill="'+(done?'#E35205':'#bbb')+'">'+(done?(N+1)+' tokens go in together':'waiting for the input sequence\u2026')+'</text>';
+  var Y0=190,CW=48,GP=4;
+  for(s=0;s<slots.length;s++){var x=10+s*(CW+GP+0.6),sl=slots[s],cx=x+CW/2;
+    if(s>=SQ.k){o+='<rect x="'+x+'" y="'+Y0+'" width="'+CW+'" height="92" rx="6" fill="#fafafa" stroke="#e3e3e3" stroke-dasharray="3 3"/>';continue}
+    if(sl.t==='cls')o+='<rect x="'+x+'" y="'+Y0+'" width="'+CW+'" height="92" rx="6" fill="#fdeee5" stroke="#E35205" stroke-width="2"/><text x="'+cx+'" y="'+(Y0+36)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#E35205">[CLS]</text><text x="'+cx+'" y="'+(Y0+52)+'" text-anchor="middle" font-size="9" fill="#888">extra</text><text x="'+cx+'" y="'+(Y0+63)+'" text-anchor="middle" font-size="9" fill="#888">token</text><text x="'+cx+'" y="'+(Y0+84)+'" text-anchor="middle" font-size="9" fill="#555">pos 0</text>';
+    else if(sl.t==='dots')o+='<text x="'+cx+'" y="'+(Y0+50)+'" text-anchor="middle" font-size="26" fill="#999">\u2026</text><text x="'+cx+'" y="'+(Y0+70)+'" text-anchor="middle" font-size="9" fill="#999">more</text>';
+    else{o+='<rect x="'+x+'" y="'+Y0+'" width="'+CW+'" height="92" rx="6" fill="#fff" stroke="#8fb0e6" stroke-width="1.5"/>'+sqThumb(sl.id,x+4,Y0+4,40)+'<text x="'+cx+'" y="'+(Y0+62)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#111">p'+(sl.id+1)+'</text><text x="'+cx+'" y="'+(Y0+84)+'" text-anchor="middle" font-size="9" fill="#E35205">+ pos '+(sl.id+1)+'</text>'}
+    if(done){var tx2=tx+20+(s/(slots.length-1))*290;o+='<line x1="'+cx+'" y1="'+Y0+'" x2="'+tx2+'" y2="'+(ty+108)+'" stroke="#E35205" stroke-opacity=".35" stroke-width="1.5"/>'}}
+  if(SQ.fly){var F=SQ.fly,fc=F.id%n,fr=Math.floor(F.id/n),x0=10+G.ox(fc),y0=16+G.ox(fr),x1=10+F.s*(CW+GP+0.6)+4,y1=Y0+4,t=F.t,xx=x0+(x1-x0)*t,yy=y0+(y1-y0)*t,sz=P*ps+(40-P*ps)*t;o+=sqThumb(F.id,xx,yy,sz,1)+'<rect x="'+xx+'" y="'+yy+'" width="'+sz+'" height="'+sz+'" fill="none" stroke="#E35205" stroke-width="2"/>'}
+  $('sq1').innerHTML=o;
+  var m=slots.length;$('sqt').innerHTML=SQ.fly?('Moving patch <b>p'+(SQ.fly.id+1)+'</b> into the sequence\u2026'):(SQ.k>=m?'The input is ready: <b>[CLS]</b> + <b>'+N+'</b> patch tokens = <b>'+(N+1)+'</b> tokens, each with its position. All of them enter the transformer together, and attention (next sections) lets every token look at every other one.':'Building the sequence: '+SQ.k+' of '+m+' slots filled\u2026')}
+function playSQ(){clearTimeout(SQ.tm);var slots=sqSlots();SQ.k=0;SQ.fly=null;drawSQ();var s=0;
+  function nxt(){if(s>=slots.length){SQ.fly=null;SQ.k=slots.length;drawSQ();return}
+    var sl=slots[s];if(sl.t!=='p'){SQ.k=s+1;drawSQ();s++;SQ.tm=setTimeout(nxt,s===1?500:260);return}
+    var f=0;(function fr(){f++;SQ.fly={id:sl.id,s:s,t:Math.min(1,f/6)};SQ.k=s;drawSQ();if(f<6)SQ.tm=setTimeout(fr,38);else{SQ.fly=null;SQ.k=s+1;drawSQ();s++;SQ.tm=setTimeout(nxt,60)}})()}
+  SQ.tm=setTimeout(nxt,300)}
+$('sqp').onclick=playSQ;
+/* ---- question + image ---- */
+var QS=[{w:['What','colour','is','the','house','?'],a:'red',sel:4},{w:['Is','the','sun','shining','?'],a:'yes',sel:2},{w:['What','is','next','to','the','house','?'],a:'a tree',sel:5}];
+var KW={house:[200,70,60],sun:[250,205,60],tree:[45,130,60],sky:[135,190,235]};
+var VQ={k:99,ans:true,tm:null,qi:0,sel:4};
+function pm8(i){var c=i%4,r=Math.floor(i/4),m=[0,0,0],y,x;for(y=0;y<8;y++)for(x=0;x<8;x++){var px=IMG[r*8+y][c*8+x];m[0]+=px[0];m[1]+=px[1];m[2]+=px[2]}return m.map(function(v){return v/64})}
+function vqW(word){var t=KW[word.toLowerCase()];if(!t)return null;var sc=[],i;for(i=0;i<16;i++){var m=pm8(i),d=0,k;for(k=0;k<3;k++)d+=((m[k]-t[k])/255)*((m[k]-t[k])/255);sc.push(-14*d)}var mx=Math.max.apply(null,sc),e=sc.map(function(v){return Math.exp(v-mx)}),T=e.reduce(function(a,b){return a+b},0),w=e.map(function(v){return v/T}),m2=Math.max.apply(null,w);return w.map(function(p){return {p:p,rel:p/m2}})}
+function thumb8(id,x,y,sz,op){var c=id%4,r=Math.floor(id/4),u=sz/8,yy,xx,out='';for(yy=0;yy<8;yy++)for(xx=0;xx<8;xx++){var px=IMG[r*8+yy][c*8+xx];out+='<rect x="'+(x+xx*u)+'" y="'+(y+yy*u)+'" width="'+(u+0.3)+'" height="'+(u+0.3)+'" fill="rgb('+px[0]+','+px[1]+','+px[2]+')" shape-rendering="crispEdges"'+(op?' opacity="'+op+'"':'')+'/>'}return out}
+function drawVQ(){var q=QS[VQ.qi],W=q.w,nI=16,nT=W.length,total=nI+nT,o='',ps=4.5,g=GAPS[8]*ps/9,sz=32*ps+3*g,i,k=VQ.k,done=k>=total,selw=VQ.sel<nT?vqW(W[VQ.sel]):null;
+  o+='<text x="10" y="10" font-size="10" fill="#888">image</text>';
+  for(i=0;i<16;i++){var c=i%4,r=Math.floor(i/4),ox=10+c*(8*ps+g),oy=16+r*(8*ps+g);o+=thumb8(i,ox,oy,8*ps,1);if(done&&selw)o+='<rect x="'+ox+'" y="'+oy+'" width="'+(8*ps)+'" height="'+(8*ps)+'" fill="#E35205" fill-opacity="'+(0.05+0.8*selw[i].rel)+'"/>'}
+  var bx=700,by=14;
+  o+='<rect x="'+bx+'" y="'+by+'" width="350" height="124" rx="12" fill="'+(done?'#fdeee5':'#fafafa')+'" stroke="'+(done?'#E35205':'#ccc')+'" stroke-width="2"/><text x="'+(bx+175)+'" y="'+(by+34)+'" text-anchor="middle" font-size="16" font-weight="700" fill="'+(done?'#111':'#aaa')+'">Language model</text><text x="'+(bx+175)+'" y="'+(by+54)+'" text-anchor="middle" font-size="11" fill="#888">reads image + question tokens as one sequence</text>';
+  if(done&&VQ.ans)o+='<rect x="'+(bx+60)+'" y="'+(by+70)+'" width="230" height="38" rx="8" fill="#fff" stroke="#E35205" stroke-width="2"/><text x="'+(bx+175)+'" y="'+(by+95)+'" text-anchor="middle" font-size="14" font-weight="700" fill="#E35205">answer: '+q.a+'</text>';
+  else o+='<text x="'+(bx+175)+'" y="'+(by+95)+'" text-anchor="middle" font-size="12" fill="#bbb">'+(done?'writing the answer…':'waiting for the input…')+'</text>';
+  var Y0=190,SW=36,GP=2,x0=10,tx0=10+16*(SW+GP)+22,TW=64,slotX=function(s){return s<16?x0+s*(SW+GP):tx0+(s-16)*(TW+GP)};
+  for(i=0;i<total;i++){var x=slotX(i),isI=i<16,w=isI?SW:TW,cx=x+w/2;
+    if(i>=k){o+='<rect x="'+x+'" y="'+Y0+'" width="'+w+'" height="78" rx="6" fill="#fafafa" stroke="#e3e3e3" stroke-dasharray="3 3"/>';continue}
+    if(isI)o+='<rect x="'+x+'" y="'+Y0+'" width="'+w+'" height="78" rx="6" fill="#fff" stroke="#8fb0e6" stroke-width="1.5"/>'+thumb8(i,x+3,Y0+3,30,1)+'<text x="'+cx+'" y="'+(Y0+52)+'" text-anchor="middle" font-size="9.5" font-weight="700">img'+(i+1)+'</text><text x="'+cx+'" y="'+(Y0+68)+'" text-anchor="middle" font-size="8.5" fill="#E35205">+pos</text>';
+    else{var ti=i-16,on=ti===VQ.sel&&done;o+='<g class="tw" data-t="'+ti+'" style="cursor:pointer"><rect x="'+x+'" y="'+Y0+'" width="'+w+'" height="78" rx="6" fill="'+(on?'#eef3fb':'#fff')+'" stroke="'+(on?'#1f5fbf':'#c9a0ff')+'" stroke-width="'+(on?3:1.5)+'"/><text x="'+cx+'" y="'+(Y0+38)+'" text-anchor="middle" font-size="13" font-weight="700">'+W[ti]+'</text><text x="'+cx+'" y="'+(Y0+60)+'" text-anchor="middle" font-size="9" fill="#888">word '+(ti+1)+'</text></g>'}
+    if(done)o+='<line x1="'+cx+'" y1="'+Y0+'" x2="'+(bx+30+(i/(total-1))*290)+'" y2="'+(by+124)+'" stroke="#E35205" stroke-opacity=".25"/>'}
+  var tEnd=tx0+nT*(TW+GP);o+='<line x1="10" y1="276" x2="'+(10+16*(SW+GP)-GP)+'" y2="276" stroke="#8fb0e6" stroke-width="3"/><text x="'+(10+8*(SW+GP))+'" y="294" text-anchor="middle" font-size="11" fill="#555">image tokens (16 patches, from the ViT)</text><line x1="'+tx0+'" y1="276" x2="'+(tEnd-GP)+'" y2="276" stroke="#c9a0ff" stroke-width="3"/><text x="'+((tx0+tEnd)/2)+'" y="294" text-anchor="middle" font-size="11" fill="#555">question tokens</text>';
+  $('vq1').innerHTML=o;
+  var info;if(!done)info='Building the sequence: '+Math.min(k,total)+' of '+total+' tokens…';
+  else{var wd=W[VQ.sel];info='Sequence = <b>16</b> image tokens + <b>'+nT+'</b> question tokens = <b>'+total+'</b> tokens; the model then writes the answer <b>"'+q.a+'"</b>. '+(selw?'Selected word <b>"'+wd+'"</b> attends mostly to the patches shaded orange (toy rule: colour match).':'Selected word <b>"'+wd+'"</b>: in this toy it has no particular patches to look at (no overlay).')}
+  $('vqt').innerHTML=info}
+function playVQ(){clearTimeout(VQ.tm);var total=16+QS[VQ.qi].w.length;VQ.k=0;VQ.ans=false;drawVQ();var n=0;(function st(){n++;VQ.k=n;drawVQ();if(n<total)VQ.tm=setTimeout(st,n<16?120:380);else VQ.tm=setTimeout(function(){VQ.ans=true;drawVQ()},900)})()}
+$('vqp').onclick=playVQ;
+$('vqs').onchange=function(){clearTimeout(VQ.tm);VQ.qi=+this.value;VQ.sel=QS[VQ.qi].sel;VQ.k=99;VQ.ans=true;drawVQ()};
+$('vq1').addEventListener('click',function(e){var h=e.target.closest('[data-t]');if(!h||VQ.k<99&&VQ.k<16+QS[VQ.qi].w.length)return;VQ.sel=+h.getAttribute('data-t');drawVQ()});
+function setP(p){clearTimeout(SQ.tm);SQ.fly=null;SQ.k=99;P=p;document.querySelectorAll('.pseg').forEach(function(sg){Array.prototype.forEach.call(sg.children,function(b){b.className=(+b.getAttribute('data-p')===p)?'pri':''})});drawAll()}
+function drawAll(){draw1();draw2();drawSQ();draw3()}
+document.querySelectorAll('.pseg').forEach(function(sg){sg.addEventListener('click',function(e){var b=e.target.closest('button');if(b)setP(+b.getAttribute('data-p'))})});
+$('im1').addEventListener('click',function(e){var h=e.target.closest('[data-i]');if(!h)return;SELP=+h.getAttribute('data-i');draw1();draw2()});
+$('im3').addEventListener('click',function(e){var h=e.target.closest('[data-i]');if(!h)return;SELQ=+h.getAttribute('data-i');draw3()});
+$('sh').oninput=draw3;$('nb').onchange=draw3;
+drawAll();draw4();drawVQ();
+</script>
+</body>
+</html>

@@ -14,7 +14,7 @@
 
 ## Start here
 
-[**Learning Path**](https://llm-ce-kmitl.github.io/learning/) (`index.html`) — the home page: 8 stages from foundations to hardware, each with an auto-rotating screenshot carousel of its key pages and an ordered list of pages that open in a new tab.
+[**Learning Path**](https://llm-ce-kmitl.github.io/learning/) (`index.html`) — the home page: 9 stages from foundations to hardware and advanced topics, each with an auto-rotating screenshot carousel of its key pages and an ordered list of pages that open in a new tab.
 
 ---
 
@@ -63,8 +63,10 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 ## Advanced
 
 - [**KV Cache & GQA**](https://llm-ce-kmitl.github.io/learning/advanced/kv-cache.html) — why generation recomputes K/V without a cache (side-by-side step grids), what one cached step reuses, a cache-size calculator (model, context, batch, FP16/FP8), and how GQA/MQA shrink it
-- [**Quantization**](https://llm-ce-kmitl.github.io/learning/advanced/quantization.html) — round weights onto a 2-8 bit grid (horizontal lines show the allowed values), click any weight to see its 16/8/4-bit patterns and the value after rounding, drag a 2-D output to see when the nearest word flips, error vs bits, and weight memory for FP16/INT8/INT4
+- [**Quantization**](https://llm-ce-kmitl.github.io/learning/advanced/quantization.html) — round weights onto a 2-8 bit grid (dashed lines show the allowed values), click any weight to see its 16/8/4-bit patterns, drag a 2-D output to see when the nearest word flips, and weight memory for FP16/INT8/INT4
 - [**Mixture of Experts**](https://llm-ce-kmitl.github.io/learning/advanced/moe.html) — the router as a matrix (scores = W·x), a 6-step Play animation (router scores, top-k, experts compute, mix, pass to the next block), and a real example: Qwen3.5-35B-A3B (256 experts, 8 routed + 1 shared, 40 layers)
+- [**Vision Transformer (ViT)**](https://llm-ce-kmitl.github.io/learning/advanced/vit.html) — cut a toy image into 16/8/4 px patches, watch a patch's pixels flatten one by one and turn into a token, watch the patch tokens (+ [CLS] and positions) line up as the transformer's input, see patches attend to each other, why patch size drives cost (N² attention), and how a question joins the image tokens in a vision-language model
+- [**Decision Model**](https://llm-ce-kmitl.github.io/learning/advanced/decision.html) — choose instead of write: generate vs choose (11 passes vs 1), the pointer head as dot product + softmax with a threshold slider, and the open Strands Decider as a real example
 
 ## Agents
 

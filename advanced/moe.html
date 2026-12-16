@@ -6,57 +6,15 @@
 <title>Mixture of Experts</title>
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/viz.css">
 <script src="../assets/site.js"></script>
-<style>
-  :root{--bg:#fff;--line:#dcdcdc;--ink:#111;--dim:#666;--signal:#E35205;--blue:#1f5fbf;--tint:#fdeee5;
-    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;--mono:'SF Mono',Menlo,Consolas,monospace}
-  *{box-sizing:border-box}
-  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
-  .wrap{max-width:1000px;margin:0 auto;padding:0 20px 28px}
-  h1{font-size:24px;margin:0 0 4px} h1 span{color:var(--signal)}
-  .sub{color:var(--dim);font-size:14px;line-height:1.6;max-width:900px;margin-bottom:14px}
-  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
-  .card h2{margin:0 0 6px;font-size:17px} .card h2 i{font-style:normal;color:var(--signal);margin-right:6px}
-  .card p{margin:6px 0 10px;font-size:14px;line-height:1.6;color:#333}
-  .note{background:var(--tint);border-left:4px solid var(--signal);border-radius:6px;padding:9px 12px;font-size:13.5px;line-height:1.6;margin:10px 0 2px}
-  .sl{display:flex;gap:10px;align-items:center;font-size:13px;flex-wrap:wrap;margin:8px 0}
-  .sl b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);min-width:118px}
-  .sl input[type=range]{width:220px;accent-color:#E35205}
-  .sl .v{font-family:var(--mono);font-weight:700;min-width:40px}
-  table.t{border-collapse:collapse;width:100%;font-size:13.5px}
-  table.t th,table.t td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
-  table.t th{font:600 12px var(--sans);color:var(--dim)}
-  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
-  @media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
-  svg text{font-family:var(--mono)}
-  code{background:#f1f1f1;border-radius:4px;padding:0 4px;font-size:12.5px}
-  .res{font:700 15px var(--sans);margin:8px 0}
-  button{font:600 13px var(--sans);border:1px solid #bbb;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}
-  button.pri{background:var(--signal);border-color:var(--signal);color:#fff}
-  button:hover{filter:brightness(.95)}
-  .tok{display:inline-block;border:1px solid #bbb;border-radius:6px;padding:4px 9px;margin:2px;font:13px var(--mono);background:#fff}
-  .tok.in{background:#eef3fb;border-color:#8fb0e6} .tok.tg{background:var(--tint);border-color:var(--signal);font-weight:700}
-  .tok.off{opacity:.3}
-  .row{margin:6px 0;font-size:13px} .row b{display:inline-block;min-width:72px;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
-  .bar{display:flex;align-items:center;gap:8px;font:13px var(--mono);margin:3px 0}
-  .bar .n{min-width:64px} .bar .b{height:16px;background:#cfd8e6;border-radius:3px} .bar.ok .b{background:var(--signal)}
-  .gen{font:14px/1.7 var(--mono);background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:8px 10px;min-height:44px;white-space:pre-wrap;word-break:break-all}
-  input[type=text]{font:14px var(--mono);padding:5px 8px;border:1px solid #bbb;border-radius:6px;width:240px}
-  select{font:13px var(--sans);padding:4px 6px}
-  .cn{display:flex;gap:12px;flex-wrap:wrap}.cn>div{flex:1;min-width:210px;border:1.5px solid #E35205;background:#fdeee5;border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.5}.cn b.h{display:block;color:#E35205;font-size:15px;margin-bottom:2px}
-  .sw{display:inline-block;width:13px;height:13px;border-radius:3px;vertical-align:-2px;margin:0 4px 0 10px}
-  .legend{font-size:12.5px;color:#555;margin:6px 0}
-  .seg{display:inline-flex;gap:0}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
-  .wbar{display:inline-block;height:12px;border-radius:3px;background:#E35205;vertical-align:middle}
-  .big{font-size:22px;font-weight:800;color:var(--signal)}
-  .bx{display:inline-block;width:19px;height:26px;line-height:26px;text-align:center;font:700 12px var(--mono);border:1px solid #fff;border-radius:3px;color:#222}.bx.sp{width:8px;border:0;background:none}
-  .chip{padding:3px 8px;font-size:12px}
-</style>
+<script src="../assets/viz.js"></script>
+
 </head>
 <body>
 <div class="wrap">
   <h1>Mixture of Experts: <span>many experts, only a few work per token</span></h1>
-  <div class="sub">A normal ("dense") model sends every token through <b>all</b> of its feed-forward weights. A <b>Mixture of Experts (MoE)</b> model splits that part into several smaller <b>experts</b> and adds a small <b>router</b> that picks just a few experts for each token. The model can be huge in total but cheap to run per token.</div>
+  <div class="sub">One big feed-forward block becomes many small experts, and a router wakes only a few of them for each token. Follow a token through a toy router, then look at a real model.</div>
 
   <div class="card" id="s0"><h2><i>0</i>The short answer</h2>
     <div class="cn">
@@ -64,17 +22,17 @@
       <div><b class="h">Why</b>Total parameters (what the model knows) grow with N, but compute per token only grows with k. Big model, small bill.</div>
       <div><b class="h">Cost</b>All experts still have to sit in memory, and tokens must be spread fairly across experts or some experts become a bottleneck.</div>
     </div>
-    <div class="note">Where it sits: inside each transformer layer, <b>attention is unchanged</b>; only the feed-forward part (see <a href="../transformer/qkv-layer.html">Q·K·V inside a layer</a>) becomes a set of experts. Real models do this in many layers, with their own router in each.</div>
+    <div class="note">Attention is unchanged: only the feed-forward part of a layer (see <a href="../transformer/qkv-layer.html">Q·K·V inside a layer</a>) becomes a set of experts, with its own router in every MoE layer.</div>
   </div>
 
   <div class="card" id="s1"><h2><i>1</i>Inside the router</h2>
-    <p>Pick a token (or press Play). The router is just a <b>matrix</b>: it multiplies the token's vector <b>x</b> by its weight matrix <b>W</b> and gets <b>one score per expert</b>. The experts with the top-k scores do the work, and their outputs are mixed using the (softmax) shares.</p>
+    <p>Pick a token (or press Play). The router is just a <b>matrix</b>: <b>W</b> times the token vector <b>x</b> gives <b>one score per expert</b>; the top-k experts do the work and their outputs are mixed by softmax shares.</p>
     <div class="sl"><b>Token</b><span id="chips" style="display:flex;gap:4px;flex-wrap:wrap"></span></div>
     <div class="sl"><b>Top-k</b><span class="seg" id="kseg"><button data-k="1">1</button><button data-k="2" class="pri">2</button><button data-k="4">4</button></span><span id="kt" style="font-size:13px;color:#555"></span></div>
     <div class="sl"><button id="pl" class="pri">▶ Play: follow this token</button><span id="pst" style="font-size:13px;color:#555"></span></div>
     <div style="overflow-x:auto"><svg id="fw" viewBox="0 0 900 340" width="100%" style="min-width:780px;max-width:900px"></svg></div>
     <div id="ft" style="font-size:14px;line-height:1.7"></div>
-    <div class="note"><b>Toy, on purpose:</b> the numbers are small made-up values (one decimal) so you can check the arithmetic. In a real model x has thousands of numbers, W is learned during training, and each expert is a larger feed-forward network. Experts also do <i>not</i> end up with tidy human topics: they pick up fuzzy patterns. What is real: a score per expert, keep the top-k, mix their outputs by the renormalized scores.</div>
+    <div class="note">Toy: made-up one-decimal numbers so you can check the arithmetic. In a real model x has thousands of numbers, W is learned, and experts are larger networks with fuzzy rather than tidy topics.</div>
   </div>
 
   <div class="card" id="s2"><h2><i>2</i>A real example: Qwen3.5-35B-A3B</h2>
@@ -99,17 +57,11 @@
     </div>
     <div class="legend"><span class="sw" style="background:#E35205"></span>routed expert picked for this token (8)<span class="sw" style="background:#2e7d32"></span>shared expert (always on)<span class="sw" style="background:#e1e1e1"></span>asleep (248)</div>
 
-    <p style="margin-top:14px"><b>Memory vs work.</b> All 35B weights must be stored, but only about 3B take part for one token. Rough weight memory (weights only, no KV cache):</p>
-    <div id="qm"></div>
-    <div class="note"><b>Reading it:</b> 8 of 256 routed experts is about 3% of the expert weights per layer, and per token this adds up to roughly 3B of the 35B (about 9%) doing work. Memory follows the <b>total</b> (all experts must be loaded, even sleeping ones), speed follows the <b>active</b> part. The 4-bit figure uses the formula from <a href="quantization.html">Quantization</a> (4 bits plus a 16-bit scale per 64 weights); real files differ a little. Also see <a href="kv-cache.html">KV Cache &amp; GQA</a>: only the 10 Gated Attention layers use standard attention, the other 30 use linear attention.</div>
+    <div class="note">Per token about 3B of the 35B parameters (roughly 9%) do the work, while all 35B must be stored (about 70 GB in 16-bit, see <a href="quantization.html">Quantization</a>): memory follows the <b>total</b>, speed follows the <b>active</b> part. Only the 10 Gated Attention layers use standard attention; the other 30 use linear attention (see <a href="kv-cache.html">KV Cache &amp; GQA</a>).</div>
   </div>
 </div>
 
 <script>
-var $=function(i){return document.getElementById(i)};
-function f(x,d){return x.toFixed(d)}
-function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function gauss(r){var u=1-r(),v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
 var EX=['E1','E2','E3','E4','E5','E6','E7','E8'];
 var TK=['The','cat','ate','3','apples','in','Paris','.'];
 var WR=(function(){var r=rng(34),W=[],X=[],j,k,i;for(j=0;j<8;j++){var row=[];for(k=0;k<4;k++)row.push(Math.round(gauss(r)*9)/10);W.push(row)}
@@ -120,7 +72,6 @@ function softmax(a){var m=Math.max.apply(null,a),e=a.map(function(x){return Math
 function topK(row,k){return row.map(function(v,i){return [v,i]}).sort(function(a,b){return b[0]-a[0]}).slice(0,k).map(function(x){return x[1]})}
 function routing(i){var sc=W.map(function(w){var t=0,k;for(k=0;k<4;k++)t+=w[k]*TV[i][k];return Math.round(t*100)/100}),p=softmax(sc),ch=topK(sc,K),s=0;ch.forEach(function(j){s+=p[j]});var sh={};ch.forEach(function(j){sh[j]=p[j]/s});return {sc:sc,p:p,ch:ch,sh:sh}}
 function vcol(v){return v>=0?'rgba(227,82,5,'+Math.min(.85,.15+v*.3)+')':'rgba(31,95,191,'+Math.min(.85,.15-v*.3)+')'}
-function sn(v,d){return (v<0?'−':'')+Math.abs(v).toFixed(d)}
 function vec(v,x,y,cw){var o='',k;for(k=0;k<v.length;k++)o+='<rect x="'+(x+k*cw)+'" y="'+y+'" width="'+(cw-2)+'" height="18" rx="3" fill="'+vcol(v[k])+'" stroke="#fff"/><text x="'+(x+k*cw+(cw-2)/2)+'" y="'+(y+13)+'" text-anchor="middle" font-size="9.5" fill="#222">'+sn(v[k],1)+'</text>';return o}
 function mixOut(i,R){var y=[0,0,0,0],k;R.ch.forEach(function(j){for(k=0;k<4;k++)y[k]+=R.sh[j]*EO[i][j][k]});return y}
 function drawM(){var c='';TK.forEach(function(t,i){c+='<button class="chip'+(i===SEL?' pri':'')+'" data-i="'+i+'" style="font-family:var(--mono);font-size:13px;padding:4px 10px">'+t+'</button>'});$('chips').innerHTML=c;
@@ -157,7 +108,7 @@ function drawF(T){var R=routing(SEL),o='',j,k,st=AN?AN.phase:6,hide=st===0,Y=mix
   var names=R.ch.map(function(j){return '<b>Expert '+(j+1)+'</b> ('+Math.round(R.sh[j]*100)+'%)'}).join(' + '),b=R.ch[0],
     sf=W[b].map(function(w,kk){return '('+sn(w,1)+'×'+sn(TV[SEL][kk],1)+')'}).join(' + '),
     fm=R.ch.map(function(j){return f(R.sh[j],2)+'×('+sn(EO[SEL][j][0],1)+')'}).join(' + ');
-  $('ft').innerHTML='"'+TK[SEL]+'" is sent to '+names+'. Each runs its own small feed-forward network on x and returns an output vector; the outputs are mixed with the shares and y goes to the next block. The other '+(8-K)+' experts do nothing.<br><span style="font-family:var(--mono);font-size:12.5px;color:#555">score of Expert '+(b+1)+' = '+sf+' = <b>'+sn(R.sc[b],2)+'</b><br>first number of y = '+fm+' = <b>'+sn(Y[0],2)+'</b></span>'}
+  $('ft').innerHTML='"'+TK[SEL]+'" is sent to '+names+'. The other '+(8-K)+' experts do nothing.<br><span style="font-family:var(--mono);font-size:12.5px;color:#555">score of Expert '+(b+1)+' = '+sf+' = <b>'+sn(R.sc[b],2)+'</b><br>first number of y = '+fm+' = <b>'+sn(Y[0],2)+'</b></span>'}
 document.getElementById('kseg').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;K=+b.getAttribute('data-k');Array.prototype.forEach.call(this.children,function(x){x.className=x===b?'pri':''});drawM();drawF()});
 $('chips').addEventListener('click',function(e){if(AN)return;var h=e.target.closest('[data-i]');if(!h)return;SEL=+h.getAttribute('data-i');drawM();drawF()});
 
@@ -174,11 +125,9 @@ function drawQE(){var o='',i,x,y,hit={};PICK.forEach(function(e){hit[e]=1});
   $('qe').innerHTML=o;
   var sorted=PICK.slice().sort(function(a,b){return a-b});
   $('qt').textContent='picked experts: '+sorted.map(function(e){return '#'+(e+1)}).join(', ')+' + shared';
-  $('qx').innerHTML='<b>256 experts</b> in this layer, each token uses <b>8 routed + 1 shared = 9</b> of them.<br>Routed experts awake: 8 of 256 = <b>3.1%</b>.<br>The model has <b>40 such layers</b>, each with its own router and its own 256 experts, so one token goes through 40 × 8 = <b>320</b> routed experts (plus the shared expert in each layer).<br><span style="color:#777;font-size:12.5px">The 40 × 256 total assumes every layer has the same 256 experts, which is what the card’s layout line says.</span>'}
+  $('qx').innerHTML='<b>256 experts</b> in this layer, each token uses <b>8 routed + 1 shared = 9</b> of them.<br>Routed experts awake: 8 of 256 = <b>3.1%</b>.<br>The model has <b>40 such layers</b>, each with its own router and its own 256 experts, so one token goes through 40 × 8 = <b>320</b> routed experts (plus the shared expert in each layer).'}
 function newPick(){var s=new Set();while(s.size<8)s.add(Math.floor(Math.random()*256));PICK=Array.from(s);drawQE()}
 $('qr').onclick=newPick;
-function drawQM(){var rows=[['All weights, 16-bit',35*2,'#9db7e3','must be stored (35B × 2 bytes)'],['All weights, 4-bit',35*(4+16/64)/8,'#f1b595','about 4.25 bits per weight'],['Active per token, 16-bit',3*2,'#E35205','the ~3B that do work for one token']],o='';
-  rows.forEach(function(r){o+='<div class="bar"><span class="n" style="min-width:190px">'+r[0]+'</span><span class="b" style="width:'+Math.max(3,r[1]/70*360)+'px;background:'+r[2]+'"></span><b>'+f(r[1],r[1]<10?1:0)+' GB</b> <span style="color:#777">'+r[3]+'</span></div>'});$('qm').innerHTML=o}
 function wait(ms,fn){TMR=setTimeout(fn,ms)}
 function stopAn(){clearTimeout(TMR);AN=null;$('pl').textContent='\u25b6 Play: follow this token';$('pl').className='pri';$('pst').textContent='';drawM();drawF()}
 var MSG=['the router multiplies x by its weight matrix W: one score per expert','keep the top-K scores (softmax shares), the other experts sleep','send the token vector to the chosen experts','each chosen expert computes its own output vector (a small feed-forward network)','the expert outputs come back','mix them with the shares: y = share₁·out₁ + share₂·out₂ … and pass y to the next block'];
@@ -188,7 +137,7 @@ function stepAn(){if(!AN)return;
   runStage(0,8,140,function(){runStage(1,0,1100,function(){runStage(2,8,60,function(){runStage(3,8,70,function(){runStage(4,8,60,function(){runStage(5,6,60,function(){if(!AN)return;stopAn();$('pst').textContent='Done. Pick another token and press Play again, or change top-k.'})})})})})})}
 $('pl').onclick=function(){if(AN){stopAn();return}AN={row:SEL,phase:0};this.textContent='\u23f8 Stop';this.className='';stepAn()};
 ['kseg'].forEach(function(id){$(id).addEventListener('click',function(){if(AN)stopAn()})});
-drawM();drawF();drawQL();newPick();drawQM();
+drawM();drawF();drawQL();newPick();
 </script>
 </body>
 </html>
