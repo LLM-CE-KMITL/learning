@@ -17,6 +17,7 @@
     'dl/dqn':['Deep Learning','DQN'],
     'token/cbow':['Language Models','Word2Vec (CBOW)'],
     'token/bpe':['Language Models','BPE Tokenizer'],
+    'token/message':['Language Models','Messages to Prompt'],
     'transformer/text-gen':['Language Models','Transformer (Text)'],
     'transformer/line-gen':['Language Models','Transformer (Line)'],
     'transformer/qkv-101':['Language Models','Q·K·V 101'],

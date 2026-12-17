@@ -48,6 +48,7 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 
 - [**Word2Vec (CBOW)**](https://llm-ce-kmitl.github.io/learning/token/cbow.html) — Understand how words become vectors
 - [**BPE Tokenizer**](https://llm-ce-kmitl.github.io/learning/token/bpe.html) — Learn subword merges step by step and tokenize any word
+- [**Messages to Prompt**](https://llm-ce-kmitl.github.io/learning/token/message.html) — step through a 3-question chat: the JSON messages (system / user / assistant) become one prompt with special tokens (Simple, ChatML, Llama 3 templates), the repeated prompt grows each call, a thinking example shows reasoning tokens as output that is not re-sent, and a tool call example shows the tool_calls JSON, the tool-role result and how both become prompt text
 - [**Transformer (Text)**](https://llm-ce-kmitl.github.io/learning/transformer/text-gen.html) — Step through text generation, token by token
 - [**Transformer (Line)**](https://llm-ce-kmitl.github.io/learning/transformer/line-gen.html) — Visualize transformer attention on sequences
 - [**Q·K·V 101**](https://llm-ce-kmitl.github.io/learning/transformer/qkv-101.html) — Q, K and V explained by asking two friends for directions (a doctor and a foodie, or a hiker and a diver): your need is the query, their expertise the keys, the places they point to the values, and the blended arrow lands in between; two switchable stories (food and a mountain-vs-sea trip), the Q vector shown live, a key/value swap demo, and the matrix view

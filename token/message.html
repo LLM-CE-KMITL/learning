@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Messages to Prompt</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/viz.css">
+<script src="../assets/site.js"></script>
+<script src="../assets/viz.js"></script>
+
+<style>
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+  .pn{border:1px solid #e3e3e3;border-radius:10px;padding:10px 12px;background:#fff;min-width:0}
+  .pn h3{margin:0 0 6px;font-size:12.5px;color:#888;font-weight:700;letter-spacing:.3px}
+  .mg{font:12.5px/1.6 var(--mono);white-space:pre-wrap;word-break:break-word;border-left:4px solid #ccc;padding:4px 8px;margin:6px 0;border-radius:3px;background:#fafafa}
+  .mg.tool{border-color:#2e7d32}.mg.tools{border-color:#7e57c2;background:#f6f2fb}
+  .sp.tool{background:#e8f5e9;border-color:#2e7d32;color:#1b5e20}.sp.tg{background:#f2f2f2;border-color:#999;border-style:dashed;color:#444}
+  .mg.system{border-color:#7e57c2}.mg.user{border-color:#1f5fbf}.mg.assistant{border-color:#E35205}
+  .mg.new{animation:fl 1.4s ease-out}
+  @keyframes fl{0%{background:#ffe3d0;box-shadow:0 0 0 3px #E35205}100%{background:#fafafa;box-shadow:0 0 0 0 transparent}}
+  .sp{display:inline-block;padding:0 5px;border-radius:5px;font:700 11.5px/1.5 var(--mono);border:1px solid;margin:0 1px;white-space:nowrap}
+  .sp.system{background:#efe9f8;border-color:#7e57c2;color:#4a2f86}.sp.user{background:#e6eefb;border-color:#1f5fbf;color:#1f4a99}.sp.assistant{background:#fdeee5;border-color:#E35205;color:#a33a03}.sp.gen{background:#fff;border-style:dashed;border-color:#E35205;color:#a33a03}
+  .nl{color:#bbb;font-size:11px}
+  .pm{font:12.5px/1.9 var(--mono);white-space:pre-wrap;word-break:break-word}
+  .cb{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12.5px}.cb i{display:block;height:16px;background:#E35205;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Messages to prompt: <span>how a chat becomes tokens</span></h1>
+  <div class="sub">An app keeps a chat as a list of messages with roles. The model never sees that list: it sees <b>one flat sequence of tokens</b>, with special marker tokens that say who is speaking.</div>
+
+  <div class="card" id="s0"><h2><i>0</i>The short answer</h2>
+    <div class="cn">
+      <div><b class="h">What</b>A chat is JSON: a list of <code>{role, content}</code> messages (system, user, assistant). A <b>chat template</b> turns that list into one string with special tokens.</div>
+      <div><b class="h">Why</b>The model was trained on text in exactly that shape, so it learns to continue after the last <code>assistant</code> marker. Roles are just markers inside the text.</div>
+      <div><b class="h">Cost</b>The whole list is converted again on <b>every call</b>, so the prompt grows with each turn and you pay for the old messages again.</div>
+    </div>
+  </div>
+
+  <div class="card" id="s1"><h2><i>1</i>From JSON to the prompt, three conversations</h2>
+    <p>Step through a short chat: a system message, then three user questions each followed by an answer. The left side is what your app stores; the right side is what the model receives. Colour = role; the boxed <span class="sp user">&lt;|…|&gt;</span> pieces are special tokens.</p>
+    <div class="sl"><b>Template</b><span class="seg" id="fm"><button data-f="0">Simple (illustrative)</button><button data-f="1" class="pri">ChatML</button><button data-f="2">Llama 3</button></span></div>
+    <div class="sl"><button id="bk">◀ Back</button><button id="nx">Next ▶</button><input type="range" id="sl" min="0" max="6" value="1" style="width:160px"><span id="cap" style="font-size:13px;color:#555"></span></div>
+    <div class="two">
+      <div class="pn"><h3>1 · MESSAGES (JSON)</h3><div id="js"></div></div>
+      <div class="pn"><h3>2 · PROMPT TEXT THE MODEL READS</h3><div id="pp" class="pm"></div><div id="ps" style="font-size:12.5px;color:#555;margin-top:6px"></div></div>
+    </div>
+    <div class="note"><b>Simple</b> is a made-up format to show the idea. <b>ChatML</b> and <b>Llama 3</b> are written as I know them; the exact strings (and whether a system role exists) are defined by each model's tokenizer, so check its <code>chat_template</code> before relying on these. Each marker like <code>&lt;|im_start|&gt;</code> is a single special token, while the role name, newlines and your words are ordinary tokens.</div>
+  </div>
+
+  <div class="card" id="s2"><h2><i>2</i>What the repeated conversion costs</h2>
+    <p>The model is called each time a user message arrives (the steps ending with a user message). Every call sends the <b>whole</b> prompt again, with the same system message and all earlier turns, so the size grows.</p>
+    <div id="cb"></div>
+    <div id="ct" style="font-size:14px;line-height:1.7"></div>
+    <div class="note">Token counts are rough estimates: about 1 token per 4 characters of text, 1 per special marker, role word and newline. A real tokenizer will give different numbers. Because the beginning of the prompt repeats exactly, providers can cache it, see <a href="../agent/dev.html">AI Coding Tokens</a> for what that does to the bill.</div>
+  </div>
+  <div class="card" id="s3"><h2><i>3</i>When the model thinks first</h2>
+    <p>A reasoning model writes its thinking <b>before</b> the answer, inside special tags. Those thinking tokens are <b>generated one by one like any output</b>, so they are paid for as output. Step through two questions and watch what is kept in the next prompt.</p>
+    <div class="sl"><b>Template</b><span class="seg" id="fm3"><button data-f="0">Simple (illustrative)</button><button data-f="1" class="pri">ChatML</button><button data-f="2">Llama 3</button></span></div>
+    <div class="sl"><button id="bkt">◀ Back</button><button id="nxt" class="pri">Next ▶</button><input type="range" id="slt" min="0" max="4" value="2" style="width:160px"><span id="capt" style="font-size:13px;color:#555"></span></div>
+    <div class="two">
+      <div class="pn"><h3>1 · MESSAGES (JSON, as your app sends them)</h3><div id="jst"></div></div>
+      <div class="pn"><h3>2 · PROMPT TEXT THE MODEL READS / WRITES</h3><div id="ppt" class="pm"></div><div id="pst" style="font-size:12.5px;color:#555;margin-top:6px"></div></div>
+    </div>
+    <div id="cbt" style="margin-top:8px"></div>
+    <div class="note">The thinking here is shortened to a few lines; a real reasoning model often writes hundreds or thousands of tokens before the answer. The tags and the field name differ by model and API (for example a <code>reasoning_content</code> field, or a thinking block in the content). Most chat templates leave the thinking of <b>earlier</b> turns out when they rebuild the prompt, shown here as struck-through text, but some APIs require thinking to be passed back while a tool call is still in progress. Written from memory: check your model's <code>chat_template</code> and API docs.</div>
+  </div>
+
+  <div class="card" id="s4"><h2><i>4</i>When the model calls a tool</h2>
+    <p>Add tools to the chat. The model cannot run anything: it only <b>writes the call as text</b>. Your app reads it, runs the tool, and appends the result as a new message with a <b>tool</b> role. Then the model is called again. Step through one question that needs one tool (the system message now also lists the tool).</p>
+    <div class="sl"><b>Template</b><span class="seg" id="fm2"><button data-f="0">Simple (illustrative)</button><button data-f="1" class="pri">ChatML</button><button data-f="2">Llama 3</button></span></div>
+    <div class="sl"><button id="bk3">◀ Back</button><button id="nx3" class="pri">Next ▶</button><input type="range" id="sl3" min="0" max="4" value="2" style="width:160px"><span id="cap3" style="font-size:13px;color:#555"></span></div>
+    <div class="two">
+      <div class="pn"><h3>1 · TOOLS + MESSAGES (JSON, OpenAI-style)</h3><div id="js3"></div></div>
+      <div class="pn"><h3>2 · PROMPT TEXT THE MODEL READS</h3><div id="pp3" class="pm"></div><div id="ps3" style="font-size:12.5px;color:#555;margin-top:6px"></div></div>
+    </div>
+    <div id="cb3" style="margin-top:8px"></div>
+    <div class="note">Tool formats differ a lot between models. The ChatML version follows the Hermes/Qwen style (the tool list in the system message inside <code>&lt;tools&gt;</code>, the call inside <code>&lt;tool_call&gt;</code>, the result wrapped in <code>&lt;tool_response&gt;</code> and sent under the user role); the dashed grey tags are plain text in some tokenizers and single tokens in others. The Llama 3 version is simplified (its real tool prompt is longer, and the call turn ends with <code>&lt;|eom_id|&gt;</code>). Written from memory: check the model's <code>chat_template</code>. Other APIs, such as Anthropic's, use content blocks (<code>tool_use</code>, <code>tool_result</code>) instead of a <code>tool_calls</code> field, but they become text markers the same way. See also <a href="../agent/tooluse.html">Tool Use</a>.</div>
+  </div>
+</div>
+
+<script>
+var MSG=[['system','You are a helpful assistant.'],['user','What is the capital of France?'],['assistant','Paris.'],['user','And roughly how many people live there?'],['assistant','About 2.1 million in the city itself.'],['user','Thanks. Which river runs through it?'],['assistant','The Seine.']];
+var CAP=['The app starts with a system message','Conversation 1: the user asks','Conversation 1: the assistant answers','Conversation 2: the user asks','Conversation 2: the assistant answers','Conversation 3: the user asks','Conversation 3: the assistant answers'];
+var FM=1,K=1,NEWK=1;
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+/* template: returns list of groups, each {m:index|-1, seg:[{t:'sp'|'tx'|'nl',s}]} */
+function tpl(k,gen){var g=[],i,r,c;
+  var T=[
+   {bos:'<|begin|>',open:function(r){return [['sp','<|'+r+'|>'],['nl','\n']]},close:function(){return [['nl','\n'],['sp','<|end|>'],['nl','\n']]},gen:function(){return [['sp','<|assistant|>'],['nl','\n']]}},
+   {bos:'',open:function(r){return [['sp','<|im_start|>'],['tx',r],['nl','\n']]},close:function(){return [['sp','<|im_end|>'],['nl','\n']]},gen:function(){return [['sp','<|im_start|>'],['tx','assistant'],['nl','\n']]}},
+   {bos:'<|begin_of_text|>',open:function(r){return [['sp','<|start_header_id|>'],['tx',r],['sp','<|end_header_id|>'],['nl','\n\n']]},close:function(){return [['sp','<|eot_id|>']]},gen:function(){return [['sp','<|start_header_id|>'],['tx','assistant'],['sp','<|end_header_id|>'],['nl','\n\n']]}}][FM];
+  if(T.bos)g.push({m:-1,seg:[['sp',T.bos]].concat(FM===0?[['nl','\n']]:[])});
+  for(i=0;i<=k;i++){r=MSG[i][0];g.push({m:i,seg:T.open(r).concat([['tx',MSG[i][1]]],T.close())})}
+  if(gen)g.push({m:-2,seg:T.gen()});
+  return g}
+function est(seg){var n=0;seg.forEach(function(x){if(x[0]==='sp'||x[0]==='tg')n++;else if(x[0]==='nl')n+=1;else if(x[0]==='dtx'||x[0]==='dtg'){}else n+=Math.max(1,Math.round(x[1].length/4))});return n}
+function promptTokens(k,gen){var n=0;tpl(k,gen).forEach(function(g){n+=est(g.seg)});return n}
+function draw(){
+  var gen=MSG[K][0]==='user',g=tpl(K,gen),o='',i;
+  /* json */
+  var j='';for(i=0;i<=K;i++){var m=MSG[i];j+='<div class="mg '+m[0]+(i===NEWK?' new':'')+'">{ "role": "<b>'+m[0]+'</b>",\n  "content": "'+esc(m[1])+'" }'+(i<K?',':'')+'</div>'}
+  $('js').innerHTML='<div style="font:12.5px var(--mono);color:#888">[</div>'+j+'<div style="font:12.5px var(--mono);color:#888">]</div>';
+  /* prompt */
+  g.forEach(function(gr){var role=gr.m>=0?MSG[gr.m][0]:(gr.m===-2?'gen':'system'),h='';
+    gr.seg.forEach(function(x){if(x[0]==='sp')h+='<span class="sp '+(gr.m===-2?'gen':role)+'">'+esc(x[1])+'</span>';else if(x[0]==='nl')h+='<span class="nl">'+(x[1].length>1?'↵↵':'↵')+'</span>\n';else h+='<span>'+esc(x[1])+'</span>'});
+    o+='<div style="border-left:4px solid '+(gr.m===-1?'#ddd':gr.m===-2?'#E35205':({system:'#7e57c2',user:'#1f5fbf',assistant:'#E35205'})[role])+';padding-left:8px;margin:3px 0;border-radius:2px;'+(gr.m===NEWK||(gr.m===-2&&NEWK===K)?'animation:fl 1.4s ease-out':'')+'">'+h+'</div>'});
+  $('pp').innerHTML=o;
+  $('ps').innerHTML=gen?'The dashed marker at the end is the <b>generation prompt</b>: the model continues from there and writes the assistant reply.':'The reply ends with a closing marker. The next user message will be appended after it.';
+  $('cap').textContent='Step '+(K+1)+' of 7: '+CAP[K];$('sl').value=K;
+  /* section 2 */
+  var calls=[],t;for(t=1;t<=K;t+=2)if(MSG[t][0]==='user')calls.push(promptTokens(t,true));
+  var all=[],mx=0;for(t=1;t<=5;t+=2){all.push(promptTokens(t,true))}all.forEach(function(v){mx=Math.max(mx,v)});
+  var h2='',sum=0;calls.forEach(function(v,n){sum+=v;h2+='<div class="cb"><b style="width:70px">Call '+(n+1)+'</b><i style="width:'+(v/mx*60)+'%"></i><span>about <b>'+v+'</b> tokens</span></div>'});
+  $('cb').innerHTML=h2||'<div style="font-size:13px;color:#888">No call yet: the system message alone is not sent until a user message arrives. Press Next.</div>';
+  var uniq=0;if(calls.length){uniq=0;for(t=1;t<=K;t+=2)if(MSG[t][0]==='user')uniq+=MSG[t][1].length/4}
+  $('ct').innerHTML=calls.length?'Calls so far: <b>'+calls.length+'</b>. Tokens sent in total: <b>about '+sum+'</b>, although the user has typed only about <b>'+Math.round(uniq)+'</b> tokens of new text. The rest is the system message, markers and the old messages sent again.':''}
+function go(k,fresh){K=Math.max(0,Math.min(6,k));NEWK=fresh?K:-9;draw()}
+$('fm').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;Array.prototype.forEach.call(this.children,function(x){x.classList.remove('pri')});b.classList.add('pri');setFM(+b.getAttribute('data-f'))});
+$('sl').oninput=function(){go(+this.value,true)};
+$('bk').onclick=function(){go(K-1,true)};$('nx').onclick=function(){go(K+1,true)};
+go(1,false);
+/* ---- section 3: tool calls ---- */
+var TOOLJ={name:'get_weather',description:'Current weather for a city',parameters:{city:'string'}};
+var CALLJ={name:'get_weather',arguments:{city:'Paris'}},RESJ={temp_c:18,sky:'cloudy'};
+var M3=[
+ {r:'system',c:'You are a helpful assistant.',j:{role:'system',content:'You are a helpful assistant.'}},
+ {r:'user',c:'What is the weather in Paris?',j:{role:'user',content:'What is the weather in Paris?'}},
+ {r:'assistant',call:1,j:{role:'assistant',content:null,tool_calls:[{id:'call_1',type:'function','function':{name:'get_weather',arguments:JSON.stringify({city:'Paris'})}}]}},
+ {r:'tool',res:1,j:{role:'tool',tool_call_id:'call_1',content:JSON.stringify(RESJ)}},
+ {r:'assistant',c:'It is 18 °C and cloudy in Paris.',j:{role:'assistant',content:'It is 18 °C and cloudy in Paris.'}}];
+var CAP3=['The system message now lists the tool','The user asks (call 1: the model is asked to continue)','The model answers with a tool call, not text','Your app ran the tool and appended the result (call 2)','The model answers in words using the result'],K3=2,NEW3=2;
+function cj(o){return JSON.stringify(o).replace(/":/g,'": ').replace(/,"/g,', "')}
+function msgSeg(m,k){var f=FM,seg=[],c=m.c,tj=cj([TOOLJ]);
+  if(f===0){
+    if(m.r==='system')return [['sp','<|system|>'],['nl','\n'],['tx',c],['nl','\n'],['sp','<|tools|>'],['tx',tj],['nl','\n'],['sp','<|end|>'],['nl','\n']];
+    if(m.call)return [['sp','<|assistant|>'],['nl','\n'],['sp','<|tool_call|>'],['tx',cj(CALLJ)],['nl','\n'],['sp','<|end|>'],['nl','\n']];
+    if(m.res)return [['sp','<|tool|>'],['nl','\n'],['tx',cj(RESJ)],['nl','\n'],['sp','<|end|>'],['nl','\n']];
+    return [['sp','<|'+m.r+'|>'],['nl','\n'],['tx',c],['nl','\n'],['sp','<|end|>'],['nl','\n']]}
+  if(f===1){var st=['sp','<|im_start|>'],en=['sp','<|im_end|>'];
+    if(m.r==='system')return [st,['tx','system'],['nl','\n'],['tx',c],['nl','\n'],['tg','<tools>'],['nl','\n'],['tx',tj],['nl','\n'],['tg','</tools>'],en,['nl','\n']];
+    if(m.call)return [st,['tx','assistant'],['nl','\n'],['tg','<tool_call>'],['nl','\n'],['tx',cj(CALLJ)],['nl','\n'],['tg','</tool_call>'],en,['nl','\n']];
+    if(m.res)return [st,['tx','user'],['nl','\n'],['tg','<tool_response>'],['nl','\n'],['tx',cj(RESJ)],['nl','\n'],['tg','</tool_response>'],en,['nl','\n']];
+    return [st,['tx',m.r],['nl','\n'],['tx',c],en,['nl','\n']]}
+  var hs=['sp','<|start_header_id|>'],he=['sp','<|end_header_id|>'],et=['sp','<|eot_id|>'];
+  if(m.r==='system')return [hs,['tx','system'],he,['nl','\n\n'],['tx',c],['nl','\n'],['tx','Tools: '+tj],et];
+  if(m.call)return [hs,['tx','assistant'],he,['nl','\n\n'],['tx',cj({name:'get_weather',parameters:{city:'Paris'}})],['sp','<|eom_id|>']];
+  if(m.res)return [hs,['tx','ipython'],he,['nl','\n\n'],['tx',cj(RESJ)],et];
+  return [hs,['tx',m.r],he,['nl','\n\n'],['tx',c],et]}
+function genSeg(){if(FM===0)return [['sp','<|assistant|>'],['nl','\n']];if(FM===1)return [['sp','<|im_start|>'],['tx','assistant'],['nl','\n']];return [['sp','<|start_header_id|>'],['tx','assistant'],['sp','<|end_header_id|>'],['nl','\n\n']]}
+function bosSeg(){return FM===0?[['sp','<|begin|>'],['nl','\n']]:FM===2?[['sp','<|begin_of_text|>']]:[]}
+function groups3(k,gen){var g=[],b=bosSeg(),i;if(b.length)g.push({m:-1,seg:b});for(i=0;i<=k;i++)g.push({m:i,seg:msgSeg(M3[i],k)});if(gen)g.push({m:-2,seg:genSeg()});return g}
+function tok3(k,gen){var n=0;groups3(k,gen).forEach(function(g){n+=est(g.seg)});return n}
+function draw3(){var gen=M3[K3].r==='user'||M3[K3].r==='tool',g=groups3(K3,gen),o='',i;
+  var j='<div class="mg tools'+(K3===0?' new':'')+'">tools: '+esc(JSON.stringify([TOOLJ],null,2))+'</div><div style="font:12.5px var(--mono);color:#888">messages: [</div>';
+  for(i=0;i<=K3;i++)j+='<div class="mg '+M3[i].r+(i===NEW3?' new':'')+'">'+esc(JSON.stringify(M3[i].j,null,2))+(i<K3?',':'')+'</div>';
+  $('js3').innerHTML=j+'<div style="font:12.5px var(--mono);color:#888">]</div>';
+  var col={system:'#7e57c2',user:'#1f5fbf',assistant:'#E35205',tool:'#2e7d32'};
+  g.forEach(function(gr){var role=gr.m>=0?M3[gr.m].r:'system',h='';
+    gr.seg.forEach(function(x){if(x[0]==='sp'||x[0]==='tg')h+='<span class="sp '+(x[0]==='tg'?'tg':(gr.m===-2?'gen':role))+'">'+esc(x[1])+'</span>';else if(x[0]==='nl')h+='<span class="nl">'+(x[1].length>1?'\u21b5\u21b5':'\u21b5')+'</span>\n';else h+='<span>'+esc(x[1])+'</span>'});
+    o+='<div style="border-left:4px solid '+(gr.m===-1?'#ddd':gr.m===-2?'#E35205':col[role])+';padding-left:8px;margin:3px 0;border-radius:2px;'+(gr.m===NEW3||(gr.m===-2&&NEW3===K3)?'animation:fl 1.4s ease-out':'')+'">'+h+'</div>'});
+  $('pp3').innerHTML=o;
+  $('ps3').innerHTML=gen?'The dashed marker at the end is the generation prompt: the model continues from here.'+(M3[K3].r==='tool'?' This is <b>call 2</b>: it contains everything from call 1 plus the tool call and its result.':''):'No call is made at this step: the message is stored and added to the next prompt.';
+  $('cap3').textContent='Step '+(K3+1)+' of 5: '+CAP3[K3];$('sl3').value=K3;
+  var h2='',calls=[],t;for(t=1;t<=K3;t++)if(M3[t].r==='user'||M3[t].r==='tool')calls.push(tok3(t,true));
+  var mx=Math.max(tok3(1,true),tok3(3,true));calls.forEach(function(v,n){h2+='<div class="cb"><b style="width:70px">Call '+(n+1)+'</b><i style="width:'+(v/mx*60)+'%"></i><span>about <b>'+v+'</b> tokens</span></div>'});
+  $('cb3').innerHTML=h2+(calls.length>1?'<div style="font-size:14px;line-height:1.7">One user question took <b>2 model calls</b>, and the tool list is part of both prompts.</div>':'')}
+function go3(k,fresh){K3=Math.max(0,Math.min(4,k));NEW3=fresh?K3:-9;draw3()}
+function setFM(f){FM=f;[$('fm'),$('fm2'),$('fm3')].forEach(function(sg){Array.prototype.forEach.call(sg.children,function(x){x.classList.toggle('pri',+x.getAttribute('data-f')===f)})});go(K,false);go3(K3,false);goT(KT,false)}
+$('fm2').addEventListener('click',function(e){var b=e.target.closest('button');if(b)setFM(+b.getAttribute('data-f'))});
+$('sl3').oninput=function(){go3(+this.value,true)};$('bk3').onclick=function(){go3(K3-1,true)};$('nx3').onclick=function(){go3(K3+1,true)};
+go3(2,false);
+/* ---- section 3: thinking ---- */
+var T1='Check primes up to √91 ≈ 9.5: 2, 3, 5, 7. 91 is odd, its digit sum is 10 (not a multiple of 3), it does not end in 0 or 5, and 7 × 13 = 91. So 91 is not prime.',
+    T2='Check primes up to √97 ≈ 9.8: 2, 3, 5, 7. 97 is odd, its digit sum is 16 (not a multiple of 3), it does not end in 0 or 5, and 7 × 14 = 98, so 7 does not divide it. So 97 is prime.';
+var MT=[{r:'system',c:'You are a helpful assistant.'},{r:'user',c:'Is 91 a prime number?'},{r:'assistant',c:'No. 91 = 7 × 13.',t:T1},{r:'user',c:'What about 97?'},{r:'assistant',c:'Yes, 97 is prime.',t:T2}];
+var CAPT=['The app starts with a system message','The user asks (call 1)','The model thinks, then answers','The user asks again (call 2): the old thinking is left out','The model thinks again, then answers'],KT=2,NEWT=2;
+function thinkOpen(){return FM===0?['sp','<|think|>']:['tg','<think>']}
+function thinkClose(){return FM===0?['sp','<|/think|>']:['tg','</think>']}
+function msgSegT(m,live){var f=FM,r=m.r,op,cl;
+  if(f===0){op=[['sp','<|'+r+'|>'],['nl','\n']];cl=[['nl','\n'],['sp','<|end|>'],['nl','\n']]}
+  else if(f===1){op=[['sp','<|im_start|>'],['tx',r],['nl','\n']];cl=[['sp','<|im_end|>'],['nl','\n']]}
+  else{op=[['sp','<|start_header_id|>'],['tx',r],['sp','<|end_header_id|>'],['nl','\n\n']];cl=[['sp','<|eot_id|>']]}
+  var mid=[];
+  if(m.t&&live)mid=[thinkOpen(),['nl','\n'],['tx',m.t],['nl','\n'],thinkClose(),['nl',f===0?'\n':'\n\n']];
+  else if(m.t)mid=[['dtg',thinkOpen()[1]],['dtx',m.t],['dtg',thinkClose()[1]],['nl','\n']];
+  return op.concat(mid,[['tx',m.c]],cl)}
+function groupsT(k,gen){var g=[],b=bosSeg(),i;if(b.length)g.push({m:-1,seg:b});for(i=0;i<=k;i++)g.push({m:i,seg:msgSegT(MT[i],i===k)});if(gen)g.push({m:-2,seg:genSeg()});return g}
+function drawT(){var gen=MT[KT].r==='user',g=groupsT(KT,gen),o='',i;
+  var j='<div style="font:12.5px var(--mono);color:#888">[</div>';
+  for(i=0;i<=KT;i++){var m=MT[i],ob={role:m.r};if(m.t&&i===KT)ob.reasoning_content=m.t;ob.content=m.c;j+='<div class="mg '+m.r+(i===NEWT?' new':'')+'">'+esc(JSON.stringify(ob,null,2))+(i<KT?',':'')+'</div>'}
+  $('jst').innerHTML=j+'<div style="font:12.5px var(--mono);color:#888">]</div>'+(KT>=3?'<div style="font-size:12.5px;color:#555;margin-top:4px">The earlier reply is sent back with its <code>content</code> only; the <code>reasoning_content</code> is not included.</div>':'');
+  var col={system:'#7e57c2',user:'#1f5fbf',assistant:'#E35205'};
+  g.forEach(function(gr){var role=gr.m>=0?MT[gr.m].r:'system',h='';
+    gr.seg.forEach(function(x){if(x[0]==='sp'||x[0]==='tg')h+='<span class="sp '+(x[0]==='tg'?'tg':(gr.m===-2?'gen':role))+'">'+esc(x[1])+'</span>';
+      else if(x[0]==='dtg')h+='<span class="sp tg" style="text-decoration:line-through;opacity:.6">'+esc(x[1])+'</span>';
+      else if(x[0]==='dtx')h+='<span style="text-decoration:line-through;color:#aaa">'+esc(x[1])+'</span>';
+      else if(x[0]==='nl')h+='<span class="nl">'+(x[1].length>1?'\u21b5\u21b5':'\u21b5')+'</span>\n';else h+='<span>'+esc(x[1])+'</span>'});
+    o+='<div style="border-left:4px solid '+(gr.m===-1?'#ddd':gr.m===-2?'#E35205':col[role])+';padding-left:8px;margin:3px 0;border-radius:2px;'+(gr.m===NEWT||(gr.m===-2&&NEWT===KT)?'animation:fl 1.4s ease-out':'')+'">'+h+'</div>'});
+  $('ppt').innerHTML=o;
+  $('pst').innerHTML=gen?'The model is asked to continue from the dashed marker: it will write the thinking first, then the answer.'+(KT===3?' The struck-through text is the old thinking: it is <b>not</b> part of this prompt.':''):'The reply is what the model just wrote: thinking first, then the answer.';
+  $('capt').textContent='Step '+(KT+1)+' of 5: '+CAPT[KT];$('slt').value=KT;
+  var h2='',reps=[],mx=0;for(i=0;i<=KT;i++)if(MT[i].t){var a=Math.round(MT[i].t.length/4),b=Math.round(MT[i].c.length/4);reps.push([i,a,b])}
+  [T1,T2].forEach(function(t,n){mx=Math.max(mx,Math.round(t.length/4)+Math.round(MT[n?4:2].c.length/4))});
+  reps.forEach(function(x,n){h2+='<div class="cb"><b style="width:70px">Reply '+(n+1)+'</b><i style="width:'+(x[1]/mx*55)+'%;background:#8fb0e6"></i><i style="width:'+(x[2]/mx*55)+'%"></i><span>thinking <b>'+x[1]+'</b> + answer <b>'+x[2]+'</b> = about <b>'+(x[1]+x[2])+'</b> output tokens</span></div>'});
+  if(reps.length){h2+='<div style="font-size:12.5px;color:#555">Blue = thinking, orange = answer (estimates, about 1 token per 4 characters).</div>';var r0=reps[0];h2+='<div style="font-size:14px;line-height:1.7;margin-top:4px">'+(KT>=3?'Reply 1 was paid for as <b>'+(r0[1]+r0[2])+'</b> output tokens, but only its <b>'+r0[2]+'</b>-token answer is sent again as input in call 2. The thinking is not re-sent.':'The thinking is about <b>'+Math.round(r0[1]/(r0[1]+r0[2])*100)+'%</b> of this reply’s output tokens, and it is billed as output like the answer.')+'</div>'}
+  $('cbt').innerHTML=h2}
+function goT(k,fresh){KT=Math.max(0,Math.min(4,k));NEWT=fresh?KT:-9;drawT()}
+$('fm3').addEventListener('click',function(e){var b=e.target.closest('button');if(b)setFM(+b.getAttribute('data-f'))});
+$('slt').oninput=function(){goT(+this.value,true)};$('bkt').onclick=function(){goT(KT-1,true)};$('nxt').onclick=function(){goT(KT+1,true)};
+goT(2,false);
+</script>
+</body>
+</html>
