@@ -111,7 +111,7 @@ Static site: index.html, style.css, app.js (no build step).
     <div style="overflow-x:auto"><svg id="lp" viewBox="0 0 900 300" width="100%" style="min-width:700px;max-width:900px"></svg></div>
     <div id="tot" style="font-size:14px;line-height:1.7"></div>
     <div class="note"><b>Reply to user</b> is the last turn: the model calls no more tools and just writes a short message (&ldquo;done, I changed X, Y, Z&rdquo;). It is <i>not</i> a compression of the context. It still reads everything once more, so it is often the turn with the largest input but only a tiny output.</div>
-    <div class="note">Cache here means: an unchanged beginning of the context is reused and billed at about a tenth of normal input (typical, varies by provider). It is the same idea as the <a href="../advanced/kv-cache.html">KV cache</a>, kept between calls. "Cost units" = input tokens at 1, cached input at 0.1, output at 5: illustrative ratios, not a price list.</div>
+    <div class="note">Cache here means: an unchanged beginning of the context is reused and billed at about a tenth of normal input (typical, varies by provider). It is the same idea as the <a href="../advanced/kv-cache.html">KV cache</a>, kept between calls. <a href="../advanced/prompt-cache.html">Prompt Caching</a> shows what breaks it and when it pays off. "Cost units" = input tokens at 1, cached input at 0.1, output at 5: illustrative ratios, not a price list.</div>
   </div>
 
   <div class="card" id="s3"><h2><i>3</i>The three tasks side by side</h2>

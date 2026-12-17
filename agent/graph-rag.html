@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Graph RAG</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/viz.css">
+<script src="../assets/site.js"></script>
+<script src="../assets/viz.js"></script>
+<style>
+  .cc{border:1px solid #ddd;border-radius:8px;padding:6px 9px;margin:5px 0;font-size:13px;line-height:1.5;background:#fff}
+  .cc b.n{font:700 11px var(--mono);color:var(--dim);margin-right:6px}
+  .cc.hit{background:#dff1df;border-color:#6fb56f} .cc.need{border-style:dashed;border-color:#E35205}
+  .cc mark{background:#fde4d4;border-radius:3px;padding:0 2px}
+  .cc .tr{display:block;font:11.5px var(--mono);color:#555;margin-top:2px}
+  .cc .sc{float:right;font:700 11px var(--mono);color:#555}
+  .cm{border-left:5px solid;border-radius:6px;background:#fafafa;padding:7px 10px;margin:6px 0;font-size:13px;line-height:1.5}
+  .cap{font-size:13.5px;line-height:1.6;min-height:42px;margin:8px 0}
+  .ans{border:1.5px solid #bbb;border-radius:8px;padding:8px 11px;font-size:13.5px;line-height:1.55;margin-top:8px;background:#fff}
+  .ans.ok{border-color:#2e9e44;background:#f1faf1} .ans.no{border-color:#E35205;background:#fdf3ec}
+  .vs{font-size:13px;font-weight:700;margin:4px 0}
+  .cb{display:flex;align-items:center;gap:8px;font:12.5px var(--mono)} .cb .b{display:inline-block;height:12px;border-radius:3px}
+  #s1 .two,#s2 .two{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+  @media(max-width:800px){#s1 .two,#s2 .two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Graph RAG: <span>retrieve by connections, not only by similarity</span></h1>
+  <div class="sub">Ordinary <a href="rag.html">RAG</a> finds text chunks that <i>look like</i> the question. Graph RAG first turns the documents into a <b>graph of entities and relationships</b>, then uses the graph to follow links between facts and to summarise whole topics. This page follows the design of Microsoft's open-source GraphRAG; other systems differ.</div>
+
+  <div class="card" id="s0"><h2><i>0</i>The short answer</h2>
+    <div class="cn">
+      <div><b class="h">Problem</b>Plain RAG struggles when the answer needs <b>several chunks linked together</b>, or when the question is about the <b>whole collection</b> ("what are the main themes?").</div>
+      <div><b class="h">Idea</b>Use an LLM to extract <b>entities and relationships</b> from the text, build a graph, group it into <b>communities</b> and summarise each one. Then search the graph, or the summaries.</div>
+      <div><b class="h">Cost</b>The graph and summaries must be built <b>before</b> any question, using LLM calls over the whole corpus. Global questions cost many calls too.</div>
+    </div>
+  </div>
+
+  <div class="card" id="s1"><h2><i>1</i>Build the graph (indexing)</h2>
+    <p>A toy corpus of 6 short chunks (made up). Press <b>Next</b> to run the indexing steps in order.</p>
+    <div class="sl"><button id="b1" onclick="go1(st-1)">◀ Back</button><button class="pri" id="n1" onclick="go1(st+1)">Next ▶</button><span id="sn" style="font-weight:700;font-size:13px"></span></div>
+    <div class="cap" id="c1"></div>
+    <div class="two">
+      <div id="l1"></div>
+      <div><div style="overflow-x:auto"><svg id="g1" viewBox="0 0 520 330" width="100%" style="min-width:420px;max-width:520px"></svg></div><div class="legend" id="lg1"></div></div>
+    </div>
+    <div id="sm"></div>
+    <div class="note">Toy: the entities and relationships were written by hand (a real LLM extracts them and also extracts "claims"). The three communities were also set by hand; the real pipeline finds them with hierarchical clustering (Leiden) and an LLM writes the summaries. Real systems have thousands of nodes, not nine.</div>
+  </div>
+
+  <div class="card" id="s2"><h2><i>2</i>Ask: plain RAG vs graph search</h2>
+    <p>Pick a question from the list. <b>Plain RAG</b> is a vector search: the question and every chunk become a vector, chunks are ranked by <b>cosine similarity</b>, and the top <b>k</b> are sent. In this toy a vector has 3 numbers that I set by hand: roughly how much a text is about the <b>Nova Labs team</b>, the <b>Kite side</b> (university and research) and the <b>Orbit side</b> (supply). <b>Graph local search</b> works in two steps. Step 1 finds <b>start entities</b>: the question is compared with every entity and the top <b>n</b> with a similarity of at least 0.5 are used (these similarity scores are also made up by me). Step 2 follows edges: with one start entity it takes everything within <b>h</b> hops; with several it takes every route of at most <b>h</b> hops between each pair. The dashed orange outline marks the chunks the answer needs (for question 2, the shortest route).</p>
+    <div class="sl"><b>Question</b><select id="qs" onchange="setQ(+this.value)" style="max-width:100%"></select></div>
+    <div class="sl"><b>Top-k (plain)</b><input type="range" id="kk" min="1" max="6" value="2"><span class="v" id="kv"></span>
+      <b style="min-width:0">Hops h (graph)</b><input type="range" id="hh" min="0" max="4" value="2"><span class="v" id="hv"></span>
+      <b style="min-width:0">Start entities n</b><input type="range" id="nn" min="1" max="4" value="2"><span class="v" id="nv"></span></div>
+    <div class="two">
+      <div><div class="vs">Plain RAG (vector search)</div><div id="pl"></div><div id="pa"></div></div>
+      <div><div class="vs">Graph local search</div><div id="el" style="font-size:12.5px;margin-bottom:4px"></div><div style="overflow-x:auto"><svg id="g2" viewBox="0 0 520 330" width="100%" style="min-width:420px;max-width:520px"></svg></div><div id="gl"></div><div id="ga"></div></div>
+    </div>
+    <div class="note">Both sides are simulated, with fixed answers, and the vectors are <b>made-up numbers I chose to look plausible</b>, not the output of an embedding model. A real model gives different numbers and rankings. The panels show <i>which chunks reach the model</i> and whether those chunks contain what the answer needs. Notice the cost: plain RAG can often fix a miss by raising k, at the price of sending more chunks, and for question 2 it only succeeds by luck, through a different, longer route. Question 3 needs a chain that starts at one named person (Lena, then her co-author, then the company), which is where following edges helps: with h = 2 the graph still misses the last link, with h = 3 it gets there.</div>
+  </div>
+
+  <div class="card" id="s3"><h2><i>3</i>A realistic example: why was the shipment late?</h2>
+    <p>A made-up but realistic case: <b>12 short documents</b> (logs and emails) about a late shipment of frozen shrimp. The cause is spread over several documents, and the ones that explain it <b>never mention the shipment number</b>. Plain RAG here is a real <b>TF-IDF vector search</b> computed from the text (no hand-set numbers). Both sides get the <b>same budget</b>: k items sent to the model.</p>
+    <details style="margin:6px 0 10px"><summary style="cursor:pointer;font-weight:700;font-size:13.5px">Show the 12 documents</summary><div id="rdocs" style="margin-top:6px"></div></details>
+    <div class="sl"><b>Question</b><select id="rq" style="max-width:100%"></select></div>
+    <div class="sl"><b>Budget k</b><input type="range" id="rk" min="1" max="8" value="4"><span class="v" id="rkv"></span>
+      <b style="min-width:0">Hops h</b><input type="range" id="rh" min="0" max="5" value="2"><span class="v" id="rhv"></span>
+      <label style="font-size:13px"><input type="checkbox" id="rr" checked> add community report</label></div>
+    <div style="overflow-x:auto"><svg id="rg" viewBox="0 0 900 330" width="100%" style="min-width:760px;max-width:900px"></svg></div>
+    <div class="legend" id="rlg"></div>
+    <div class="two">
+      <div><div class="vs">Plain RAG (TF-IDF vector search)</div><div id="rpl"></div><div id="rpa"></div></div>
+      <div><div class="vs">Graph local search</div><div id="rgl"></div><div id="rga"></div></div>
+    </div>
+    <div class="note"><b>What is real and what is made up.</b> Real: the TF-IDF scores and the graph walk are computed live from the text and the edges. Made up by me: the 12 documents, the entities and relationships (an LLM would extract them and might miss or merge some), the four communities and their reports (written by hand; the real pipeline clusters the graph and an LLM writes them), and the answers, which are assembled only from the facts in what was retrieved. The community report is built <b>before</b> any question is asked: try unticking it, and with a small k the graph side fails too. A dense embedding model would score the cause documents low, but probably not zero as TF-IDF does here. Question 2 shows the opposite case: when the answer sits in chunks that look like the question, plain RAG is enough.</div>
+  </div>
+
+  <div class="card" id="s4"><h2><i>4</i>Which one when</h2>
+    <div style="overflow-x:auto"><table class="t">
+      <tr><th style="width:130px">Method</th><th>Good for</th><th>How it finds context</th></tr>
+      <tr><td><b>Plain RAG</b></td><td>Answers that sit in one or a few chunks that resemble the question</td><td>Embed chunks, take the top-k most similar</td></tr>
+      <tr><td><b>Local search</b></td><td>Questions about <b>specific entities</b> and how they relate</td><td>Combine data from the knowledge graph with the raw text chunks</td></tr>
+      <tr><td><b>Global search</b></td><td>Questions about the <b>dataset as a whole</b></td><td>Map-reduce over the community reports</td></tr>
+    </table></div>
+    <div class="note"><b>Facts from the GraphRAG docs</b> (<a href="https://microsoft.github.io/graphrag/" target="_blank" rel="noopener">microsoft.github.io/graphrag</a>, read 2026-12-17): the index slices the corpus into text units, extracts entities, relationships and claims, clusters the graph hierarchically with the Leiden technique, then summarises each community bottom-up. Local search is described as identifying entities "semantically-related" to the query (its diagram labels the first step "Entity Description Embedding", but the page does not name the embedding model, vector store or ranking method), then pulling connected entities, relationships and the linked text chunks, "prioritized and filtered" to fit the context window. Global search does not retrieve by similarity at all. Local search is the mode used in the examples above; Global search (map-reduce over the community reports) is only described in the table; the docs also list DRIFT and Basic (plain top-k) search. They say that out-of-the-box results may need <b>prompt tuning</b>, and that global search is resource-intensive. I did not find call counts or prices on the pages I read, so none are given here. The docs link the original paper as <a href="https://arxiv.org/pdf/2404.16130" target="_blank" rel="noopener">arXiv 2404.16130</a>. Compare with plain <a href="rag.html">RAG</a>, and with <a href="../eval/distance.html">distance measures</a> for the similarity step.</div>
+  </div>
+</div>
+
+<script>
+var CH=['Mira founded Nova Labs in Bangkok.','Nova Labs hired Arun to lead the battery team.','Arun and Lena co-wrote a solid-state paper.','Lena works at Kite University, where she teaches materials.','Nova Labs bought cells from Orbit Supply, run by Dev.','Dev\'s company, Orbit Supply, also sells to Kite University.'];
+var ND=[['Mira',51,40,0],['Nova Labs',136,125,0],['Bangkok',60,215,0],['Arun',255,40,0],['solid-state paper',374,75,1],['Lena',442,150,1],['Kite University',374,245,1],['Orbit Supply',230,230,2],['Dev',162,305,2]];
+var ED=[[0,1,'founded',1],[1,2,'based in',1],[1,3,'hired',2],[3,4,'co-wrote',3],[5,4,'co-wrote',3],[5,6,'works at',4],[1,7,'buys from',5],[8,7,'runs',5],[7,6,'sells to',6]];
+var CC=['#E35205','#1f5fbf','#2e9e44','#8a4bd0'],CL=['#fdeee5','#e8f0fb','#e6f5e9','#f1e8fa'];
+var CS=['Nova Labs: a Bangkok company founded by Mira; Arun leads its battery team.','Research: Lena teaches materials at Kite University and co-wrote a solid-state paper with Arun.','Supply: Orbit Supply, run by Dev, sells cells to Nova Labs and to Kite University.'];
+function nw(i,N){return (N||ND)[i][0].length*6.8+16}
+function drawG(id,o){var s='',lab='',i,e,a,b,x1,y1,x2,y2,col,w,d,N=o.nd||ND,ED2=o.ed||ED;
+  if(o.edges)for(i=0;i<ED2.length;i++){e=ED2[i];a=N[e[0]];b=N[e[1]];col='#bbb';w=1.6;d='';
+    if(o.he&&o.he[i]){col='#E35205';w=3.5}else if(o.col&&a[3]!=b[3])d=' stroke-dasharray="5 4"';
+    s+='<line x1="'+a[1]+'" y1="'+a[2]+'" x2="'+b[1]+'" y2="'+b[2]+'" stroke="'+col+'" stroke-width="'+w+'"'+d+'/>';
+    var lx=(a[1]+b[1])/2;if(Math.abs(a[2]-b[2])<30){var wa=nw(e[0],N)/2,wb=nw(e[1],N)/2,sg=b[1]>a[1]?1:-1;lx=a[1]+sg*wa+(b[1]-a[1]-sg*(wa+wb))/2}
+    lab+='<text x="'+lx+'" y="'+((a[2]+b[2])/2-3)+'" font-size="9" text-anchor="middle" fill="#666" stroke="#fff" stroke-width="3" paint-order="stroke">'+e[2]+'</text>'}
+  if(o.nodes)for(i=0;i<N.length;i++){a=N[i];var W=nw(i,N),fill='#fff',st='#888',sw=1.5;
+    if(o.col){fill=CL[a[3]];st=CC[a[3]]}
+    if(o.hn&&o.hn[i]){st='#E35205';sw=3}
+    if(o.seed&&o.seed[i]){fill='#fdeee5';st='#E35205';sw=3.5}
+    s+='<rect x="'+(a[1]-W/2)+'" y="'+(a[2]-12)+'" width="'+W+'" height="24" rx="12" fill="'+fill+'" stroke="'+st+'" stroke-width="'+sw+'"/><text x="'+a[1]+'" y="'+(a[2]+4)+'" font-size="11" text-anchor="middle" fill="#222">'+a[0]+'</text>'}
+  s+=lab;
+  if(!o.nodes)s+='<text x="260" y="165" font-size="13" text-anchor="middle" fill="#999">the graph is built in step 3</text>';
+  $(id).innerHTML=s}
+
+/* ---- section 1 ---- */
+var st=0,STP=['1. Slice into text units','2. Extract entities and relationships','3. Build the graph','4. Find communities','5. Summarise each community'];
+var CAP1=['The corpus is cut into small <b>text units</b> (here, one sentence each). These are the pieces the rest of the pipeline works on.',
+ 'An LLM reads each unit and extracts <b>entities</b> (highlighted) and the <b>relationships</b> between them (the arrows under each chunk).',
+ 'Entities become nodes and relationships become edges. Names that appear in several chunks (Nova Labs, Orbit Supply, Kite University) become <b>one node</b>, which is what links facts from different chunks.',
+ 'The graph is clustered into <b>communities</b>: groups of nodes that are densely connected. Dashed edges link different communities.',
+ 'An LLM writes a <b>report for each community</b>. Global search reads these summaries, and local search can add them to its context (section 3).'];
+function trip(n){var o='',i;for(i=0;i<ED.length;i++)if(ED[i][3]==n)o+='<span class="tr">'+ND[ED[i][0]][0]+' —'+ED[i][2]+'→ '+ND[ED[i][1]][0]+'</span>';return o}
+function mk(t){var i,n;for(i=0;i<ND.length;i++){n=ND[i][0].replace(/[.*+?^${}()|[\]\\]/g,'\\$&');t=t.replace(new RegExp('(^|[^>\\w-])('+n+')(?![\\w-])'),'$1<mark>$2</mark>')}return t}
+function go1(k){st=Math.max(0,Math.min(4,k));var h='',i;
+  $('b1').disabled=st==0;$('n1').disabled=st==4;$('sn').textContent=STP[st];$('c1').innerHTML=CAP1[st];
+  for(i=0;i<CH.length;i++)h+='<div class="cc"><b class="n">#'+(i+1)+'</b>'+(st>=1?mk(CH[i]):CH[i])+(st>=1?trip(i+1):'')+'</div>';
+  $('l1').innerHTML=h;
+  drawG('g1',{nodes:st>=2,edges:st>=2,col:st>=3});
+  $('lg1').innerHTML=st>=3?'<span class="sw" style="background:'+CC[0]+';margin-left:0"></span>Nova Labs <span class="sw" style="background:'+CC[1]+'"></span>Research <span class="sw" style="background:'+CC[2]+'"></span>Supply':'';
+  h='';if(st>=4)for(i=0;i<3;i++)h+='<div class="cm" style="border-color:'+CC[i]+'"><b>Community report '+(i+1)+'.</b> '+CS[i]+'</div>';
+  $('sm').innerHTML=h}
+
+/* ---- section 2 ---- */
+/* hand-set toy vectors: roughly how much a text is about (Nova Labs team, Kite University side, Orbit Supply side) */
+var CV=[[3,2.5,0],[2,0.5,0],[1,3,0],[1,2.5,0],[1,0,2],[0,1,2]];
+var QS=[
+ {q:'Who runs Orbit Supply?',v:[0,0,1],es:[.2,.45,.1,.2,.15,.2,.42,.93,.81],need:[[5],[6]],ans:['Dev runs Orbit Supply.','Dev runs Orbit Supply.']},
+ {q:'How is Nova Labs connected to Kite University?',v:[1,1,0],es:[.45,.91,.25,.52,.3,.5,.89,.48,.3],need:[[5,6],[2,3,4]],ans:['Nova Labs buys cells from Orbit Supply, which also sells to Kite University.','Nova Labs hired Arun, who co-wrote a paper with Lena, who works at Kite University.']},
+ {q:'Which company employs the co-author of Lena\'s paper?',v:[0.5,1,0],es:[.15,.35,.1,.45,.48,.92,.42,.2,.1],need:[[2,3]],ans:['Lena co-wrote a solid-state paper with Arun, and Nova Labs hired Arun, so the company is Nova Labs.']}];
+function cosv(a,b){var d=0,x=0,y=0,i;for(i=0;i<a.length;i++){d+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i]}return d/Math.sqrt(x*y)}
+var qi=1;
+(function(){var h='',i;for(i=0;i<QS.length;i++)h+='<option value="'+i+'">'+(i+1)+'. '+QS[i].q+'</option>';$('qs').innerHTML=h;$('qs').value=qi})();
+function setQ(i){qi=i;draw2()}
+function covers(need,got){var i,j,ok;for(i=0;i<need.length;i++){ok=true;for(j=0;j<need[i].length;j++)if(!got[need[i][j]])ok=false;if(ok)return i}return -1}
+function missing(need,got){var best=null,i,j,m;for(i=0;i<need.length;i++){m=[];for(j=0;j<need[i].length;j++)if(!got[need[i][j]])m.push(need[i][j]);if(best===null||m.length<best.length)best=m}return best}
+function nbrEdges(seed,h){var d={},q=[seed],i,e,res={};d[seed]=0;
+  while(q.length){var u=q.shift();if(d[u]>=h)continue;for(i=0;i<ED.length;i++){e=ED[i];var v=e[0]==u?e[1]:(e[1]==u?e[0]:-1);if(v>=0&&d[v]===undefined){d[v]=d[u]+1;q.push(v)}}}
+  for(i=0;i<ED.length;i++)if(d[ED[i][0]]!==undefined&&d[ED[i][1]]!==undefined)res[i]=1;return res}
+function pathEdges(a,b,h){var res={},seen={};
+  function dfs(u,len,path){if(u==b){path.forEach(function(x){res[x]=1});return}
+    if(len==h)return;seen[u]=1;
+    for(var i=0;i<ED.length;i++){var e=ED[i],v=e[0]==u?e[1]:(e[1]==u?e[0]:-1);if(v>=0&&!seen[v]){path.push(i);dfs(v,len+1,path);path.pop()}}
+    seen[u]=0}
+  dfs(a,0,[]);return res}
+function draw2(){
+  var Q=QS[qi],k=+$('kk').value,h=+$('hh').value,i,j,sc=[],idx=[],got={},sel={};
+  $('kv').textContent=k;$('hv').textContent=h;
+  for(i=0;i<CH.length;i++){sc.push(cosv(Q.v,CV[i]));idx.push(i)}
+  idx.sort(function(a,b){return sc[b]-sc[a]});
+  for(i=0;i<k;i++){got[idx[i]+1]=1;sel[idx[i]]=1}
+  var h1='<div class="row" style="font-size:12.5px">Question: <strong>'+Q.q+'</strong><br>its vector: <code>('+Q.v.join(', ')+')</code></div>';
+  for(i=0;i<CH.length;i++){var need=false;if(Q.need[0].indexOf(i+1)>=0)need=true;
+    h1+='<div class="cc'+(sel[i]?' hit':'')+(need?' need':'')+'"><span class="sc"><code>('+CV[i].join(', ')+')</code> cos '+sn(sc[i],2)+'</span><b class="n">#'+(i+1)+'</b>'+CH[i]+'</div>'}
+  $('pl').innerHTML=h1;
+  var okP=covers(Q.need,got),sent=Object.keys(got).length;
+  $('pa').innerHTML=verdict(okP,sent,Q,missing(Q.need,got),'');
+  /* graph */
+  var he={},hn={},seed={},cg={};
+  var nS=+$('nn').value,ord=[],sd=[],TH=0.5,a,b,pe;$('nv').textContent=nS;
+  for(i=0;i<ND.length;i++)ord.push(i);ord.sort(function(x,y){return Q.es[y]-Q.es[x]});
+  for(i=0;i<nS;i++)if(Q.es[ord[i]]>=TH)sd.push(ord[i]);
+  var eh='<div class="row" style="margin:2px 0"><span style="font-weight:700">Step 1: entities most similar to the question</span> (needs score &ge; '+TH+')</div>';
+  for(i=0;i<5;i++){var on=sd.indexOf(ord[i])>=0;eh+='<div class="cb" style="margin:1px 0"><span class="l" style="min-width:120px;font-weight:'+(on?700:400)+'">'+ND[ord[i]][0]+'</span><span class="b" style="width:'+Math.round(150*Q.es[ord[i]])+'px;background:'+(on?'#E35205':'#cfd8e6')+'"></span><span>'+f(Q.es[ord[i]],2)+(on?' ← start':'')+'</span></div>'}
+  $('el').innerHTML=eh;
+  sd.forEach(function(x){seed[x]=1;hn[x]=1});
+  if(sd.length==1)he=nbrEdges(sd[0],h);
+  else for(a=0;a<sd.length;a++)for(b=a+1;b<sd.length;b++){pe=pathEdges(sd[a],sd[b],h);for(i in pe)he[i]=1}
+  for(i in he){hn[ED[i][0]]=1;hn[ED[i][1]]=1;cg[ED[i][3]]=1}
+  drawG('g2',{nodes:1,edges:1,he:he,hn:hn,seed:seed});
+  if(sd.length==0){
+    $('gl').innerHTML='<div class="row">No entity is similar enough to the question, so local search has nowhere to start. Questions like this are for <b>Global search</b> (see the table in section 4).</div>';
+    $('ga').innerHTML='<div class="ans no">Local search is not the right tool here. It would only see a neighbourhood, not the whole collection.</div>'}
+  else{
+    var cs=Object.keys(cg).map(Number).sort(function(a,b){return a-b});
+    $('gl').innerHTML='<div class="row" style="font-size:13px">Edges followed: <strong>'+Object.keys(he).length+'</strong> · chunks sent: <strong>'+(cs.length?cs.join(', '):'none')+'</strong></div>';
+    $('ga').innerHTML=verdict(covers(Q.need,cg),cs.length,Q,missing(Q.need,cg),sd.length>=2&&cs.length==0?'The start entities are not connected within '+h+' hop'+(h==1?'':'s')+'. Raise h, or n.':(sd.length==1&&h==0?'With h = 0 only the entity itself is known, no relationships. Raise h.':''))}}
+function verdict(ok,sent,Q,miss,extra){
+  if(ok>=0)return '<div class="ans ok"><b>Complete</b> with '+sent+' chunk'+(sent==1?'':'s')+'. Answer: '+(Q.ans[ok]||'(see section 4)')+(Q.need.length>1&&ok>0?' (found through the longer route)':'')+'</div>';
+  return '<div class="ans no"><b>Incomplete</b> ('+sent+' chunk'+(sent==1?'':'s')+' sent). Missing chunk'+(miss.length==1?'':'s')+' '+miss.join(', ')+'. '+(extra||'')+'</div>'}
+$('kk').oninput=draw2;$('hh').oninput=draw2;$('nn').oninput=draw2;
+
+/* ---- section 3: realistic example (TF-IDF vs graph) ---- */
+var DC=['Shipment SH-4471 carried 18 tonnes of frozen shrimp from Songkhla to Rotterdam for Delft Retail. It arrived on 14 April, nine days after the planned date.',
+'SH-4471 was held at the Laem Chabang port gate on 2 March because the export health certificate for lot SL-208 was missing.',
+'The certificate could not be issued until Aqualab, the accredited laboratory for lot SL-208, released its test report on 8 March.',
+'Aqualab halted all testing from 24 February to 7 March after a power cut in Songkhla destroyed its cold storage.',
+'The 24 February power cut was caused by storm damage to the main Songkhla substation.',
+'The container missed MV Orchid Star, which left Laem Chabang on 3 March, and was rebooked on MV Pearl Bay, which left on 12 March.',
+'MV Pearl Bay reached Rotterdam on 14 April; unloading was delayed by one day by a port strike.',
+'Shipment SH-4502, dried squid for Hamburg, arrived two days late because of a customs strike in Hamburg.',
+'Deliveries more than five days late trigger the penalty clause in the Delft Retail contract.',
+'Delft Retail asked why SH-4471 was late and wants a written explanation by 20 April.',
+'Cold storage at the Songkhla fish market is inspected every June.',
+'The Hamburg customs strike ended on 20 February.'];
+var RN=[['SH-4471',690,160,0,'shipment SH-4471 frozen shrimp'],['Health certificate',575,70,0,'export health certificate'],['Aqualab',420,70,0,'Aqualab laboratory test report'],['Power cut',275,70,0,'power cut'],['Substation damage',90,70,0,'storm damage substation'],
+ ['Orchid Star',560,250,1,'MV Orchid Star vessel'],['Pearl Bay',680,290,1,'MV Pearl Bay vessel'],['Rotterdam strike',825,290,1,'Rotterdam port strike'],
+ ['Delft Retail',835,165,2,'Delft Retail customer contract'],['Penalty clause',835,225,2,'penalty clause late deliveries'],
+ ['SH-4502',120,250,3,'shipment SH-4502 dried squid Hamburg'],['Hamburg strike',290,250,3,'Hamburg customs strike']];
+var RE=[[0,1,'held for',[2]],[1,2,'waited for',[3]],[2,3,'halted by',[4]],[3,4,'caused by',[5]],[0,5,'missed',[6]],[0,6,'rebooked on',[6]],[6,7,'delayed by',[7]],[0,8,'shipped for',[1,10]],[8,9,'has',[9]],[10,11,'delayed by',[8,12]]];
+var RP=['SH-4471 was held at the port gate on 2 March because its export health certificate was missing. The certificate waited for Aqualab\'s test report. Aqualab had halted testing from 24 February to 7 March after a power cut destroyed its cold storage, and the power cut was caused by storm damage to the Songkhla substation.',
+ 'SH-4471 missed MV Orchid Star (3 March) and was rebooked on MV Pearl Bay (12 March), which reached Rotterdam on 14 April after a one-day strike delay.',
+ 'Delft Retail\'s contract has a penalty clause for deliveries more than five days late, and Delft Retail asked about SH-4471.',
+ 'SH-4502 arrived two days late because of a customs strike in Hamburg.'];
+var RPF=[['cert','lab','power','storm'],['rebook'],['pen'],[]],CF={1:'nine',2:'cert',3:'lab',4:'power',5:'storm',6:'rebook',9:'pen'};
+var FT={cert:'SH-4471 was held at the port gate on 2 March because its export health certificate was missing.',lab:'The certificate had to wait for the test report from the laboratory Aqualab.',power:'Aqualab had halted testing from 24 February to 7 March after a power cut destroyed its cold storage.',storm:'The power cut was caused by storm damage to the Songkhla substation.',rebook:'The container missed the 3 March vessel and sailed on 12 March, nine days later.',nine:'SH-4471 arrived nine days after the planned date.',pen:'Deliveries more than five days late trigger the penalty clause in the Delft Retail contract.'};
+var RQ=[{q:'Why was shipment SH-4471 late?',key:['cert','lab','power','storm'],ord:['cert','lab','power','storm','rebook'],fin:''},
+ {q:'Does the Delft Retail penalty clause apply to shipment SH-4471?',key:['pen','nine'],ord:['pen','nine'],fin:'Nine days is more than five, so the clause applies.'}];
+var RSTOP={};'why was the a an of to in on for by and is does what did it its that which after from because until or be has had at this than more were are with not so as'.split(' ').forEach(function(w){RSTOP[w]=1});
+function tok(t){var w=t.toLowerCase().replace(/[^a-z0-9\- ]/g,' ').split(/\s+/),o=[],i,x;for(i=0;i<w.length;i++){x=w[i];if(!x||RSTOP[x])continue;if(x.length>3&&x.slice(-1)=='s'&&x.slice(-2)!='ss')x=x.slice(0,-1);o.push(x)}return o}
+var DF={};DC.forEach(function(c){var u={};tok(c).forEach(function(t){u[t]=1});for(var t in u)DF[t]=(DF[t]||0)+1});
+function idf(t){return Math.log((DC.length+1)/((DF[t]||0)+0.5))}
+function tv(t){var v={},a=tok(t),i;for(i=0;i<a.length;i++)v[a[i]]=(v[a[i]]||0)+1;for(i in v)v[i]*=idf(i);return v}
+function cosm(a,b){var d=0,x=0,y=0,i;for(i in a){x+=a[i]*a[i];if(b[i])d+=a[i]*b[i]}for(i in b)y+=b[i]*b[i];return x&&y?d/Math.sqrt(x*y):0}
+var DV=DC.map(tv),RV=RN.map(function(n){return tv(n[4])}),rqi=0;
+function rbfs(starts,h){var d={},q=starts.slice(),i,e,u,v;starts.forEach(function(x){d[x]=0});
+  while(q.length){u=q.shift();if(d[u]>=h)continue;for(i=0;i<RE.length;i++){e=RE[i];v=e[0]==u?e[1]:(e[1]==u?e[0]:-1);if(v>=0&&d[v]===undefined){d[v]=d[u]+1;q.push(v)}}}return d}
+function facts(items){var f={},i,j;items.forEach(function(it){if(it.t=='r'){RPF[it.c].forEach(function(x){f[x]=1})}else if(CF[it.c])f[CF[it.c]]=1});return f}
+function ansBox(Q,f,n){var cov=Q.ord.filter(function(x){return f[x]}),full=Q.key.every(function(x){return f[x]}),o;
+  o=cov.length?cov.map(function(x){return FT[x]}).join(' '):'The retrieved text does not say.';
+  if(full&&Q.fin)o+=' '+Q.fin;
+  var miss=Q.key.filter(function(x){return !f[x]});
+  return '<div class="ans '+(full?'ok':'no')+'"><b>'+(full?'Complete':(cov.length?'Partial':'Cannot answer'))+'</b> ('+n+' item'+(n==1?'':'s')+' sent, '+Q.key.filter(function(x){return f[x]}).length+' of '+Q.key.length+' key facts). '+o+(full?'':' <i>Missing: '+miss.map(function(x){return x}).join(', ')+'.</i>')+'</div>'}
+function rx(){
+  var Q=RQ[rqi],k=+$('rk').value,h=+$('rh').value,useR=$('rr').checked,qv=tv(Q.q),i,j;
+  $('rkv').textContent=k;$('rhv').textContent=h;
+  /* plain */
+  var sc=DV.map(function(v){return cosm(qv,v)}),ord=sc.map(function(_,i){return i}).sort(function(a,b){return sc[b]-sc[a]||a-b}),pl='',its=[];
+  for(i=0;i<k;i++)its.push({t:'c',c:ord[i]+1});
+  for(i=0;i<Math.min(k+2,12);i++){var on=i<k;pl+='<div class="cc'+(on?' hit':'')+'"><span class="sc">'+(sc[ord[i]]>0?'cos '+f(sc[ord[i]],2):'cos 0')+'</span><b class="n">#'+(ord[i]+1)+'</b>'+DC[ord[i]]+'</div>'}
+  $('rpl').innerHTML=pl;$('rpa').innerHTML=ansBox(Q,facts(its),k);
+  /* graph */
+  var es=RV.map(function(v){return cosm(qv,v)}),eo=es.map(function(_,i){return i}).sort(function(a,b){return es[b]-es[a]}),st=[];
+  for(i=0;i<eo.length&&st.length<2;i++)if(es[eo[i]]>=0.15&&es[eo[i]]>=0.6*es[eo[0]])st.push(eo[i]);
+  var d=rbfs(st,h),cand=[],gi=[],seenC={},hl={},hn={},sd={};
+  st.forEach(function(x){sd[x]=1;hn[x]=1});
+  if(useR){var cs={};st.forEach(function(x){cs[RN[x][3]]=1});for(j in cs)gi.push({t:'r',c:+j,src:'community report '+(+j+1)})}
+  for(i=0;i<RE.length;i++){var e=RE[i];if(d[e[0]]!==undefined&&d[e[1]]!==undefined){var ed=Math.max(d[e[0]],d[e[1]]);e[3].forEach(function(c){cand.push({t:'c',c:c,e:i,ed:ed,s:sc[c-1],src:RN[e[0]][0]+' '+e[2]+' '+RN[e[1]][0]+' (hop '+ed+')'})})}}
+  cand.sort(function(a,b){return a.ed-b.ed||b.s-a.s});
+  for(i=0;i<cand.length;i++)if(!seenC[cand[i].c]){seenC[cand[i].c]=1;gi.push(cand[i])}
+  gi=gi.slice(0,k);
+  gi.forEach(function(it){if(it.t=='c'){hl[it.e]=1;hn[RE[it.e][0]]=1;hn[RE[it.e][1]]=1}});
+  var gh='<div class="row" style="font-size:12.5px">Start entit'+(st.length==1?'y':'ies')+': <strong>'+(st.length?st.map(function(x){return RN[x][0]+' ('+f(es[x],2)+')'}).join(', '):'none')+'</strong></div>';
+  gi.forEach(function(it){gh+='<div class="cc hit">'+(it.t=='r'?'<b class="n">REPORT</b>'+RP[it.c]+'<span class="tr">'+it.src+'</span>':'<b class="n">#'+it.c+'</b>'+DC[it.c-1]+'<span class="tr">via '+it.src+'</span>')+'</div>'});
+  if(!gi.length)gh+='<div class="row">Nothing reached the model. Raise h or tick the community report.</div>';
+  $('rgl').innerHTML=gh;$('rga').innerHTML=ansBox(Q,facts(gi),gi.length);
+  drawG('rg',{nd:RN,ed:RE,nodes:1,edges:1,col:1,he:hl,hn:hn,seed:sd});
+  $('rlg').innerHTML=[0,1,2,3].map(function(i){return '<span class="sw" style="background:'+CC[i]+(i?'':';margin-left:0')+'"></span>'+['Delay chain','Vessels','Customer','Hamburg'][i]}).join(' ')+' · orange outline = start entity or edge whose document was sent'}
+(function(){var h='',i;for(i=0;i<RQ.length;i++)h+='<option value="'+i+'">'+(i+1)+'. '+RQ[i].q+'</option>';$('rq').innerHTML=h;
+  $('rq').onchange=function(){rqi=+this.value;rx()};
+  var d='';for(i=0;i<DC.length;i++)d+='<div class="cc"><b class="n">#'+(i+1)+'</b>'+DC[i]+'</div>';$('rdocs').innerHTML=d;
+  $('rk').oninput=rx;$('rh').oninput=rx;$('rr').onchange=rx})();
+
+go1(0);draw2();rx();
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@
     'ml/mlp':['Machine Learning','Multilayer Perceptron'],
     'ml/activations':['Machine Learning','Activation Functions'],
     'agent/rag':['Agents','RAG'],
+    'agent/graph-rag':['Agents','Graph RAG'],
     'agent/react':['Agents','ReAct Agent'],
     'agent/tooluse':['Agents','Tool Use'],
     'agent/plan':['Agents','Planning Agent'],
@@ -41,7 +42,8 @@
     'advanced/quantization':['Advanced','Quantization'],
     'advanced/moe':['Advanced','Mixture of Experts'],
     'advanced/vit':['Advanced','Vision Transformer (ViT)'],
-    'advanced/decision':['Advanced','Decision Model']
+    'advanced/decision':['Advanced','Decision Model'],
+    'advanced/prompt-cache':['Advanced','Prompt Caching']
   };
   var m=location.pathname.match(/([^\/]+\/[^\/]+?)(?:\.html)?$/);
   var info=(m&&PAGES[m[1]])||['',document.title];

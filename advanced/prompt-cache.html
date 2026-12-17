@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prompt Caching</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/viz.css">
+<script src="../assets/site.js"></script>
+<script src="../assets/viz.js"></script>
+<style>
+  .mx{border-collapse:collapse;font:12px var(--mono);width:100%}
+  .mx th{font:600 11px var(--sans);color:var(--dim);text-align:left;padding:2px 5px}
+  .mx td{padding:2px 5px;border-bottom:1px solid #fff;white-space:nowrap}
+  .mx td.k{text-align:right;width:32px}
+  .mx tr.hit td{background:#dff1df} .mx tr.new td{background:#fde4d4}
+  .mx td.src{color:#555;font:11px var(--sans)}
+  .ch{display:inline-block;margin:2px;padding:4px 8px;border-radius:6px;font:13px var(--mono);border:1px solid #bbb;cursor:pointer;background:#fff}
+  .ch{text-align:center} .ch small{display:block;font:600 10px var(--sans);color:#777;line-height:1.2;margin-bottom:1px}
+  .ch.hit{background:#dff1df;border-color:#6fb56f} .ch.new{background:#fde4d4;border-color:#E35205}
+  .lay{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+  .lay>div{flex:1;min-width:150px;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.5;border:1.5px solid}
+  .lay .ok{background:#dff1df;border-color:#6fb56f} .lay .no{background:#fde4d4;border-color:#E35205}
+  .lay b{display:block;font-size:14px}
+  .cap{font-size:13.5px;line-height:1.6;min-height:42px;margin:8px 0}
+  .cb{display:flex;align-items:center;gap:8px;font:13px var(--mono);margin:4px 0}
+  .cb .l{min-width:92px} .cb .b{height:18px;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Prompt caching: <span>don't recompute the same start</span></h1>
+  <div class="sub">An agent sends almost the same long prompt again and again. The server can keep the <b>K and V</b> it already computed for the unchanged start of the prompt (see <a href="kv-cache.html">KV Cache &amp; GQA</a>) and reuse them. That is cheaper and faster, <b>but only for a prefix that matches exactly from the first token</b>.</div>
+
+  <div class="card" id="s0"><h2><i>0</i>The short answer</h2>
+    <div class="cn">
+      <div><b class="h">What</b>The server remembers K and V of a prompt <b>prefix</b>. A new request that starts with the same tokens skips computing them. The reply is the same as without the cache.</div>
+      <div><b class="h">Rule</b>The match must start at token 1 and continues only up to the <b>first token that differs</b>. Change one early token and everything after it is recomputed.</div>
+      <div><b class="h">Cost</b>Reading from the cache is much cheaper than normal input. Writing to it costs a little <b>more</b>, and the entry expires, so it pays off only if you reuse it in time.</div>
+    </div>
+  </div>
+
+  <div class="card" id="s1"><h2><i>1</i>Send the same start twice</h2>
+    <p>Each row is one token with its <b>K</b> and <b>V</b> (4 numbers each, a toy). Request 2 keeps the first <b>S</b> tokens of request 1 and then asks something new. Press <b>Next</b>.</p>
+    <div class="sl"><button id="b1" onclick="go1(st-1)">◀ Back</button><button class="pri" id="n1" onclick="go1(st+1)">Next ▶</button>
+      <b style="min-width:0">Shared start S</b><input type="range" id="ss" min="0" max="13" value="9" oninput="go1(st)"><span class="v" id="sv"></span></div>
+    <div class="cap" id="c1"></div>
+    <div class="two">
+      <div><div class="row"><b style="min-width:0" id="h1"></b></div><div style="overflow-x:auto" id="t1"></div></div>
+      <div><div class="row"><b style="min-width:0" id="h2"></b></div><div style="overflow-x:auto" id="t2"></div></div>
+    </div>
+    <div class="legend"><span class="sw" style="background:#dff1df;margin-left:0"></span>read from cache <span class="sw" style="background:#fde4d4"></span>computed now</div>
+    <div class="res" id="r1"></div>
+    <div class="note">Toy numbers: each row's K and V come from a hash of <b>all tokens up to that row</b>, which mimics the real fact that a token's K and V depend on everything before it. That is exactly why a changed token spoils every row after it. Cost is in "× the normal price of one input token": write 1.25×, read 0.1× (typical, see section 3).</div>
+  </div>
+
+  <div class="card" id="s2"><h2><i>2</i>What breaks the cache</h2>
+    <p>The cached prompt is the 13 tokens of request 1. Pick a change (or click any token to replace it) and see how much of the new prompt can still be reused.</p>
+    <div class="sl"><b>Change</b><span class="seg" id="ops"></span></div>
+    <div id="chs" style="margin:8px 0"></div>
+    <div class="res" id="r2"></div>
+    <div class="cap" id="e2"></div>
+
+    <p style="margin-top:14px"><b>In a real request the prompt has three layers</b>, always in this order: <code>tools</code>, then <code>system</code>, then <code>messages</code>. A change in an early layer invalidates the later ones too. Pick what changed:</p>
+    <div class="sl"><b>Changed</b><select id="ly" onchange="drawLy()"></select></div>
+    <div class="lay" id="lay"></div>
+    <div class="note">The rows come from the "what invalidates the cache" table in <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching" target="_blank" rel="noopener">the prompt caching docs</a> (read 2026-12-17; my read of the page was cut off, so check the table there for the full list). "System prompt text" is my inference from the prefix order, not a row in that table. Other providers differ.</div>
+  </div>
+
+  <div class="card" id="s3"><h2><i>3</i>Is it worth it? Cost and lifetime</h2>
+    <p>You send the same prefix <b>n</b> times, <b>gap</b> minutes apart. Each cache hit restarts the lifetime. If the gap is longer than the lifetime, the entry has expired and the next call writes it again (a write costs more than no cache at all).</p>
+    <div class="sl"><b>Prefix size</b><input type="range" id="pk" min="1" max="100" value="20"><span class="v" id="pkv" style="min-width:70px"></span></div>
+    <div class="sl"><b>Calls (n)</b><input type="range" id="pn" min="2" max="20" value="10"><span class="v" id="pnv"></span></div>
+    <div class="sl"><b>Gap</b><input type="range" id="pg" min="1" max="90" value="3"><span class="v" id="pgv" style="min-width:70px"></span></div>
+    <div class="sl"><b>Cache read</b><select id="pm"><option value="0.1">Most models: 0.1×</option><option value="0.05">Opus 5.5 / Sonnet 5.5: 0.05×</option><option value="0.025">Fable 5.2: 0.025×</option></select>
+      <b style="min-width:0">Base input $/M</b><input type="text" id="pp" value="2" style="width:70px"></div>
+    <div id="cb"></div>
+    <div class="res" id="r3"></div>
+    <div style="overflow-x:auto"><svg id="tl" viewBox="0 0 900 170" width="100%" style="min-width:760px;max-width:900px"></svg></div>
+    <div class="legend"><span class="sw" style="background:#2e9e44;margin-left:0"></span>cache hit <span class="sw" style="background:#E35205"></span>cache write (miss) <span class="sw" style="background:#cfd8e6"></span>how long the entry lives</div>
+    <div class="note">Multipliers (docs, read 2026-12-17): 5-minute write <b>1.25×</b>, 1-hour write <b>2×</b>, read <b>0.1×</b> of base input, with 0.05× for Opus 5.5 and Sonnet 5.5 and 0.025× for Fable 5.x. The docs say a 5-minute entry is refreshed at no extra cost each time it is used. <b>I did not find the same sentence for the 1-hour entry</b>, so the 1-hour lane assumes the same. Output tokens are not affected and not counted here. For real prices see <a href="../agent/dev.html">AI Coding Tokens</a> and <a href="https://platform.claude.com/docs/en/about-claude/pricing" target="_blank" rel="noopener">the pricing page</a>.</div>
+  </div>
+
+  <div class="card" id="s4"><h2><i>4</i>Limits to know about</h2>
+    <div style="overflow-x:auto"><table class="t">
+      <tr><th style="width:190px">Rule</th><th>Detail (Anthropic API docs, read 2026-12-17)</th></tr>
+      <tr><td><b>Minimum length</b></td><td>A prefix shorter than the minimum is simply processed <b>without caching and with no error</b>. Minimums depend on the model: 512 tokens (Haiku 5.5, Opus 5.5, Sonnet 5.5, Fable 5.x), 1,024 (Sonnet 4.6 and several older), 2,048, or 4,096 (Haiku 4.5, Opus 4.5/4.6). Check the current table.</td></tr>
+      <tr><td><b>Breakpoints</b></td><td>You mark where the cached part ends with <code>cache_control</code>. Up to <b>4</b> breakpoints per request.</td></tr>
+      <tr><td><b>Lookback</b></td><td>The system checks at most <b>20 positions</b> back from each breakpoint for an earlier cache entry. A long conversation may need an extra breakpoint.</td></tr>
+      <tr><td><b>Check it worked</b></td><td>The response reports <code>cache_creation_input_tokens</code> and <code>cache_read_input_tokens</code>. If both are 0, nothing was cached.</td></tr>
+      <tr><td><b>Who shares it</b></td><td>Different organizations never share caches. Whether other users in your <i>own</i> organization hit your entry depends on workspace isolation, which I only saw in a summary of the docs, so check the page.</td></tr>
+    </table></div>
+    <div class="note"><b>Habits that keep the cache alive:</b> put what never changes (tools, system prompt, agent.md) first and what changes (the question, new tool results) last; never put the time or a random id at the start; keep tool definitions and their order fixed; reuse the same prefix before the lifetime ends. This is why the agent loop in <a href="../agent/dev.html">AI Coding Tokens</a> gets cheaper after the first turn. This page explains the general idea; each provider has its own switches, minimums and prices, so read its docs.</div>
+  </div>
+</div>
+
+<script>
+/* ---- toy KV rows: a row depends on every token up to it ---- */
+var P=['You','are','a','helpful','coder','.','Task',':','make','the','button','blue','.'];
+var TAIL=['change','it','to','red','.'];
+function hs(a,n){var h=7,i,j,s;for(i=0;i<=n;i++){s=a[i]+'|'+i;for(j=0;j<s.length;j++)h=(Math.imul(h,31)+s.charCodeAt(j))|0}return h}
+function kv(a,i){var r=rng(hs(a,i)),o=[],j;for(j=0;j<8;j++)o.push(Math.round((r()*2-1)*9)/10);return o}
+function common(a,b){var i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;return i}
+
+/* ---- section 1 ---- */
+var st=0;
+function attn(toks){var r=rng(hs(toks,toks.length-1)+99),q=[r()*2-1,r()*2-1,r()*2-1,r()*2-1],sc=[],m=-1e9,s=0,i,j,d;
+  for(i=0;i<toks.length;i++){var k=kv(toks,i);d=0;for(j=0;j<4;j++)d+=q[j]*k[j];sc.push(d*3);if(sc[i]>m)m=sc[i]}
+  for(i=0;i<sc.length;i++){sc[i]=Math.exp(sc[i]-m);s+=sc[i]}
+  for(i=0;i<sc.length;i++)sc[i]/=s;return sc}
+function tbl(toks,hitN,mode,att){
+  var h='<table class="mx"><tr><th>#</th><th>token</th><th colspan="4">K</th><th colspan="4">V</th>'+(att?'<th>attn</th>':'')+'<th>source</th></tr>',i,j,v,c,sc=att?attn(toks):null;
+  for(i=0;i<toks.length;i++){
+    c=mode==0?'':(mode==1?'new':(i<hitN?'hit':'new'));
+    h+='<tr class="'+c+'"><td>'+(i+1)+'</td><td><b>'+toks[i]+'</b></td>';
+    if(mode==0){for(j=0;j<8;j++)h+='<td class="k">·</td>'}
+    else{v=kv(toks,i);for(j=0;j<8;j++)h+='<td class="k">'+sn(v[j],1)+'</td>'}
+    if(att)h+='<td class="k">'+f(sc[i],2)+'</td>';
+    h+='<td class="src">'+(mode==0?'—':(mode==1?'new, saved':(i<hitN?'cache':'new')))+'</td></tr>'}
+  return h+'</table>'}
+function go1(k){
+  st=Math.max(0,Math.min(3,k));var S=+$('ss').value,r2=P.slice(0,S).concat(TAIL),c=common(P,r2),n1=P.length,n2=r2.length;
+  $('sv').textContent=S+' of '+n1;$('b1').disabled=st==0;$('n1').disabled=st==3;
+  $('h1').textContent='Request 1 ('+n1+' tokens)';$('h2').textContent='Request 2 ('+n2+' tokens)';
+  $('t1').innerHTML=tbl(P,0,st>=1?1:0,false);
+  $('t2').innerHTML=tbl(r2,c,st>=2?2:0,st==3);
+  var cap=['Press Next to send request 1.',
+   'Request 1: nothing is cached yet, so K and V are computed for all '+n1+' tokens (orange) and the server saves them.',
+   c>0?'Request 2 starts with the same '+c+' tokens, so their K and V are read from the cache (green). Only the '+(n2-c)+' new tokens are computed (orange).':'Request 2 shares no start with request 1 (S = 0), so nothing can be reused and all '+n2+' rows are computed.',
+   'Attention for the newest token (last row): its query is compared with <b>every</b> K row, cached or new. The cache saves making K and V, not the attention. The result equals a full recompute.'];
+  $('c1').innerHTML=cap[st];
+  var nc=(n1+n2)*1,w1=n1*1.25,w2=c*0.1+(n2-c)*1.25;
+  $('r1').innerHTML=st<2?'':'Request 2: reused '+c+' of '+n2+' tokens. Cost '+f(w2,1)+' units, vs '+n2+' with no cache. (Request 1 cost '+f(w1,1)+', the one-time write.)'}
+$('ss').oninput=function(){go1(st)};
+
+/* ---- section 2 ---- */
+var Q=null,OPS=[
+ ['Edit token 4',function(){var q=P.slice();q[3]='rude';return q},'You changed an early word, so every row from there on is recomputed.'],
+ ['Edit token 11',function(){var q=P.slice();q[10]='link';return q},'Only the tokens before the change survive. Change late, and you keep most of the cache.'],
+ ['Edit last token',function(){var q=P.slice();q[12]='!';return q},'Almost everything is reused. Put the parts that change at the end.'],
+ ['Time at start',function(){return ['12:01'].concat(P)},'A new first token shifts and changes every row, so nothing matches. Never put a timestamp or random id at the start of the prompt.'],
+ ['Swap 9 and 10',function(){var q=P.slice(),t=q[8];q[8]=q[9];q[9]=t;return q},'Reordering counts as changing: matching stops at the first row that differs.'],
+ ['Append',function(){return P.concat(['Thanks'])},'Adding to the end changes nothing before it, so all 13 old tokens are reused. This is how a growing chat stays cached.']];
+var EX='';
+function setQ(q,ex){Q=q;EX=ex;draw2()}
+function draw2(){
+  var c=common(P,Q),i,h='';
+  for(i=0;i<Q.length;i++)h+='<span class="ch '+(i<c?'hit':'new')+'" onclick="clk('+i+')"><small>'+(i+1)+'</small>'+Q[i]+'</span>';
+  $('chs').innerHTML=h;
+  $('r2').textContent='Reusable: '+c+' of '+Q.length+' tokens ('+Math.round(100*c/Q.length)+'%). Recomputed: '+(Q.length-c)+'.';
+  $('e2').innerHTML=EX}
+function clk(i){var q=P.slice();if(i>=q.length)return;q[i]='★';setQ(q,'You replaced token '+(i+1)+'. Everything before it is reused, it and everything after is recomputed.')}
+(function(){var h='',i;for(i=0;i<OPS.length;i++)h+='<button onclick="setQ(OPS['+i+'][1](),OPS['+i+'][2])">'+OPS[i][0]+'</button>';$('ops').innerHTML=h})();
+
+var LY=[['Tool definitions',[0,0,0]],['System prompt text*',[1,0,0]],['Web search toggle',[1,0,0]],['Citations toggle',[1,0,0]],['Tool choice setting',[1,1,0]],['Adding or removing an image',[1,1,0]],['Dropped thinking blocks',[1,1,0]],['A new message at the end',[1,1,1]]];
+(function(){var h='',i;for(i=0;i<LY.length;i++)h+='<option value="'+i+'">'+LY[i][0]+'</option>';$('ly').innerHTML=h})();
+function drawLy(){var v=LY[+$('ly').value][1],n=['tools','system','messages'],h='',i;
+  for(i=0;i<3;i++)h+='<div class="'+(v[i]?'ok':'no')+'"><b>'+n[i]+(v[i]?' ✓ reused':' ✘ recomputed')+'</b>'+(i==2&&v[2]&&$('ly').value==7?'everything before the new message':'')+'</div>';
+  $('lay').innerHTML=h}
+
+/* ---- section 3 ---- */
+function plan(n,gap,ttl,w,r){var tot=0,hits=[],i,h;
+  for(i=0;i<n;i++){h=i>0&&gap<=ttl;hits.push(h);tot+=h?r:w}return{tot:tot,hits:hits}}
+function d3(){
+  var pk=+$('pk').value,n=+$('pn').value,g=+$('pg').value,r=+$('pm').value,pr=parseFloat($('pp').value);if(!(pr>=0))pr=0;
+  $('pkv').textContent=pk+'k tokens';$('pnv').textContent=n;$('pgv').textContent=g+' min';
+  var A=plan(n,g,5,1.25,r),B=plan(n,g,60,2,r),none=n,mx=Math.max(none,A.tot,B.tot),
+    usd=function(u){return '$'+f(u*pk*1000*pr/1e6,3)},rows=[['No cache',none,'#cfd8e6'],['5-min cache',A.tot,'#E35205'],['1-hour cache',B.tot,'#8a4bd0']],h='',i,best=0;
+  for(i=1;i<3;i++)if(rows[i][1]<rows[best][1])best=i;
+  for(i=0;i<3;i++)h+='<div class="cb"><span class="l">'+rows[i][0]+'</span><span class="b" style="width:'+Math.max(3,280*rows[i][1]/mx)+'px;background:'+rows[i][2]+'"></span><span>'+f(rows[i][1],2)+'× prefix = '+usd(rows[i][1])+(i==best&&best>0?'  ← cheapest':'')+'</span></div>';
+  $('cb').innerHTML=h;
+  var msg;
+  if(best==0)msg='With these settings no cache is cheapest: the gap is longer than the lifetime, so every call pays a write.';
+  else msg=rows[best][0]+' saves '+Math.round(100*(1-rows[best][1]/none))+'% of the input cost for this prefix.';
+  if(g>5&&g<=60)msg+=' The 5-minute entry expires between calls, so it pays the 1.25× write each time (worse than no cache).';
+  $('r3').textContent=msg;
+  /* timeline */
+  var T=(n-1)*g+60,X=function(t){return 20+860*t/T},o='',lane,ttls=[5,60],P2=[A,B],ys=[60,120],names=['5 min','1 hour'],t,k,x1;
+  o+='<line x1="20" y1="150" x2="880" y2="150" stroke="#999"/>';
+  var step=T>400?60:(T>150?30:10);
+  for(t=0;t<=T;t+=step)o+='<line x1="'+X(t)+'" y1="146" x2="'+X(t)+'" y2="154" stroke="#999"/><text x="'+X(t)+'" y="166" font-size="10" text-anchor="middle" fill="#555">'+t+'</text>';
+  o+='<text x="880" y="140" font-size="10" text-anchor="end" fill="#555">minutes</text>';
+  for(lane=0;lane<2;lane++){
+    o+='<text x="20" y="'+(ys[lane]-30)+'" font-size="11" font-weight="700" fill="#555">'+names[lane]+' cache</text>';
+    for(k=0;k<n;k++){t=k*g;x1=X(t);
+      o+='<rect x="'+x1+'" y="'+(ys[lane]-14+(k%2)*0)+'" width="'+Math.max(2,860*ttls[lane]/T)+'" height="8" rx="3" fill="#cfd8e6" opacity=".7"/>';}
+    for(k=0;k<n;k++){t=k*g;o+='<circle cx="'+X(t)+'" cy="'+(ys[lane]+6)+'" r="6" fill="'+(P2[lane].hits[k]?'#2e9e44':'#E35205')+'"/>'}}
+  $('tl').innerHTML=o}
+['pk','pn','pg','pm'].forEach(function(i){$(i).oninput=d3;$(i).onchange=d3});$('pp').oninput=d3;
+
+go1(0);setQ(OPS[0][1](),OPS[0][2]);drawLy();d3();
+</script>
+</body>
+</html>

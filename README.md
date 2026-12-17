@@ -64,6 +64,7 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 ## Advanced
 
 - [**KV Cache & GQA**](https://llm-ce-kmitl.github.io/learning/advanced/kv-cache.html) — why generation recomputes K/V without a cache (side-by-side step grids), what one cached step reuses, a cache-size calculator (model, context, batch, FP16/FP8), and how GQA/MQA shrink it
+- [**Prompt Caching**](https://llm-ce-kmitl.github.io/learning/advanced/prompt-cache.html) — reuse K and V of an unchanged prompt start: send-twice row tables (cache hit vs computed, toy K/V that depend on all earlier tokens), edit a token to see what breaks the cache, tools/system/messages layers, and a cost + lifetime calculator (5-minute vs 1-hour cache, read multipliers) with a timeline
 - [**Quantization**](https://llm-ce-kmitl.github.io/learning/advanced/quantization.html) — round weights onto a 2-8 bit grid (dashed lines show the allowed values), click any weight to see its 16/8/4-bit patterns, drag a 2-D output to see when the nearest word flips, and weight memory for FP16/INT8/INT4
 - [**Mixture of Experts**](https://llm-ce-kmitl.github.io/learning/advanced/moe.html) — the router as a matrix (scores = W·x), a 6-step Play animation (router scores, top-k, experts compute, mix, pass to the next block), and a real example: Qwen3.5-35B-A3B (256 experts, 8 routed + 1 shared, 40 layers)
 - [**Vision Transformer (ViT)**](https://llm-ce-kmitl.github.io/learning/advanced/vit.html) — cut a toy image into 16/8/4 px patches, watch a patch's pixels flatten one by one and turn into a token, watch the patch tokens (+ [CLS] and positions) line up as the transformer's input, see patches attend to each other, why patch size drives cost (N² attention), and how a question joins the image tokens in a vision-language model
@@ -72,6 +73,7 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 ## Agents
 
 - [**RAG**](https://llm-ce-kmitl.github.io/learning/agent/rag.html) — Follow retrieval-augmented generation: embed, search, top-k, augment, generate
+- [**Graph RAG**](https://llm-ce-kmitl.github.io/learning/agent/graph-rag.html) — build an entity/relationship graph from 6 toy chunks (extract, graph, communities, summaries), compare plain top-k vector search with graph local search (start entities by similarity, hops), and a realistic late-shipment case (12 documents, live TF-IDF vs graph walk with community report, same budget); follows Microsoft's GraphRAG docs
 - [**Tool Use**](https://llm-ce-kmitl.github.io/learning/agent/tooluse.html) — See how an LLM asks for a tool call as JSON, your app runs it, and the result returns to the model
 - [**Planning Agent**](https://llm-ce-kmitl.github.io/learning/agent/plan.html) — Watch a planner write a step plan, an executor run it in parallel, and the planner re-plan on failure
 - [**ReAct Agent**](https://llm-ce-kmitl.github.io/learning/agent/react.html) — Watch an agent with intent, memory, loop guard and MCP tools think and act step by step

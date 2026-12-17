@@ -78,7 +78,7 @@
     <a class="goal" href="#stage4"><b>How does ChatGPT work?</b><span>Tokens, vectors, attention and the transformer, one idea per page.</span><em>Stages 3 → 4</em></a>
     <a class="goal" href="#stage5"><b>How is an LLM trained?</b><span>Pretraining, fine-tuning, distillation and learning from human feedback.</span><em>Stages 4 → 5</em></a>
     <a class="goal" href="#stage7"><b>I want to build agents</b><span>Tool calls, retrieval, the ReAct loop and planning.</span><em>Stage 7</em></a>
-    <a class="goal" href="#stage9"><b>Make models cheaper and bigger</b><span>KV cache, quantization, mixture of experts, vision input and decision models.</span><em>Stage 9</em></a>
+    <a class="goal" href="#stage9"><b>Make models cheaper and bigger</b><span>KV cache, prompt caching, quantization, mixture of experts, vision input and decision models.</span><em>Stage 9</em></a>
     <a class="goal" href="#stage8"><b>Speed and GPUs</b><span>How a model runs on a GPU, what a core does and how jobs queue.</span><em>Stage 8</em></a>
   </div>
 
@@ -130,9 +130,10 @@ var ST=[
     ['eval/rouge','ROUGE','Score by n-gram overlap and longest common subsequence.'],
     ['eval/bert','BERTScore','Match words by embedding similarity instead of exact overlap.']]},
 {t:'Agents',why:'An LLM becomes more useful when it can call tools, look things up and plan. See each pattern as a flow you can step through.',
- imgs:[["ReAct Agent", "Intent, memory, a loop guard and MCP tools, step by step."], ["RAG", "Embed, search, top-k, augment, generate."], ["Tool Use", "The LLM asks for a tool call as JSON, your app runs it."], ["Planning Agent", "A planner writes steps, an executor runs them in parallel."], ["AI Coding Tokens", "Follow input and output tokens turn by turn as a coding agent edits files."]],
+ imgs:[["ReAct Agent", "Intent, memory, a loop guard and MCP tools, step by step."], ["RAG", "Embed, search, top-k, augment, generate."], ["Graph RAG", "Build a graph from text, then follow links and summarise communities."], ["Tool Use", "The LLM asks for a tool call as JSON, your app runs it."], ["Planning Agent", "A planner writes steps, an executor runs them in parallel."], ["AI Coding Tokens", "Follow input and output tokens turn by turn as a coding agent edits files."]],
  p:[['agent/tooluse','Tool Use','The LLM asks for a tool call as JSON, your app runs it.'],
     ['agent/rag','RAG','Embed, search, top-k, augment, generate.'],
+    ['agent/graph-rag','Graph RAG','Build an entity graph; local search follows links, global search reads community summaries.'],
     ['agent/react','ReAct Agent','Think and act in a loop with tools.'],
     ['agent/plan','Planning Agent','A planner writes steps, an executor runs them in parallel.'],
     ['agent/dev','AI Coding Tokens','Where input and output tokens go when a coding agent edits files.']]},
@@ -141,9 +142,10 @@ var ST=[
  p:[['hardware/gpu','GPU Inference Flow','CPU loads weights into VRAM and launches kernels.'],
     ['hardware/sm','GPU Core (SM)','How a kernel is cut into tiles for streaming multiprocessors.'],
     ['hardware/slurm','Slurm Scheduler','Submit GPU jobs and watch queueing and scheduling.']]},
-{t:'Advanced',why:'Ideas that make models cheaper, bigger or more capable once the basics are clear: caching, fewer bits, sparse experts, images as tokens, and choosing instead of writing.',
- imgs:[["KV Cache & GQA", "Compare generation with and without a cache and see how big it grows."], ["Quantization", "Round weights onto a grid and see when a word flips."], ["Mixture of Experts", "A router matrix picks a few experts for each token."], ["Vision Transformer (ViT)", "Cut an image into patches and feed them in as tokens."], ["Decision Model", "Score a fixed list of options in one pass instead of writing text."]],
+{t:'Advanced',why:'Ideas that make models cheaper, bigger or more capable once the basics are clear: caching, prompt reuse, fewer bits, sparse experts, images as tokens, and choosing instead of writing.',
+ imgs:[["KV Cache & GQA", "Compare generation with and without a cache and see how big it grows."], ["Prompt Caching", "Send the same start twice and see which rows are reused."], ["Quantization", "Round weights onto a grid and see when a word flips."], ["Mixture of Experts", "A router matrix picks a few experts for each token."], ["Vision Transformer (ViT)", "Cut an image into patches and feed them in as tokens."], ["Decision Model", "Score a fixed list of options in one pass instead of writing text."]],
  p:[['advanced/kv-cache','KV Cache & GQA','Why generation reuses past keys and values, and how GQA shrinks the cache.'],
+    ['advanced/prompt-cache','Prompt Caching','Reuse K and V of an unchanged prompt start; what breaks it and when it pays off.'],
     ['advanced/quantization','Quantization','Store weights with fewer bits and see what rounding costs.'],
     ['advanced/moe','Mixture of Experts','A router sends each token to a few experts; Qwen3.5-35B-A3B as an example.'],
     ['advanced/vit','Vision Transformer (ViT)','Patches become tokens; how a question joins them in a vision-language model.'],
