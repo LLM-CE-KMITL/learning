@@ -9,6 +9,7 @@
     'agent/react':['Agents','ReAct Agent'],
     'agent/tooluse':['Agents','Tool Use'],
     'agent/plan':['Agents','Planning Agent'],
+    'agent/dev':['Agents','AI Coding Tokens'],
     'dl/rnn':['Deep Learning','RNN'],
     'seq2seq/rnn':['Deep Learning','Seq2Seq'],
     'seq2seq/mtrans':['Deep Learning','Seq2Seq Translation'],

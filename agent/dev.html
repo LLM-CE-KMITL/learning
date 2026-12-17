@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Coding Tokens</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/viz.css">
+<script src="../assets/site.js"></script>
+<script src="../assets/viz.js"></script>
+
+</head>
+<body>
+<div class="wrap">
+  <h1>AI coding agent: <span>where do the tokens go?</span></h1>
+  <div class="sub">One request to a coding agent is not one model call but a loop. Every turn re-sends the whole context, so most tokens are <b>input</b>; the model <b>writes</b> only a little.</div>
+
+  <div class="card" id="s0"><h2><i>0</i>The short answer</h2>
+    <div class="cn">
+      <div><b class="h">Input</b>System prompt, tool definitions, agent.md, your question, plus every file read and every earlier turn. It is sent again on <b>every turn</b>.</div>
+      <div><b class="h">Output</b>Only what the model writes: a file, or just an edit. Small, but each token costs several times more than an input token.</div>
+      <div><b class="h">So</b>A tiny edit is not tiny: the fixed base times the number of turns dominates. What changes the bill most is <b>how many turns</b> and <b>how much context</b>.</div>
+    </div>
+  </div>
+
+  <div class="card" id="s1"><h2><i>1</i>What is in the input before you type anything</h2>
+    <p>These parts are sent on every turn. Move the slider to see what a bigger <code>agent.md</code> (or CLAUDE.md) adds.</p>
+    <div class="sl"><b>agent.md size</b><input type="range" id="am" min="0" max="12" value="3"><span class="v" id="amv" style="min-width:70px"></span></div>
+    <div style="overflow-x:auto"><svg id="bs" viewBox="0 0 900 120" width="100%" style="min-width:640px;max-width:900px"></svg></div>
+    <div id="bt" style="font-size:14px;line-height:1.7"></div>
+    <details style="margin:10px 0"><summary style="cursor:pointer;font-weight:700;font-size:14px">Example system prompt (about 250 tokens, shortened)</summary>
+      <pre style="background:#f6f6f6;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.55;overflow-x:auto;white-space:pre;margin:8px 0">You are a coding assistant running in the user's terminal.
+Help with software engineering tasks: fixing bugs, adding
+features, refactoring, explaining code.
+
+# How to work
+- Read a file before you edit it. Never guess its contents.
+- Prefer small, targeted edits over rewriting whole files.
+- Do only what was asked. Do not add extra features or files.
+- After changing code, run the tests or the build if you can.
+
+# Tools
+- Use Read/Grep/Glob to look at code, Edit/Write to change it,
+  Bash to run commands.
+- Call independent tools in the same turn.
+- Do not use shell commands (cat, sed) when a dedicated tool exists.
+
+# Safety
+- Ask before destructive actions (deleting files, force-push).
+- Never commit secrets such as .env files or API keys.
+
+# Style
+- Be concise. Reply in the user's language.
+- Refer to code as file_path:line_number.
+
+# Environment
+- Working directory: /home/user/my-site
+- Platform: macOS, shell: zsh
+- Today's date: 2026-12-17</pre>
+      <div style="font-size:13px;color:#555">Written for illustration, not the real prompt of any tool. Real ones are far longer (rules for commits, reply format, worked examples of tool calls) and differ between tools. The environment lines at the end change with your machine.</div></details>
+    <details style="margin:10px 0"><summary style="cursor:pointer;font-weight:700;font-size:14px">Example agent.md (about 60 tokens)</summary>
+      <pre style="background:#f6f6f6;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.55;overflow-x:auto;white-space:pre;margin:8px 0"># my-site
+Static site: index.html, style.css, app.js (no build step).
+- Colours live in :root variables at the top of style.css.
+- Keep JavaScript in plain ES5, no frameworks.
+- Open index.html in a browser to test; there is no test suite.</pre>
+      <div style="font-size:13px;color:#555">You write this file for your own project. The agent loads it at the start and keeps it in every turn, which is why a long one costs tokens on every call (see the slider above).</div></details>
+    <p><b>What is a tool definition?</b> For every tool the model sees a name, a short description and the parameters it takes. All of them are sent each turn, so more tools (for example from MCP servers) means a bigger base. Typical tools in Claude Code:</p>
+    <details style="margin:10px 0"><summary style="cursor:pointer;font-weight:700;font-size:14px">Typical tools (table)</summary>
+    <div style="overflow-x:auto"><table class="t" style="min-width:520px">
+      <tr><th>Group</th><th>Example tools</th><th>What they do</th></tr>
+      <tr><td>Read / search</td><td><code>Read</code>, <code>Grep</code>, <code>Glob</code></td><td>read a file, search text in code, find files by name</td></tr>
+      <tr><td>Change files</td><td><code>Edit</code>, <code>Write</code></td><td>replace one piece of text / write a whole file</td></tr>
+      <tr><td>Run commands</td><td><code>Bash</code></td><td>tests, build, git, or <code>sed</code> over many files</td></tr>
+      <tr><td>Web</td><td><code>WebSearch</code>, <code>WebFetch</code></td><td>search the web, read a page</td></tr>
+      <tr><td>Delegate</td><td><code>Agent</code> (sub-agent), task list</td><td>hand a sub-task to another agent, keep a to-do list</td></tr>
+      <tr><td>External</td><td>tools from MCP servers</td><td>browser, database, calendar, whatever is installed</td></tr>
+    </table></div>
+    </details>
+    <details style="margin:10px 0"><summary style="cursor:pointer;font-weight:700;font-size:14px">Example tool definition: Edit (what the model is given every turn)</summary>
+      <pre style="background:#f6f6f6;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.55;overflow-x:auto;white-space:pre;margin:8px 0">{
+  "name": "Edit",
+  "description": "Replace one piece of text in a file. old_string must
+    match the file exactly and appear only once.",
+  "parameters": {
+    "file_path":  { "type": "string", "description": "file to modify" },
+    "old_string": { "type": "string", "description": "text to replace" },
+    "new_string": { "type": "string", "description": "text to put instead" }
+  },
+  "required": ["file_path", "old_string", "new_string"]
+}</pre>
+      <div style="font-size:13px;color:#555">Simplified and written for illustration; real formats vary by tool and provider. Each tool adds a block like this, so 20 tools can easily reach several k tokens.</div>
+      <div style="font-size:13px;margin-top:8px"><b>And what the model writes back</b> to use it (this is the whole output of a colour change, about 40 tokens):</div>
+      <pre style="background:#f6f6f6;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.55;overflow-x:auto;white-space:pre;margin:8px 0">{ "tool": "Edit",
+  "file_path": "style.css",
+  "old_string": "--accent: #E35205;",
+  "new_string": "--accent: #1f5fbf;" }</pre></details>
+
+    <div class="note">Toy sizes in thousands of tokens (k). Real system prompts and tool lists differ a lot between tools and versions, usually several k each. A tool's definition looks like: <code>Edit(file_path, old_string, new_string)</code> plus a description. How the model calls one is shown in <a href="tooluse.html">Tool Use</a>.</div>
+  </div>
+
+  <div class="card" id="s2"><h2><i>2</i>The loop: turn by turn</h2>
+    <p>Pick a task. Each row is one turn: the bar is the context the model reads (input), the orange number is what it writes (output).</p>
+    <div class="sl"><b>Task</b><span class="seg" id="sc"><button data-s="0" class="pri">Create 3 files</button><button data-s="1">Change one colour</button><button data-s="2">Change touching all 3</button></span></div>
+    <div class="sl"><b>File size</b><label>index.html <input type="range" id="fh" min="1" max="16" value="3"> <span class="v" id="fhv" style="min-width:42px"></span></label><label>style.css <input type="range" id="fc" min="1" max="16" value="3"> <span class="v" id="fcv" style="min-width:42px"></span></label><label>app.js <input type="range" id="fj" min="1" max="16" value="4"> <span class="v" id="fjv" style="min-width:42px"></span></label></div>
+    <div class="sl"><b>Edit style</b><span class="seg" id="ed"><button data-e="0" class="pri">Targeted edit</button><button data-e="1">Rewrite whole file</button></span>
+      <label style="font-size:13px"><input type="checkbox" id="ca" checked> prompt cache</label>
+      <label style="font-size:13px"><input type="checkbox" id="ic"> files already in the chat</label></div>
+    <div class="sl"><button id="pl" class="pri">▶ Play</button><span id="st" style="font-size:13px;color:#555"></span></div>
+    <div style="overflow-x:auto"><svg id="lp" viewBox="0 0 900 300" width="100%" style="min-width:700px;max-width:900px"></svg></div>
+    <div id="tot" style="font-size:14px;line-height:1.7"></div>
+    <div class="note"><b>Reply to user</b> is the last turn: the model calls no more tools and just writes a short message (&ldquo;done, I changed X, Y, Z&rdquo;). It is <i>not</i> a compression of the context. It still reads everything once more, so it is often the turn with the largest input but only a tiny output.</div>
+    <div class="note">Cache here means: an unchanged beginning of the context is reused and billed at about a tenth of normal input (typical, varies by provider). It is the same idea as the <a href="../advanced/kv-cache.html">KV cache</a>, kept between calls. "Cost units" = input tokens at 1, cached input at 0.1, output at 5: illustrative ratios, not a price list.</div>
+  </div>
+
+  <div class="card" id="s3"><h2><i>3</i>The three tasks side by side</h2>
+    <p>Same settings as above (file sizes, edit style, cache, files in chat, agent.md size). Pick a model to turn the tokens into US dollars.</p>
+    <div class="sl"><b>Model</b><select id="md"></select><span id="mp" style="font-size:13px;color:#555"></span></div>
+    <div class="sl"><b>Exchange rate</b><input type="number" id="fx" min="20" max="60" step="0.1" value="33" style="width:70px"> <span style="font-size:13px;color:#555">THB per 1 USD (approximate, edit it to today's rate)</span></div>
+    <div style="overflow-x:auto"><table class="t" id="cmp" style="min-width:700px"></table></div>
+    <div class="note">Prices are Anthropic's published API list prices in USD per million tokens, read from the <a href="https://platform.claude.com/docs/en/about-claude/pricing" target="_blank" rel="noopener">pricing page</a> on 2026-12-17; they change, so check the page before relying on them. Cached input is billed at the cache-read price, and new context that gets cached is billed at the 5-minute cache-write price (the table includes both). The baht figure is just the dollar total times the rate you enter (the default 33 is a rough guess; real rates move and differ by bank). Not included: batch discounts, fast mode, data-residency surcharge. Haiku 5.5 charges more when one request's prompt is over 100k tokens; the tasks here stay far below that. A real agent also spends tokens on thinking and retries, so real bills are usually higher.</div>
+    <div class="note">Rule of thumb from the table: a one-line colour change writes about 0.2k tokens but still reads tens of k. A change that touches several files costs more because it needs <b>more turns</b> and a larger context each turn. Rewriting whole files instead of editing multiplies the output. See how the model asks for these actions in <a href="tooluse.html">Tool Use</a> and <a href="react.html">ReAct</a>.</div>
+  </div>
+  <div class="card" id="s4"><h2><i>4</i>Watch one task run, with errors and money</h2>
+    <p>Pick a task. The boxes at the top are what gets sent as input; the model reads them, writes output tokens, and the output goes to update a file or run a command. If the check fails, the error log comes back as input and the loop goes round again, <b>re-reading the whole context each time</b>. Uses the file sizes, edit style, cache and agent.md size from above, and the model and exchange rate from section 3.</p>
+    <div class="sl"><b>Task</b><span class="seg" id="tk" style="flex-wrap:wrap"></span></div>
+    <div class="sl"><b>Check fails</b><input type="range" id="er" min="0" max="12" value="5"><span class="v" id="erv" style="min-width:50px"></span><span style="font-size:13px;color:#555">chance that each run of the check fails</span><button id="rr">&#127922; Re-roll errors</button></div>
+    <div class="sl"><b>Money in</b><span class="seg" id="cu"><button data-c="USD" class="pri">USD $</button><button data-c="THB">THB ฿</button></span><b style="margin-left:10px">Speed</b><span class="seg" id="sp"><button data-s="1" class="pri">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></span><button id="p4" class="pri">▶ Play again</button><span id="mn" style="font-size:13px;color:#555"></span></div>
+    <div style="overflow-x:auto"><svg id="ss" viewBox="0 0 900 392" width="100%" style="min-width:780px;max-width:900px"></svg></div>
+    <div id="t4" style="font-size:14px;line-height:1.7"></div>
+    <div style="overflow-x:auto"><table class="t" id="lg" style="min-width:640px;margin-top:6px"></table></div>
+    <div class="note">The dice are rolled once per run of the check, with the failure rate above; "Re-roll errors" throws them again. After 4 failed runs of the same check the agent gives up and asks you. Task steps, the error log size (about 1k tokens) and the fix size are toy numbers; a real log can be much larger, which makes retries even costlier. Prices: see section 3.</div>
+  </div>
+</div>
+
+<script>
+/* all sizes in k tokens */
+var SYS=3,TOOLS=8,Q=0.1,FILES={html:1.5,css:1.5,js:2};
+var SC=0,ED=0,TM=null,SHOW=99;
+function fs(){FILES.html=+$('fh').value/2;FILES.css=+$('fc').value/2;FILES.js=+$('fj').value/2;$('fhv').textContent=FILES.html+'k';$('fcv').textContent=FILES.css+'k';$('fjv').textContent=FILES.js+'k'}
+function am(){return +$('am').value/2}
+function base(){return SYS+TOOLS+am()+Q}
+function turns(s,ed,inchat){
+  var rw=ed===1,t=[];
+  if(s===0){
+    t.push({l:'Write index.html',o:FILES.html,a:0.05,k:'w'});t.push({l:'Write style.css',o:FILES.css,a:0.05,k:'w'});t.push({l:'Write app.js',o:FILES.js,a:0.05,k:'w'});t.push({l:'Reply to user',o:0.2,a:0,k:'s'});
+    return {t:t,h0:0}}
+  var h0=inchat?FILES.html+FILES.css+FILES.js:0;
+  if(s===1){
+    if(!inchat)t.push({l:'Read style.css',o:0.1,a:FILES.css,k:'r'});
+    t.push({l:rw?'Rewrite style.css':'Edit one colour',o:rw?FILES.css:0.25,a:0.05,k:'w'});t.push({l:'Reply to user',o:0.15,a:0,k:'s'});
+    return {t:t,h0:h0}}
+  if(!inchat){t.push({l:'Search (grep)',o:0.1,a:0.3,k:'r'});t.push({l:'Read all 3 files',o:0.15,a:FILES.html+FILES.css+FILES.js,k:'r'})}
+  t.push({l:rw?'Rewrite index.html':'Edit index.html',o:rw?FILES.html:0.3,a:0.05,k:'w'});t.push({l:rw?'Rewrite style.css':'Edit style.css',o:rw?FILES.css:0.3,a:0.05,k:'w'});t.push({l:rw?'Rewrite app.js':'Edit app.js',o:rw?FILES.js:0.3,a:0.05,k:'w'});t.push({l:'Reply to user',o:0.2,a:0,k:'s'});
+  return {t:t,h0:h0}}
+function run(s,ed,inchat,cache){inchat=inchat&&s!==0;var r=turns(s,ed,inchat);return runT(r.t,r.h0,cache,inchat)}
+function runT(tl,h0,cache,inchat){
+  var b=base(),res=0,wr=0,hist=h0,rows=[],tin=0,tca=0,tout=0,cost=0,prev=0,tfr=0;
+  tl.forEach(function(x,i){
+    var ctx=b+hist+res+wr,cached=(cache&&(i>0||inchat))?(i>0?prev:b+hist):0;
+    if(cache&&i===0&&inchat)cached=b+hist;
+    var fresh=ctx-cached;
+    rows.push({l:x.l,res:x.res,b:b,h:hist,r:res,w:wr,ctx:ctx,cached:cached,fresh:fresh,out:x.o});
+    tin+=ctx;tca+=cached;tfr+=fresh;tout+=x.o;cost+=fresh+cached*0.1+x.o*5;prev=ctx;
+    if(x.k==='r')res+=x.a;else res+=x.a;wr+=x.o});
+  return {rows:rows,tin:tin,tca:tca,tfr:tfr,tout:tout,cost:cost,n:rows.length}}
+function k1(v){return v>=10?Math.round(v):(Math.round(v*10)/10)}
+/* section 1 */
+function drawB(){var a=am(),parts=[['system prompt',SYS,'#8fb0e6'],['tool definitions',TOOLS,'#5b8bd6'],['agent.md',a,'#E35205'],['your question',Q,'#2e7d32']],tot=base(),o='',x=10,W=860;$('amv').textContent=a.toFixed(1)+'k';
+  parts.forEach(function(p){var w=Math.max(p[1]/tot*W,p[1]>0?3:0);o+='<rect x="'+x+'" y="30" width="'+w+'" height="40" fill="'+p[2]+'" stroke="#fff"/>';if(w>70)o+='<text x="'+(x+w/2)+'" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">'+p[0]+'</text><text x="'+(x+w/2)+'" y="63" text-anchor="middle" font-size="11" fill="#fff">'+k1(p[1])+'k</text>';x+=w});
+  o+='<text x="10" y="20" font-size="12" font-weight="700" fill="#333">sent on every turn: '+k1(tot)+'k tokens</text>';
+  var lx=10;parts.forEach(function(p){o+='<rect x="'+lx+'" y="92" width="11" height="11" fill="'+p[2]+'"/><text x="'+(lx+16)+'" y="102" font-size="11.5" fill="#555">'+p[0]+' '+k1(p[1])+'k</text>';lx+=p[0].length*6.5+70});
+  $('bs').innerHTML=o;
+  $('bt').innerHTML='Your question is <b>'+Math.round(Q*1000)+'</b> tokens, but each turn also carries <b>'+k1(tot-Q)+'k</b> of fixed material. Over a 6-turn task that base alone is sent <b>6 \u00d7 '+k1(tot)+'k = '+k1(6*tot)+'k</b> tokens (cheaper when cached, but still counted).'}
+/* section 2 */
+function cfg(){return [SC,ED,$('ic').checked,$('ca').checked]}
+function drawL(){var c=cfg(),r=run(c[0],c[1],c[2],c[3]),n=Math.min(SHOW,r.n),mx=0,mo=0,o='',i,y0=26,OX=700;
+  r.rows.forEach(function(x){mx=Math.max(mx,x.ctx);mo=Math.max(mo,x.out)});var SCL=Math.min(440/(mx*1.05),140/Math.max(mo,0.1));
+  o+='<text x="190" y="14" font-size="11" fill="#888">context read this turn (input), k tokens</text><text x="'+OX+'" y="14" font-size="11" fill="#888">written (output), same scale</text>';
+  for(i=0;i<r.n;i++){var x=r.rows[i],y=y0+i*40,on=i<n;
+    o+='<text x="10" y="'+(y+21)+'" font-size="12" font-weight="700" fill="'+(on?'#333':'#bbb')+'">'+(i+1)+'. '+x.l+'</text>';
+    if(on){var xx=190,segs=[[x.b,'#5b8bd6'],[x.h,'#c9b79c'],[x.r,'#f2c9a8'],[x.w,'#E35205']];
+      segs.forEach(function(s){var w=s[0]*SCL;if(w>0)o+='<rect x="'+xx+'" y="'+y+'" width="'+w+'" height="28" fill="'+s[1]+'" stroke="#fff"/>';xx+=w});
+      if(x.cached>0){var cw=x.cached*SCL;o+='<rect x="190" y="'+(y+30)+'" width="'+cw+'" height="4" fill="#2e7d32"/>';if(x.cached<x.ctx-0.001)o+='<line x1="'+(190+cw)+'" y1="'+y+'" x2="'+(190+cw)+'" y2="'+(y+28)+'" stroke="#fff" stroke-width="2.5"/>'}
+      o+='<text x="'+(xx+6)+'" y="'+(y+19)+'" font-size="12" font-weight="700" fill="#333">'+k1(x.ctx)+'k</text>';
+      var ow=Math.max(2,x.out*SCL);o+='<rect x="'+OX+'" y="'+y+'" width="'+ow+'" height="28" fill="#E35205"/><text x="'+(OX+ow+6)+'" y="'+(y+19)+'" font-size="12" font-weight="700" fill="#E35205">'+k1(x.out)+'k</text>'}}
+  var ly=y0+r.n*40+8,lx=10;[['fixed base','#5b8bd6'],['earlier chat','#c9b79c'],['tool results (files read)','#f2c9a8'],['model’s own earlier output','#E35205'],['cached (ends at white line)','#2e7d32']].forEach(function(p){o+='<rect x="'+lx+'" y="'+ly+'" width="11" height="11" fill="'+p[1]+'"/><text x="'+(lx+16)+'" y="'+(ly+10)+'" font-size="11.5" fill="#555">'+p[0]+'</text>';lx+=p[0].length*6.2+44});
+  $('lp').setAttribute('viewBox','0 0 900 '+(ly+22));$('lp').innerHTML=o;
+  var tin=0,tca=0,tout=0,cost=0,ci=0,co=0;
+  for(i=0;i<n;i++){var y=r.rows[i];tin+=y.ctx;tca+=y.cached;tout+=y.out;ci+=y.fresh+y.cached*0.1;co+=y.out*5}
+  cost=ci+co;
+  $('tot').innerHTML='After <b>'+n+'</b> turn'+(n>1?'s':'')+': input <b>'+k1(tin)+'k</b> tokens'+(c[3]?' ('+k1(tca)+'k of it from cache)':'')+', output <b>'+k1(tout)+'k</b>. Cost units <b>'+k1(cost)+'k</b>: input '+Math.round(ci/Math.max(cost,.001)*100)+'% / output '+Math.round(co/Math.max(cost,.001)*100)+'%.'}
+function playL(){clearInterval(TM);var c=cfg(),n=run(c[0],c[1],c[2],c[3]).n;SHOW=0;drawL();TM=setInterval(function(){SHOW++;drawL();$('st').textContent=SHOW<n?'Turn '+SHOW+' of '+n+': the model reads everything again.':'Done.';if(SHOW>=n)clearInterval(TM)},800)}
+/* section 3 */
+/* USD per million tokens, from the Anthropic pricing page (2026-12-17): [name, input, cache write 5m, cache read, output] */
+var MD=[['Claude Haiku 5.5',0.10,0.125,0.01,0.50],['Claude Sonnet 5.5',2,2.5,0.10,10],['Claude Opus 5.5',4,5,0.20,20],['Claude Fable 5.2',8,10,0.20,40],['Claude Sonnet 4.6',3,3.75,0.30,15],['Claude Haiku 4.5',1,1.25,0.10,5]];
+function usd(v){return '$'+(v>=1?v.toFixed(2):v>=0.01?v.toFixed(3):v.toFixed(4))}
+function thb(v){var x=v*(+$('fx').value||0);return '฿'+(x>=10?x.toFixed(1):x>=0.1?x.toFixed(2):x.toFixed(3))}
+function price(r,m,cache){var inp=(cache?r.tfr*m[2]:r.tfr*m[1])/1000+r.tca*m[3]/1000,out=r.tout*m[4]/1000;return [inp,out,inp+out]}
+function drawC(){var c=cfg(),m=MD[+$('md').value],o='<tr><th>Task</th><th>Turns</th><th>Input (k)</th><th>Cached (k)</th><th>Output (k)</th><th>Input $</th><th>Output $</th><th>Total $ (฿)</th></tr>';
+  $('mp').textContent='$'+m[1]+' input, $'+m[2]+' cache write, $'+m[3]+' cache read, $'+m[4]+' output per million tokens';
+  ['Create 3 files','Change one colour','Change touching all 3'].forEach(function(nm,s){var r=run(s,c[1],c[2],c[3]),q=price(r,m,c[3]);o+='<tr'+(s===SC?' style="background:#fdeee5"':'')+'><td><b>'+nm+'</b></td><td>'+r.n+'</td><td>'+k1(r.tin)+'</td><td>'+k1(r.tca)+'</td><td>'+k1(r.tout)+'</td><td>'+usd(q[0])+'</td><td>'+usd(q[1])+'</td><td><b>'+usd(q[2])+'</b> <span style="color:#555">('+thb(q[2])+')</span></td></tr>'});
+  $('cmp').innerHTML=o}
+MD.forEach(function(m,i){var op=document.createElement('option');op.value=i;op.textContent=m[0];$('md').appendChild(op)});$('md').value=1;$('md').onchange=$('fx').oninput=function(){drawC();refreshE()};
+function all(){fs();drawB();SHOW=99;drawL();drawC();showE();$('st').textContent=''}
+function seg(id,cb){$(id).addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;Array.prototype.forEach.call(this.children,function(x){x.classList.remove('pri')});b.classList.add('pri');cb(b);clearInterval(TM);all()})}
+seg('sc',function(b){SC=+b.getAttribute('data-s')});seg('ed',function(b){ED=+b.getAttribute('data-e')});
+$('ca').onchange=$('ic').onchange=function(){clearInterval(TM);all()};
+$('am').oninput=$('fh').oninput=$('fc').oninput=$('fj').oninput=function(){clearInterval(TM);all()};
+$('pl').onclick=playL;
+/* ---- section 4: one task, animated ---- */
+var FN={html:'index.html',css:'style.css',js:'app.js'},CUR='USD',SEED=7;
+var TK=[
+ {n:'Change one colour',b:'Change colour',st:[{t:'r',f:'css'},{t:'e',f:'css'},{t:'c'}]},
+ {n:'Add a button with a click handler',b:'Add a button',st:[{t:'r',f:'html'},{t:'r',f:'js'},{t:'e',f:'html'},{t:'e',f:'js'},{t:'c'}]},
+ {n:'Create the 3-file project',b:'Create 3 files',cr:1,st:[{t:'w',f:'html'},{t:'w',f:'css'},{t:'w',f:'js'},{t:'c'}]},
+ {n:'Rename a class in all 3 files',b:'Rename a class',st:[{t:'g'},{t:'r3'},{t:'e',f:'html'},{t:'e',f:'css'},{t:'e',f:'js'},{t:'c'}]},
+ {n:'Fix a failing test',b:'Fix a failing test',st:[{t:'c',force:1,l:'Run tests'},{t:'g'},{t:'r',f:'js'},{t:'e',f:'js'},{t:'c',l:'Run tests'}]}];
+function sim(ti,p,seed,ed){var r=rng(seed),t=[],rw=ed===1,last='css',stuck=false;
+  function push(l,o,a,res,d,kd){t.push({l:l,o:o,a:a,res:res,d:d,kd:kd})}
+  TK[ti].st.forEach(function(x){if(stuck)return;
+    if(x.t==='r')push('Read '+FN[x.f],0.1,FILES[x.f],null,[x.f],'read');
+    else if(x.t==='r3')push('Read all 3 files',0.15,FILES.html+FILES.css+FILES.js,null,['html','css','js'],'read');
+    else if(x.t==='g')push('Search (grep)',0.1,0.3,null,['term'],'run');
+    else if(x.t==='e'){last=x.f;push((rw?'Rewrite ':'Edit ')+FN[x.f],rw?FILES[x.f]:0.3,0.05,null,[x.f],'edit')}
+    else if(x.t==='w'){last=x.f;push('Write '+FN[x.f],FILES[x.f],0.05,null,[x.f],'edit')}
+    else if(x.t==='c'){var lab=x.l||'Run check',fails=0,again=false;
+      if(x.force){push(lab,0.1,2.0,'fail',['term'],'run');return}
+      while(true){if(r()>=p){push(lab+(again?' again':''),0.1,0.3,'ok',['term'],'run');break}
+        push(lab+(again?' again':''),0.1,1.0,'fail',['term'],'run');fails++;
+        if(fails>=4){stuck=true;break}
+        push('Read error, fix '+FN[last],rw?FILES[last]:0.35,0.05,null,[last],'edit');again=true}}});
+  push(stuck?'Give up: ask the user':'Reply to user',stuck?0.25:0.2,0,stuck?'stuck':'done',['user'],'reply');return t}
+function mny(v){return CUR==='THB'?thb(v):usd(v)}
+function rowParts(x){var m=E.m;return [((E.cache?x.fresh*m[2]:x.fresh*m[1])+x.cached*m[3])/1000,x.out*m[4]/1000]}
+var CS={sys:'#8fb0e6',tools:'#5b8bd6',agent:'#7e57c2',q:'#2e7d32',hist:'#c9b79c',res:'#f2c9a8',out:'#E35205'};
+var SRC={sys:{x:10,w:115,n:'System prompt'},tools:{x:133,w:125,n:'Tool definitions'},agent:{x:266,w:110,n:'agent.md'},q:{x:384,w:90,n:'Question'},hist:{x:482,w:150,n:'Chat so far'},cache:{x:640,w:160,n:'Prompt cache'}};
+var DST={html:{x:10,w:140,n:'index.html'},css:{x:158,w:140,n:'style.css'},js:{x:306,w:140,n:'app.js'},term:{x:454,w:166,n:'Terminal'},user:{x:628,w:92,n:'You'}};
+var E={ti:1,sp:1,D:2600,TT:0,play:false,last:0,N:0,raf:0,lg:-1,tl:[],r:null,m:null,cache:true,SCL:1,cum:[],tot:0,tb:0};
+function cl(v){return v<0?0:v>1?1:v}
+function lerp(a,b,t){return a+(b-a)*t}
+function prepE(){var c=cfg(),p=+$('er').value*5/100;E.ed=c[1];E.cache=c[3];E.m=MD[+$('md').value];
+  E.tl=sim(E.ti,p,SEED,E.ed);E.r=runT(E.tl,0,E.cache,false);var b0=runT(sim(E.ti,0,SEED,E.ed),0,E.cache,false);
+  E.N=E.r.n;var mx=0,cu=0,tb=0;E.r.rows.forEach(function(x){mx=Math.max(mx,x.ctx)});E.SCL=690/(mx*1.05);
+  E.cum=[];E.r.rows.forEach(function(x){var q=rowParts(x);cu+=q[0]+q[1];E.cum.push(cu)});E.tot=cu;
+  b0.rows.forEach(function(x){var q=rowParts(x);tb+=q[0]+q[1]});E.tb=tb;
+  $('erv').textContent=Math.round(p*100)+'%';$('mn').textContent=E.m[0]+(CUR==='THB'?', '+(+$('fx').value||0)+' THB per USD':'')+' (set in section 3)'}
+function segsE(i){var x=E.r.rows[i],tl=E.tl,pv=i>0?tl[i-1]:null,o=[],uc=E.cache&&i>0,pO=pv?pv.o:0,pA=pv?pv.a:0,old=Math.max(0,x.r+x.w-pA-pO);
+  function S(k,col,src,ca){if(k>0.0001)o.push({k:k,col:col,src:src,ca:ca})}
+  S(SYS,CS.sys,'sys',uc);S(TOOLS,CS.tools,'tools',uc);S(am(),CS.agent,'agent',uc);S(Q,CS.q,'q',uc);S(old,CS.hist,'hist',uc);
+  S(pO,CS.out,'llm',false);S(pA,CS.res,pv?pv.d[0]:'term',false);
+  if(uc)o.forEach(function(s){if(s.ca)s.src='cache'});return o}
+function ctr(key){if(SRC[key])return [SRC[key].x+SRC[key].w/2,58];if(DST[key])return [DST[key].x+DST[key].w/2,292];return [810,138]}
+function bx(x,y,w,h,fill,stroke,sw,t1,t2,op,c2){return '<g opacity="'+(op==null?1:op)+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="8" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/><text x="'+(x+w/2)+'" y="'+(y+h/2-3)+'" text-anchor="middle" font-size="11.5" font-weight="700" fill="#222">'+t1+'</text><text x="'+(x+w/2)+'" y="'+(y+h/2+12)+'" text-anchor="middle" font-size="10.5" fill="'+(c2||'#555')+'">'+t2+'</text></g>'}
+function drawS(i,u){var x=E.r.rows[i],t=E.tl[i],m=E.m,q=rowParts(x),vA=cl(u/0.38),vB=cl((u-0.38)/0.24),vC=cl((u-0.62)/0.23),sg=segsE(i),M=sg.length,SCL=E.SCL,BY=118,act={},o='',off=0,cachedK=0,nC=0,drawn=0,j,c;
+  /* caption */
+  var mark=t.res==='fail'?(vC>0.7?'  \u2717 error':''):(t.res==='ok'?(vC>0.7?'  \u2713 pass':''):(t.res==='stuck'?'  \u2717':''));
+  o+='<text x="10" y="86" font-size="13" font-weight="700" fill="'+(t.res==='fail'||t.res==='stuck'?'#c0392b':'#333')+'">Turn '+(i+1)+' of '+E.N+': '+t.l+mark+'</text>';
+  /* input bar */
+  o+='<text x="10" y="'+(BY-7)+'" font-size="11" fill="#888">Input tokens sent to the model this turn (same scale for all bars)</text><rect x="10" y="'+BY+'" width="'+(690)+'" height="34" fill="#f4f4f4" rx="3"/>';
+  var chips='',seg='';
+  sg.forEach(function(s,j){var p=cl(vA*M-j),w=s.k*SCL;if(s.ca)nC++;
+    if(p>0&&p<1){act[s.src]=1;var from=ctr(s.src);for(c=0;c<5;c++){var tc=cl((p-c*0.08)/0.55);if(tc>0&&tc<1){var tx=10+off+w*(c+0.5)/5;chips+='<rect x="'+(lerp(from[0],tx,tc)-5)+'" y="'+(lerp(from[1],BY+14,tc)-3)+'" width="10" height="6" rx="1.5" fill="'+s.col+'" stroke="'+(s.ca?'#2e7d32':'#fff')+'" stroke-width="1"/>'}}}
+    if(p>0)seg+='<rect x="'+(10+off)+'" y="'+BY+'" width="'+(w*p)+'" height="34" fill="'+s.col+'" stroke="#fff" stroke-width="0.8"/>';
+    if(s.ca)cachedK+=s.k;drawn+=s.k*p;off+=w});
+  o+=seg;
+  if(cachedK>0){var cw=cachedK*SCL,fr=cl(vA*M-nC+1);if(vA*M>=nC)o+='<rect x="10" y="'+(BY+34)+'" width="'+cw+'" height="4" fill="#2e7d32"/><line x1="'+(10+cw)+'" y1="'+BY+'" x2="'+(10+cw)+'" y2="'+(BY+34)+'" stroke="#fff" stroke-width="2.5"/>'}
+  o+='<text x="'+(10+drawn*SCL+6)+'" y="'+(BY+22)+'" font-size="12" font-weight="700" fill="#333">'+k1(drawn)+'k</text>';
+  o+=chips;
+  /* arrow to model */
+  o+='<line x1="'+(10+Math.max(off*Math.min(1,vA*1.2),4))+'" y1="'+(BY+17)+'" x2="728" y2="'+(BY+17)+'" stroke="#bbb" stroke-dasharray="3 3"/><path d="M728 '+(BY+12)+'l8 5-8 5z" fill="#bbb"/>';
+  /* cost lines */
+  var fo=cl((u-0.3)/0.1);
+  if(fo>0){var ln=function(y,col,txt){return '<text x="10" y="'+y+'" font-size="11.5" font-weight="700" fill="'+col+'" opacity="'+fo+'">'+txt+'</text>'};
+    if(!E.cache)o+=ln(BY+56,'#E35205','all '+k1(x.ctx)+'k at full input price ($'+m[1]+' per million) \u2192 '+mny(x.fresh*m[1]/1000));
+    else{if(x.cached>0)o+=ln(BY+56,'#2e7d32','from cache '+k1(x.cached)+'k at cache-read price ($'+m[3]+' per million) \u2192 '+mny(x.cached*m[3]/1000));
+      o+=ln(BY+(x.cached>0?72:56),'#E35205',(x.cached>0?'new ':'first turn, all new ')+k1(x.fresh)+'k, written to cache ($'+m[2]+' per million) \u2192 '+mny(x.fresh*m[2]/1000))}}
+  /* output bar */
+  var OBY=232,ow=x.out*SCL*vB;
+  o+='<text x="10" y="'+(OBY-6)+'" font-size="11" fill="#888">Output tokens written by the model</text><rect x="10" y="'+OBY+'" width="690" height="24" fill="#f4f4f4" rx="3"/>';
+  if(vB>0)o+='<rect x="10" y="'+OBY+'" width="'+Math.max(ow,2)+'" height="24" fill="'+CS.out+'"/><text x="'+(10+Math.max(ow,2)+6)+'" y="'+(OBY+17)+'" font-size="12" font-weight="700" fill="'+CS.out+'">'+k1(x.out)+'k \u2192 '+mny(x.out*m[4]/1000)+' ($'+m[4]+' per million)</text>';
+  /* output chips to destination */
+  chips='';if(vC>0&&vC<1&&t.d.length){for(c=0;c<4;c++){var tc=cl((vC-c*0.1)/0.6);if(tc>0&&tc<1){var to=ctr(t.d[c%t.d.length]),fx0=10+Math.max(x.out*SCL,3),fy0=OBY+26;chips+='<rect x="'+(lerp(fx0,to[0],tc)-5)+'" y="'+(lerp(fy0,to[1],tc)-3)+'" width="10" height="6" rx="1.5" fill="'+CS.out+'"/>'}}}
+  /* model box */
+  var busy=vA>0.7&&vB<1;
+  o+=bx(730,96,160,84,'#fdeee5',busy?'#E35205':'#e0b9a3',busy?3:1.5,'LLM','reads, then writes');
+  /* source boxes */
+  var hk=x.r+x.w,pc=i>0?E.r.rows[i-1].ctx:0;
+  var tx={sys:k1(SYS)+'k',tools:k1(TOOLS)+'k',agent:k1(am())+'k',q:'0.1k',hist:k1(hk)+'k',cache:E.cache?(i>0?'holds '+k1(pc)+'k':'empty'):'off'};
+  Object.keys(SRC).forEach(function(k){var s=SRC[k],on=act[k],isC=k==='cache',dim=E.cache&&i>0&&!isC&&k!=='llm'&&vA>0&&!on;
+    o+=bx(s.x,8,s.w,50,isC?'#e8f5e9':'#fafafa',on?(isC?'#2e7d32':'#E35205'):(isC?'#9ccc9f':'#ccc'),on?3:1.2,s.n,tx[k],dim?0.55:1)});
+  /* destination boxes */
+  var lastRun='',lastCol='#555',j2;
+  for(j2=0;j2<=i;j2++){var tj=E.tl[j2];if(tj.kd==='run'&&tj.res&&(j2<i||vC>0.6)){lastRun=tj.res==='ok'?'\u2713 passed':'\u2717 error log '+k1(tj.a)+'k';lastCol=tj.res==='ok'?'#2e7d32':'#c0392b'}}
+  Object.keys(DST).forEach(function(k){var d=DST[k],hit=t.d.indexOf(k)>=0&&vC>0&&vC<1,edits=0,jj;
+    for(jj=0;jj<=i;jj++){var tj=E.tl[jj];if(tj.kd==='edit'&&tj.d.indexOf(k)>=0&&(jj<i||vC>=0.5))edits++}
+    var ex=!(TK[E.ti].cr)||edits>0||k==='term'||k==='user',t2=k==='term'?(lastRun||'idle'):k==='user'?'chat':(!ex?'not created yet':k1(FILES[k])+'k'+(edits?' \u00b7 edited \u00d7'+edits:' tokens'));
+    var col=hit?(t.kd==='edit'?'#E35205':'#5b8bd6'):'#ccc';
+    o+=bx(d.x,292,d.w,64,hit?(t.kd==='edit'?'#fdeee5':'#eaf1fb'):'#fafafa',col,hit?3:1.2,d.n,t2,ex?1:0.6,k==='term'?lastCol:'#555')});
+  o+='<text x="10" y="376" font-size="11" fill="#888">Where the output goes: files it edits, a terminal it runs, or you. What comes back becomes input next turn.</text>';
+  o+=chips;
+  /* money panel */
+  var inp=q[0]*vA,outp=q[1]*vB,cb=i>0?E.cum[i-1]:0;
+  o+='<rect x="730" y="196" width="160" height="160" rx="8" fill="#fff" stroke="#ccc"/><text x="740" y="214" font-size="11" fill="#888">This turn</text><text x="740" y="236" font-size="19" font-weight="800" fill="#333">'+mny(inp+outp)+'</text><text x="740" y="252" font-size="10.5" fill="#555">input '+mny(inp)+'</text><text x="740" y="266" font-size="10.5" fill="#555">output '+mny(outp)+'</text>'
+   +'<line x1="740" y1="278" x2="880" y2="278" stroke="#eee"/><text x="740" y="296" font-size="11" fill="#888">Total so far</text><text x="740" y="322" font-size="22" font-weight="800" fill="#E35205">'+mny(cb+inp+outp)+'</text><text x="740" y="342" font-size="10.5" fill="#555">after turn '+(i+1)+' of '+E.N+'</text>';
+  return o}
+function logE(n){var o='<tr><th>#</th><th>Turn</th><th>Input (k)</th><th>of it cached</th><th>Output (k)</th><th>This turn</th><th>Total</th></tr>',i;
+  for(i=0;i<n;i++){var x=E.r.rows[i],q=rowParts(x),bad=x.res==='fail'||x.res==='stuck';o+='<tr'+(bad?' style="background:#fdecea"':'')+'><td>'+(i+1)+'</td><td><b>'+x.l+'</b>'+(x.res==='fail'?' <span style="color:#c0392b">\u2717 error</span>':x.res==='ok'?' <span style="color:#2e7d32">\u2713 pass</span>':'')+'</td><td>'+k1(x.ctx)+'</td><td>'+k1(x.cached)+'</td><td>'+k1(x.out)+'</td><td>'+mny(q[0]+q[1])+'</td><td><b>'+mny(E.cum[i])+'</b></td></tr>'}
+  $('lg').innerHTML=o}
+function renderE(){var end=E.TT>=E.N*E.D,i=end?E.N-1:Math.min(E.N-1,Math.floor(E.TT/E.D)),u=end?1:(E.TT-i*E.D)/E.D;
+  $('ss').innerHTML=drawS(i,u);var n=end?E.N:i+(u>=0.85?1:0);if(n!==E.lg){E.lg=n;logE(n)}
+  if(end){var ex=E.tot-E.tb,nf=0;E.tl.forEach(function(x){if(x.res==='fail')nf++});
+    $('t4').innerHTML='Finished in <b>'+E.N+'</b> turns with <b>'+nf+'</b> failed check'+(nf===1?'':'s')+': total <b>'+mny(E.tot)+'</b>. The same task with no failures would cost <b>'+mny(E.tb)+'</b>, so errors added <b>'+mny(Math.max(ex,0))+'</b> ('+(E.tb>0?(ex>=0?'+':'')+Math.round(ex/E.tb*100):0)+'%).'}
+  else $('t4').innerHTML='Turn <b>'+(i+1)+'</b> of '+E.N+' running\u2026'}
+function loopE(ts){if(!E.play)return;var dt=E.last==null?0:Math.max(0,Math.min(ts-E.last,100));E.last=ts;E.TT+=dt*E.sp;if(E.TT>=E.N*E.D){E.TT=E.N*E.D;E.play=false}renderE();if(E.play)E.raf=requestAnimationFrame(loopE)}
+function startE(){cancelAnimationFrame(E.raf);prepE();E.TT=0;E.lg=-1;E.play=true;E.last=null;E.raf=requestAnimationFrame(loopE)}
+function showE(){cancelAnimationFrame(E.raf);E.play=false;prepE();E.TT=E.N*E.D;E.lg=-1;renderE()}
+function refreshE(){var tt=E.TT,pl=E.play;prepE();E.lg=-1;E.TT=Math.min(tt,E.N*E.D);renderE();if(pl&&E.TT<E.N*E.D){E.last=null}}
+TK.forEach(function(t,i){var b=document.createElement('button');b.textContent=t.b;b.setAttribute('data-t',i);if(i===E.ti)b.className='pri';$('tk').appendChild(b)});
+$('tk').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;Array.prototype.forEach.call(this.children,function(x){x.classList.remove('pri')});b.classList.add('pri');E.ti=+b.getAttribute('data-t');startE()});
+$('er').oninput=startE;$('rr').onclick=function(){SEED=Math.floor(Math.random()*1e9);startE()};$('p4').onclick=startE;
+$('cu').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;Array.prototype.forEach.call(this.children,function(x){x.classList.remove('pri')});b.classList.add('pri');CUR=b.getAttribute('data-c');refreshE()});
+$('sp').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;Array.prototype.forEach.call(this.children,function(x){x.classList.remove('pri')});b.classList.add('pri');E.sp=+b.getAttribute('data-s')});
+
+all();
+</script>
+</body>
+</html>

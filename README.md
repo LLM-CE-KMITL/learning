@@ -74,6 +74,7 @@ Developed by the **SAIG Lab** at **King Mongkut's Institute of Technology Ladkra
 - [**Tool Use**](https://llm-ce-kmitl.github.io/learning/agent/tooluse.html) — See how an LLM asks for a tool call as JSON, your app runs it, and the result returns to the model
 - [**Planning Agent**](https://llm-ce-kmitl.github.io/learning/agent/plan.html) — Watch a planner write a step plan, an executor run it in parallel, and the planner re-plan on failure
 - [**ReAct Agent**](https://llm-ce-kmitl.github.io/learning/agent/react.html) — Watch an agent with intent, memory, loop guard and MCP tools think and act step by step
+- [**AI Coding Tokens**](https://llm-ce-kmitl.github.io/learning/agent/dev.html) — where the input and output tokens go when a coding agent creates 3 files, changes one colour, or edits all three: fixed base re-sent every turn, tool results, prompt cache, targeted edit vs whole-file rewrite, a model dropdown that turns the tokens into USD/THB, and an animation of one task where tokens fly from the system prompt, tools, agent.md, cache and files into the input, output tokens fly back to update files, and random check failures show what retries add to the bill in USD or THB
 
 ## Math
 
